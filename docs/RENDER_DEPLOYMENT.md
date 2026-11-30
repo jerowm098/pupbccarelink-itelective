@@ -2,10 +2,12 @@
 
 Setup: **Render Free** (backend = Docker, frontend = Static Site) + **Supabase Postgres** + **Brevo SMTP**.
 
-| Service | Render name | URL |
-|---|---|---|
-| Backend (Laravel 8, Docker, Singapore) | `pupbc-carelink-api` | `https://pupbc-carelink-api.onrender.com` |
-| Frontend (React/Vite, static CDN) | `pupbc-carelink` | `https://pupbc-carelink.onrender.com` |
+| Environment (Branch) | Service | Render name | URL |
+|---|---|---|---|
+| Staging (`develop`) | Backend (Laravel 8, Docker, Singapore) | `pupbccarelink-itelective-testing-api` | `https://pupbccarelink-itelective-testing-api.onrender.com` |
+| Staging (`develop`) | Frontend (React/Vite, static CDN) | `pupbccarelink-itelective-testing` | `https://pupbccarelink-itelective-testing.onrender.com` |
+| Production (`main`) | Backend (Laravel 8, Docker, Singapore) | `pupbccarelink-itelective-prod-api` | `https://pupbccarelink-itelective-prod-api.onrender.com` |
+| Production (`main`) | Frontend (React/Vite, static CDN) | `pupbccarelink-itelective-prod` | `https://pupbccarelink-itelective-prod.onrender.com` |
 
 Lahat ng config ay nasa [`render.yaml`](../render.yaml).
 
@@ -13,12 +15,19 @@ Lahat ng config ay nasa [`render.yaml`](../render.yaml).
 
 ## Step 1 — Supabase
 
-1. **Palitan ang database password** (na-leak ito sa lumang git history):
+May hiwalay na Supabase project ang Staging at Production. Para sa bawat environment:
+
+1. **Palitan ang database password** kung kailangan (hal. kapag nag-rotate ng credentials):
    Project Settings → Database → **Reset database password**. I-save ang bagong password.
-2. Pindutin ang **Connect** (itaas ng dashboard) → **Session pooler**. I-check:
-   - Host: `aws-0-ap-southeast-1.pooler.supabase.com` (kung iba, palitan ang `DB_HOST` sa `render.yaml`)
-   - Port: `5432`
-   - User: `postgres.vlaudqrruumttsvkdcwe`
+2. Pindutin ang **Connect** (itaas ng dashboard) → **Session pooler** (port `5432`) at i-check na tugma sa `render.yaml`:
+   - **Staging (`develop` — `pupbccarelink-itelective-testing`)**:
+     - Host (`SUPABASE_DB_HOST`): `aws-0-ap-southeast-1.pooler.supabase.com`
+     - Port (`SUPABASE_DB_PORT`): `5432`
+     - User (`SUPABASE_DB_USERNAME`): `postgres.nbffjmvsdnhatezjxqya`
+   - **Production (`main` — `pupbccarelink-itelective-production`)**:
+     - Host (`SUPABASE_DB_HOST`): `aws-1-ap-southeast-1.pooler.supabase.com`
+     - Port (`SUPABASE_DB_PORT`): `5432`
+     - User (`SUPABASE_DB_USERNAME`): `postgres.joyunmoctiyxsmdaveie`
 3. **Table Editor** → may `users` at `migrations` table na ba? May row na ba na `role = nurse`?
    - Oo → hindi na kailangang mag-seed (laktawan ang Step 6).
    - Wala → gagawin ng deploy ang tables; mag-seed sa Step 6.
@@ -61,23 +70,28 @@ Sa susunod na update: mag-commit sa `deploy` branch at `git push deploy deploy:m
 
 ## Step 5 — Render Blueprint
 
-1. [dashboard.render.com](https://dashboard.render.com) → **New → Blueprint** → i-connect ang GitHub → piliin ang bagong repo.
-2. Hihingin ng Render ang mga `sync: false` values:
+1. [dashboard.render.com](https://dashboard.render.com) → **New → Blueprint** → i-connect ang GitHub → piliin ang repo.
+2. Hihingin ng Render ang mga `sync: false` secret values para sa bawat backend service (`pupbccarelink-itelective-testing-api` sa `develop` at `pupbccarelink-itelective-prod-api` sa `main`):
 
 | Key | Value |
 |---|---|
-| `APP_KEY` | output ng Step 3 |
-| `DB_USERNAME` | `postgres.vlaudqrruumttsvkdcwe` |
-| `DB_PASSWORD` | bagong Supabase password (Step 1) |
+| `APP_KEY` | output ng Step 3 (hiwalay sa staging at prod) |
+| `SUPABASE_DB_PASSWORD` | Supabase database password para sa kaukulang project (Step 1) |
+| `JWT_SECRET` | random secret string (hiwalay sa staging at prod) |
+| `KIOSK_DEVICE_TOKEN` | random token na ilalagay sa kiosk device |
 | `MAIL_USERNAME` | Brevo SMTP login |
-| `MAIL_PASSWORD` | Brevo SMTP key |
+| `MAIL_PASSWORD` | Brevo SMTP key (`staging` key sa testing, `production` key sa prod) |
 | `SEED_NURSE_PASSWORD` | malakas na password para sa nurse account |
+| `OLLAMA_API_KEY` | Ollama API key (para sa clinic assistant chatbot) |
+| `GEMINI_API_KEY` | Gemini API key (fallback ng chatbot) |
 
-`JWT_SECRET` at `KIOSK_DEVICE_TOKEN` ay automatic na gine-generate.
+Naka-set na sa `render.yaml` ang `SUPABASE_DB_HOST` at `SUPABASE_DB_USERNAME` para sa dalawang environment:
+- Staging (`develop`): `aws-0-ap-southeast-1.pooler.supabase.com` / `postgres.nbffjmvsdnhatezjxqya`
+- Production (`main`): `aws-1-ap-southeast-1.pooler.supabase.com` / `postgres.joyunmoctiyxsmdaveie`
 
 3. **Apply**. Mga 5–10 min ang unang build ng backend.
-4. Kung **iba ang URL** na binigay ng Render (kapag taken na ang pangalan), i-update:
-   - Frontend → Environment → `VITE_API_URL` = `https://<backend-url>/api` → **Save, rebuild, and deploy**
+4. Kung **iba ang URL** na binigay ng Render (kapag taken na ang pangalan), i-update sa `render.yaml` o Render dashboard:
+   - Frontend → `/api/*` rewrite destination sa `render.yaml` (`https://<backend-url>/api/*`)
    - Backend → Environment → `APP_URL`, `FRONTEND_URL`, `SANCTUM_STATEFUL_DOMAINS`
 
 ## Step 6 — Seed (kung empty ang DB lang)
@@ -93,8 +107,12 @@ Gumagawa ang seeder ng:
 
 ## Step 7 — I-check
 
-1. `https://pupbc-carelink-api.onrender.com/api/health` → dapat `"database": "connected"`.
-2. `https://pupbc-carelink.onrender.com` → dapat lumabas ang landing page.
+1. **Staging (`develop`)**:
+   - `https://pupbccarelink-itelective-testing-api.onrender.com/api/health` → dapat `"database": "connected"`.
+   - `https://pupbccarelink-itelective-testing.onrender.com` → dapat lumabas ang landing page.
+2. **Production (`main`)**:
+   - `https://pupbccarelink-itelective-prod-api.onrender.com/api/health` → dapat `"database": "connected"`.
+   - `https://pupbccarelink-itelective-prod.onrender.com` → dapat lumabas ang landing page.
 3. Nurse login sa `/carelink-portal`.
 4. Mag-register ng student → dapat may OTP email.
 5. Kiosk: Backend → Environment → kopyahin ang `KIOSK_DEVICE_TOKEN` → ilagay sa kiosk page kapag hiningi.
@@ -106,7 +124,7 @@ Gumagawa ang seeder ng:
 | Problema | Ayos |
 |---|---|
 | Unang request ay mabagal o nag-timeout | Natutulog ang Free backend pagkatapos ng 15 min; ~1 min bago magising. I-refresh. |
-| `"database": "down"` | Mali ang `DB_USERNAME`/`DB_PASSWORD`/`DB_HOST`. Tingnan ang **Logs** ng backend. |
+| `"database": "down"` | Mali ang `SUPABASE_DB_USERNAME`/`SUPABASE_DB_PASSWORD`/`SUPABASE_DB_HOST`. Tingnan ang **Logs** ng backend. |
 | Walang OTP email | Na-verify ba ang sender sa Brevo? Tama ba ang SMTP login/key? Tingnan ang Brevo → Transactional → Logs. |
 | 404 kapag nag-refresh sa `/login` | Dapat may `routes` rewrite sa `render.yaml` (meron na). |
 | CORS error | Dapat tama ang `FRONTEND_URL`. Pinapayagan na rin ang lahat ng `*.onrender.com`. |
@@ -118,7 +136,7 @@ Gumagawa ang seeder ng:
 - **Docker backend**: walang native PHP runtime ang Render.
 - **`--no-reload` sa `php artisan serve`**: kung wala ito, binabasa ng Laravel 8 serve ang `.env` imbes na ang Render env vars.
 - **Port 5432 (session pooler)**: iwas sa prepared-statement errors ng transaction pooler (6543) sa Laravel/PDO.
-- **Singapore**: pinakamalapit na Render region sa Supabase (Sydney); walang Render region sa Australia.
+- **Singapore**: kaparehong region (`ap-southeast-1`) ng Supabase session pooler para mababa ang latency.
 - **Static site frontend**: libre, hindi natutulog, nasa CDN.
 - **`migrate --force` sa bawat boot**: walang pre-deploy step ang Render Free, at kailangang sabay ang bagong code at schema (hal. `users.status` na `active` → `NULL`). **Babala:** kung may teammate na gumagamit ng parehong Supabase gamit ang lumang code, hindi na siya makaka-login bilang nurse pagkatapos ng migration. I-update muna ang code nila.
 - **Auto-expire ng appointments**: walang cron sa Render Free, kaya ang unang API request ng araw ang nag-e-expire ng mga lumang pending appointment (`ExpireStaleAppointments` middleware).
