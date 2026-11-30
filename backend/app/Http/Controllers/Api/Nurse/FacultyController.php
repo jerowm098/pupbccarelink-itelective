@@ -86,9 +86,22 @@ class FacultyController extends Controller
 
         $perPage = min(max((int) $request->input('per_page', 10), 1), 100);
 
+        $page = $query
+            ->withCount('dispensings')
+            ->withSum('dispensings', 'quantity')
+            ->orderBy('full_name')
+            ->orderBy('id')
+            ->paginate($perPage);
+
+        $page->getCollection()->transform(function ($member) {
+            $member->dispensings_count = (int) ($member->dispensings_count ?? 0);
+            $member->total_units_dispensed = (int) ($member->dispensings_sum_quantity ?? 0);
+            return $member;
+        });
+
         return response()->json([
             'success' => true,
-            'data' => $query->orderBy('full_name')->orderBy('id')->paginate($perPage),
+            'data' => $page,
             // The three cards at the top: everyone in the directory, whatever the filters.
             'stats' => [
                 'total' => FacultyMember::count(),
@@ -114,10 +127,30 @@ class FacultyController extends Controller
     {
         $faculty = FacultyMember::findOrFail($id);
 
-        return response()->json(['success' => true, 'data' => $faculty, 'recent_dispensings' => $faculty->dispensings()
-            ->with('dispenser:id,first_name,last_name')->latest()->limit(5)->get(), 'dispensing_count' => $faculty->dispensings()->count(),
+        $medicineTotals = $faculty->dispensings()
+            ->selectRaw('medicine_id, medicine_name, unit, COUNT(*) as times_dispensed, SUM(quantity) as total_quantity')
+            ->groupBy('medicine_id', 'medicine_name', 'unit')
+            ->orderByDesc('total_quantity')
+            ->get()
+            ->map(fn ($row) => [
+                'medicine_id' => $row->medicine_id,
+                'medicine_name' => $row->medicine_name,
+                'unit' => $row->unit,
+                'times_dispensed' => (int) $row->times_dispensed,
+                'total_quantity' => (int) $row->total_quantity,
+            ]);
+
+        return response()->json([
+            'success' => true,
+            'data' => $faculty,
+            'recent_dispensings' => $faculty->dispensings()
+                ->with('dispenser:id,first_name,last_name')->latest()->limit(5)->get(),
+            'dispensing_count' => $faculty->dispensings()->count(),
+            'total_units_dispensed' => (int) $faculty->dispensings()->sum('quantity'),
+            'medicine_totals' => $medicineTotals,
             'consultations' => $faculty->consultations()->with('consultant:id,first_name,last_name')->latest()->limit(10)->get(),
-            'consultation_count' => $faculty->consultations()->count()]);
+            'consultation_count' => $faculty->consultations()->count(),
+        ]);
     }
 
     /* Record a clinic consultation for a faculty member. */
@@ -239,9 +272,15 @@ class FacultyController extends Controller
             $query->where('created_at', '<=', Carbon::parse($request->to, 'Asia/Manila')->endOfDay()->setTimezone($zone));
         }
 
+        $summary = [
+            'total_records' => (clone $query)->count(),
+            'total_quantity' => (int) (clone $query)->sum('quantity'),
+        ];
+
         return response()->json([
             'success' => true,
             'data' => $query->orderByDesc('created_at')->orderByDesc('id')->paginate(min(max((int) $request->input('per_page', 10), 1), 100)),
+            'summary' => $summary,
         ]);
     }
 }

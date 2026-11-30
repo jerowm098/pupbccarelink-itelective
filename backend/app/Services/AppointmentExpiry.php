@@ -34,27 +34,26 @@ class AppointmentExpiry
         // Not part of the count: the appointment itself stays approved (a successful check-in is never undone).
         $this->closeStaleQueueVisits();
 
-        // 4. After clinic hours, expired appointments of that day are deleted (not kept as records).
-        $this->deleteExpiredAfterClinicHours();
+        // 4. After clinic hours, expired appointments of that day are automatically archived (soft-deleted).
+        $this->archiveExpiredAfterClinicHours();
 
         return $count;
     }
 
     /*
      * Expired = status "expired", or approved but the student never came (no_show). Once the
-     * clinic closes on the appointment's day (5:00 PM, or any later day) they are deleted.
-     * Their check-ins go with them (cascade); a consultation, if any, only loses the link.
+     * clinic closes on the appointment's day (5:00 PM, or any later day) they are archived via
+     * SoftDeletes so historical audit records are retained without cluttering active lists.
      */
-    protected function deleteExpiredAfterClinicHours(): int
+    protected function archiveExpiredAfterClinicHours(): int
     {
         $now = now('Asia/Manila');
         $lastClosedDay = $now->format('H:i') >= self::CLINIC_CLOSE ? $now->toDateString() : $now->copy()->subDay()->toDateString();
 
-        // forceDelete: Appointment uses soft deletes, but these are not kept as records.
-        return Appointment::withTrashed()->whereDate('appointment_date', '<=', $lastClosedDay)
+        return Appointment::whereDate('appointment_date', '<=', $lastClosedDay)
             ->where(fn ($q) => $q->where('status', 'expired')
                 ->orWhere(fn ($q) => $q->where('status', 'approved')->where('no_show', true)))
-            ->forceDelete();
+            ->delete();
     }
 
     /*
@@ -196,11 +195,16 @@ class AppointmentExpiry
 
     private function slotTime(Appointment $appointment): Carbon
     {
-        return Carbon::createFromFormat(
-            '!Y-m-d g:i A',
-            $appointment->appointment_date->format('Y-m-d') . ' ' . $appointment->time_slot,
-            'Asia/Manila'
-        );
+        $date = $appointment->appointment_date->format('Y-m-d');
+        $rawSlot = trim((string) $appointment->time_slot);
+        // Handle legacy/seeded time ranges such as "9:00 AM - 9:30 AM" by taking the start time.
+        $startSlot = trim((string) preg_split('/\s*[-–—]\s*/u', $rawSlot, 2)[0]);
+
+        try {
+            return Carbon::createFromFormat('!Y-m-d g:i A', $date . ' ' . $startSlot, 'Asia/Manila');
+        } catch (\Throwable $e) {
+            return Carbon::parse($date . ' ' . ($startSlot ?: '8:00 AM'), 'Asia/Manila');
+        }
     }
 
     /**

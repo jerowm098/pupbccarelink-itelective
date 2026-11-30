@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\AppointmentCheckin;
 use App\Models\AppointmentSlot;
+use App\Models\ClinicStaffProfile;
 use App\Models\Notification;
 use App\Models\QRCode;
 use App\Models\User;
@@ -61,14 +62,22 @@ class AppointmentController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
+        $onDuty = ClinicStaffProfile::onDuty();
+
         return response()->json([
             'success' => true,
             'data' => $appointments
                 ->map(
                     fn (Appointment $appointment) =>
-                        $this->appointmentData($appointment)
+                        $this->appointmentData($appointment, $onDuty)
                 )
                 ->values(),
+            'on_duty_staff' => $onDuty ? [
+                'full_name' => $onDuty->full_name,
+                'role_title' => $onDuty->role_title,
+                'clinic_name' => $onDuty->clinic_name,
+                'room' => $onDuty->room,
+            ] : null,
         ]);
     }
 
@@ -896,7 +905,8 @@ class AppointmentController extends Controller
     }
 
     private function appointmentData(
-        Appointment $appointment
+        Appointment $appointment,
+        ?ClinicStaffProfile $onDuty = null
     ): array {
         if (
             !$appointment->relationLoaded(
@@ -913,6 +923,28 @@ class AppointmentController extends Controller
 
         $data =
             $appointment->toArray();
+
+        $staff = $onDuty ?? ClinicStaffProfile::onDuty();
+        if ($staff) {
+            if (empty($data['nurse']) && empty($data['doctor'])) {
+                $data['nurse'] = [
+                    'name' => $staff->full_name,
+                    'role' => $staff->role_title,
+                ];
+            }
+            if (empty($data['room'])) {
+                $data['room'] = $staff->room;
+            }
+            if (empty($data['location'])) {
+                $data['location'] = trim(implode(' · ', array_filter([$staff->clinic_name, $staff->room])));
+            }
+            $data['on_duty_staff'] = [
+                'full_name' => $staff->full_name,
+                'role_title' => $staff->role_title,
+                'clinic_name' => $staff->clinic_name,
+                'room' => $staff->room,
+            ];
+        }
 
         // A no-show (approved but never attended) reads as Expired, like the nurse Appointments page.
         if ($appointment->status === 'approved' && $appointment->no_show) {

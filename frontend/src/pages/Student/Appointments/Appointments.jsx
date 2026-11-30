@@ -1063,6 +1063,27 @@ const Appointments = () => {
                     </div>
                   </div>
 
+                  {(selectedAppointment.queue?.queue_number || selectedAppointment.queue_number) && (
+                    <div className="flex items-center gap-3">
+                      <Hash className="w-4 h-4 text-maroon-700 dark:text-maroon-400 flex-shrink-0" />
+
+                      <div className="min-w-0">
+                        <p className="text-xs text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                          Queue Number
+                        </p>
+
+                        <p className="text-sm font-bold text-maroon-800 dark:text-maroon-300 font-mono">
+                          {selectedAppointment.queue?.queue_number || selectedAppointment.queue_number}
+                          {selectedAppointment.queue?.status && (
+                            <span className="ml-2 font-sans text-xs font-medium capitalize text-gray-500 dark:text-gray-400">
+                              ({selectedAppointment.queue.status.replaceAll('_', ' ')})
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="flex items-start gap-3">
                     <FileText className="w-4 h-4 text-gray-400 flex-shrink-0 mt-0.5" />
 
@@ -1080,36 +1101,36 @@ const Appointments = () => {
                 </div>
 
                 <div className="flex flex-wrap justify-center gap-2">
-                  {selectedAppointment.status ===
-                    'pending' && (
-                    <>
-                      <button
-                        onClick={() =>
-                          handleEditClick(
-                            selectedAppointment
-                          )
-                        }
-                        className="px-5 py-2.5 bg-maroon-800 text-white font-semibold rounded-[10px] hover:bg-maroon-900 transition flex items-center justify-center gap-1.5 text-sm"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                        Edit Appointment
-                      </button>
+                  {selectedAppointment.status === 'pending' && (
+                    <button
+                      onClick={() =>
+                        handleEditClick(
+                          selectedAppointment
+                        )
+                      }
+                      className="px-5 py-2.5 bg-maroon-800 text-white font-semibold rounded-[10px] hover:bg-maroon-900 transition flex items-center justify-center gap-1.5 text-sm"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                      Edit Appointment
+                    </button>
+                  )}
 
-                      <button
-                        onClick={() => {
-                          setConfirmCancel(
-                            selectedAppointment.id
-                          );
+                  {['pending', 'approved'].includes(selectedAppointment.status) &&
+                    !['called', 'serving'].includes(selectedAppointment.queue?.status) && (
+                    <button
+                      onClick={() => {
+                        setConfirmCancel(
+                          selectedAppointment.id
+                        );
 
-                          setSelectedAppointment(
-                            null
-                          );
-                        }}
-                        className="px-5 py-2.5 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 font-semibold rounded-[10px] hover:bg-red-100 dark:hover:bg-red-900/30 transition text-sm border border-red-200 dark:border-red-800/20"
-                      >
-                        Cancel Appointment
-                      </button>
-                    </>
+                        setSelectedAppointment(
+                          null
+                        );
+                      }}
+                      className="px-5 py-2.5 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 font-semibold rounded-[10px] hover:bg-red-100 dark:hover:bg-red-900/30 transition text-sm border border-red-200 dark:border-red-800/20"
+                    >
+                      Cancel Appointment
+                    </button>
                   )}
 
                   <button

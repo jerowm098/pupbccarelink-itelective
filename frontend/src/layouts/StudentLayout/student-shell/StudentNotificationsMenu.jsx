@@ -36,6 +36,7 @@ const linkOf = (item) => {
   if (item.link) return item.link;
   if (item.data?.link) return item.data.link;
   const type = String(item.type || '').toLowerCase();
+  if (['appointment_called', 'appointment_checked_in'].includes(type)) return '/student/qr';
   if (type.startsWith('appointment_')) return '/student/appointments';
   if (type === 'consultation_completed') return '/student/health-records';
   return null;

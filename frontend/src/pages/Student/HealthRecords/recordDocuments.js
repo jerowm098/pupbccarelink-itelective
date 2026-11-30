@@ -245,6 +245,50 @@ const profileData = (record) => ({
   health_sections: healthSections(record.health),
 });
 
+const historySections = (history = []) => {
+  if (!Array.isArray(history) || history.length === 0) {
+    return '<p class="statement">No completed consultations or emergency encounters recorded yet.</p>';
+  }
+  return history.map((item, idx) => {
+    const isEmergency = item.record_type === 'emergency';
+    const typeLabel = isEmergency ? 'Emergency Encounter' : (item.appointment?.service || 'Consultation');
+    const when = item.occurred_at ? formatDateTime(item.occurred_at) : 'Not recorded';
+    const complaint = (isEmergency ? item.reason : item.chief_complaint) || 'Not recorded';
+    const assessment = (isEmergency ? item.assessment : item.nursing_assessment || item.general_remarks) || 'Not recorded';
+    const interventions = (isEmergency ? item.intervention : item.nursing_interventions || item.treatment_plan) || '';
+    const nurse = [item.nurse?.first_name, item.nurse?.last_name].filter(Boolean).join(' ');
+    const vitals = item.vital_signs || {};
+    const vitalParts = [
+      vitals.bp && `BP ${vitals.bp}`,
+      vitals.hr && `HR ${vitals.hr}`,
+      vitals.rr && `RR ${vitals.rr}`,
+      vitals.temp && `Temp ${vitals.temp}°C`,
+      vitals.o2_sat && `O2 ${vitals.o2_sat}%`,
+    ].filter(Boolean);
+    return `
+      <div class="field"><span class="label">#${idx + 1} ${escapeHtml(typeLabel)} (${escapeHtml(when)}):</span><span class="value">${escapeHtml(complaint)}</span></div>
+      ${vitalParts.length ? `<div class="field"><span class="label">Vital signs:</span><span class="value">${escapeHtml(vitalParts.join(' · '))}</span></div>` : ''}
+      <div class="field"><span class="label">Assessment / Findings:</span><span class="value">${escapeHtml(assessment)}</span></div>
+      ${interventions ? `<div class="field"><span class="label">Interventions / Plan:</span><span class="value">${escapeHtml(interventions)}</span></div>` : ''}
+      ${isEmergency && item.disposition ? `<div class="field"><span class="label">Disposition:</span><span class="value">${escapeHtml(item.disposition)}</span></div>` : ''}
+      ${nurse ? `<div class="field"><span class="label">Attending Nurse:</span><span class="value">Nurse ${escapeHtml(nurse)}</span></div>` : ''}
+    `;
+  }).join('');
+};
+
+const medicalHistoryData = (record) => {
+  const history = Array.isArray(record.history) ? record.history : [];
+  return {
+    document_title: 'Student Medical History',
+    student_birthday: record.profile?.birthday ? formatDay(record.profile.birthday) : '',
+    student_sex: String(record.profile?.sex || '').replace(/^./, (c) => c.toUpperCase()),
+    student_email: record.profile?.email || '',
+    health_sections: healthSections(record.health),
+    history_count: String(history.length),
+    history_sections: historySections(history),
+  };
+};
+
 // Medical Clearance: one certification for a batch of students whose names the nurse typed in.
 // The names go in as ready-made HTML (escaped), because the template engine has no loop.
 const clearanceData = (record) => {
@@ -263,6 +307,7 @@ const clearanceData = (record) => {
 export const DOCUMENTS = {
   clearance: { label: 'Medical Clearance', file: 'Medical-Clearance', template: 'medical-clearance.html', data: clearanceData, empty: '' },
   profile: { label: 'Student Profile', file: 'Student-Profile', template: 'student-profile.html', data: profileData, empty: '' },
+  medical_history: { label: 'Student Medical History', file: 'Student-Medical-History', template: 'student-medical-history.html', data: medicalHistoryData, empty: '', paper: 'a4' },
   // Both documents print every row; fields with no value are left blank instead of "Not recorded".
   certificate: { label: 'Medical Certificate', file: 'Medical-Certificate', template: 'medical-certificate.html', data: certificateData, empty: '' },
   sick: { label: 'Medical Certificate (Sick)', file: 'Medical-Certificate-Sick', template: 'medical-certificate-sick.html', data: sickCertificateData, empty: '', rightLogo: 'cho-logo.jpeg' },

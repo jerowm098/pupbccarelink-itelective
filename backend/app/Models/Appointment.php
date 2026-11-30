@@ -53,6 +53,7 @@ class Appointment extends Model
         'reference_number',
         'approved_by',
         'approved_at',
+        'reminder_sent_at',
         'rejection_reason',
         'cancellation_reason',
         'cancelled_by',
@@ -63,6 +64,7 @@ class Appointment extends Model
         // A clinic calendar date is not an instant; never serialize it in UTC.
         'appointment_date' => 'date:Y-m-d',
         'approved_at' => 'datetime',
+        'reminder_sent_at' => 'datetime',
         'cancelled_at' => 'datetime',
         'no_show' => 'boolean',
     ];

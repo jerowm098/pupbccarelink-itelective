@@ -16,7 +16,8 @@ class AppointmentController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Appointment::with(['user:id,student_id,first_name,last_name', 'user.studentProfile'])
+        $base = $request->boolean('archived') ? Appointment::onlyTrashed() : Appointment::query();
+        $query = $base->with(['user:id,student_id,first_name,last_name', 'user.studentProfile'])
             ->when($request->date, fn($q) => $q->whereDate('appointment_date', $request->date))
             ->when($request->service, fn($q) => $q->where('service', $request->service))
             ->when($request->search, function($q) use ($request) {
@@ -32,11 +33,13 @@ class AppointmentController extends Controller
         foreach (self::STAGES as $stage) {
             $counts[$stage] = $this->whereStage((clone $query)->setEagerLoads([]), $stage)->count();
         }
+        $counts['archived'] = Appointment::onlyTrashed()->count();
 
         $perPage = min(max((int) $request->input('per_page', 20), 1), 50);
         $page = $query
-            ->when($request->status, fn($q) => $this->whereStage($q, $request->status))
-            // Most recently booked first, so new requests show at the top.
+            ->when($request->status && $request->status !== 'archived', fn($q) => $this->whereStage($q, $request->status))
+            // Pending approval requests always appear at the top, followed by most recent bookings.
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate($perPage);

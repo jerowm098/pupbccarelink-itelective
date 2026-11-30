@@ -146,11 +146,12 @@ function CalendarPicker({ value, onChange, disabled }) {
       {Array.from({ length: offset }, (_, i) => <span key={`empty-${i}`} />)}
       {Array.from({ length: count }, (_, i) => {
         const date = `${month}-${String(i + 1).padStart(2, '0')}`;
-        // UI-only: Sundays are clickable like any day (the booking stays blocked
-        // later, at the review button) — only past dates stay off without the
-        // Developer Tools time-guard bypass.
-        const unavailable = !bypass && date < today;
-        return <button key={date} type="button" aria-label={formatAppointmentDate(date, { month: 'long', weekday: 'long' })}
+        const isSunday = isClinicSunday(date);
+        // Disable past dates and Sundays unless Developer Tools time-guard bypass is active.
+        const unavailable = !bypass && (date < today || isSunday);
+        return <button key={date} type="button"
+          aria-label={isSunday && !bypass ? `${formatAppointmentDate(date, { month: 'long', weekday: 'long' })} (Closed on Sundays)` : formatAppointmentDate(date, { month: 'long', weekday: 'long' })}
+          title={isSunday && !bypass ? 'Clinic is closed on Sundays' : undefined}
           aria-pressed={value === date} disabled={disabled || unavailable}
           className={`${value === date ? 'is-selected' : ''} ${date === today ? 'is-today' : ''}`}
           onClick={() => toggleOption(onChange, 'date', date, value === date)}>{i + 1}</button>;
@@ -169,6 +170,7 @@ function UpcomingAppointment({ appointment, onView, onEdit }) {
   const hasAppointment = Boolean(appointment);
   const date = hasAppointment ? appointmentDate(appointment.appointment_date) : null;
   const queueStatus = appointment?.queue?.status;
+  const queueNumber = appointment?.queue?.queue_number || appointment?.queue_number;
   const canViewQr = appointment?.status === 'approved' && date === clinicDate();
   const qrHint = 'QR is available on the day of an approved appointment.';
   const openDetails = () => onView(appointment);
@@ -188,12 +190,16 @@ function UpcomingAppointment({ appointment, onView, onEdit }) {
     <div className="ap-upcoming-content">
       <div className={`ap-upcoming-summary${hasAppointment ? ' is-clickable' : ''}`} {...clickable}>
         <div className="ap-date-tile" aria-hidden={!date}><span>{date ? formatAppointmentDate(date, { month: 'short', year: undefined, day: undefined }).toUpperCase() : 'DATE'}</span><strong>{date ? date.slice(-2) : <span className="ap-date-placeholder is-day" />}</strong><small>{date ? formatAppointmentDate(date, { weekday: 'short', day: undefined, month: undefined, year: undefined }) : <span className="ap-date-placeholder is-weekday" />}</small></div>
-        <div className="ap-upcoming-details"><Stethoscope /><div><strong>{hasAppointment ? serviceTitle(appointment.service) : 'No appointment yet'}</strong><small>{hasAppointment ? appointment.concern || 'Scheduled clinic visit' : 'Choose a date and service below'}</small></div><UserRound /><div><span>{hasAppointment ? providerName(appointment) : 'Not assigned'}</span><small>Clinic staff</small></div></div>
-        <div className="ap-upcoming-place"><div><MapPin /><span><strong>{hasAppointment ? roomName(appointment) : 'Campus clinic'}</strong><small>{hasAppointment ? 'Campus clinic' : 'Room assigned on approval'}</small></span></div><div><Clock /><span><strong>{appointment?.time_slot || 'No time selected'}</strong><small>Asia/Manila</small></span></div></div>
-        {/* State cell: only the live queue status. Left empty otherwise — never
-            a filler sentence — so the card reads the same either way. */}
+        <div className="ap-upcoming-details"><Stethoscope /><div><strong>{hasAppointment ? serviceTitle(appointment.service) : 'No appointment yet'}</strong><small>{hasAppointment ? appointment.concern || 'Scheduled clinic visit' : 'Choose a date and service below'}</small></div><UserRound /><div><span>{hasAppointment ? providerName(appointment) : 'Not assigned'}</span><small>{hasAppointment ? (appointment.on_duty_staff?.role_title || 'Clinic staff') : 'Clinic staff'}</small></div></div>
+        <div className="ap-upcoming-place"><div><MapPin /><span><strong>{hasAppointment ? roomName(appointment) : 'Campus clinic'}</strong><small>{hasAppointment ? (appointment.on_duty_staff?.clinic_name || 'Campus clinic') : 'Room assigned on approval'}</small></span></div><div><Clock /><span><strong>{appointment?.time_slot || 'No time selected'}</strong><small>Asia/Manila</small></span></div></div>
+        {/* State cell: live queue number & status when checked in. */}
         <div className="ap-upcoming-state">
-          {queueStatus && <span className="ap-queue-label">Queue: {queueStatus.replaceAll('_', ' ')}</span>}
+          {(queueNumber || queueStatus) && (
+            <span className="ap-queue-label">
+              {queueNumber ? `Queue ${queueNumber}` : 'Queue'}
+              {queueStatus ? ` · ${queueStatus.replaceAll('_', ' ')}` : ''}
+            </span>
+          )}
         </div>
         {/* Same two slots always: QR (primary) · Reschedule / Book a Visit. */}
         <div className="ap-upcoming-actions" onClick={event => event.stopPropagation()}>
@@ -372,10 +378,9 @@ export default function ApprovedAppointmentsView({ appointments, filteredAppoint
               // The server flags a slot that already occurred with is_past; fall back to client time if absent.
               const isPast = !bypass && Boolean(slot) && (slot.is_past ?? Boolean(instant && instant < new Date()));
               const isFull = Boolean(slot?.isFull) && !isPast;
-              const unavailable = !form.date || (!slot && !closedDate) || isPast || isFull;
-              const hint = !slot ? 'Availability has not been returned by the clinic' : isPast ? 'This time has already passed.' : `${slot.available} slots available${slot.booked ? ` (${slot.booked} booked)` : ''}`;
-              // Default label while no availability data exists (no date picked yet / fresh reload).
-              const countLabel = !slot ? '10/10 slots' : isPast ? 'Not available' : `${slot.available}/${slot.available + (slot.booked || 0)} slots`;
+              const unavailable = !form.date || (closedDate && !bypass) || !slot || isPast || isFull;
+              const hint = closedDate && !bypass ? 'The clinic is closed on Sundays.' : !slot ? 'Availability has not been returned by the clinic' : isPast ? 'This time has already passed.' : `${slot.available} slots available${slot.booked ? ` (${slot.booked} booked)` : ''}`;
+              const countLabel = closedDate && !bypass ? 'Closed' : !slot ? '10/10 slots' : isPast ? 'Not available' : `${slot.available}/${slot.available + (slot.booked || 0)} slots`;
               return <button key={time} type="button" disabled={loading || unavailable} aria-pressed={form.time === time} title={hint} className={`${form.time === time ? 'is-selected' : ''} ${isPast ? 'is-past' : ''} ${isFull ? 'is-full' : ''}`} onClick={() => toggleOption(onStepChange, 'time', time, form.time === time)}>{time}<span className={isPast ? 'ap-slot-past-tag' : ''}>{countLabel}</span>{isFull && <span className="ap-slot-full-tag">Full</span>}</button>;
             })}</div>}
             {form.date && !slotsLoading && !closedDate && availableSlots.length === 0 && <p className="ap-availability-note">No availability returned. <button type="button" onClick={retrySlots}>Retry</button></p>}
@@ -455,7 +460,15 @@ export default function ApprovedAppointmentsView({ appointments, filteredAppoint
               <span role="cell" className="ap-history-row-date"><strong>{formatAppointmentDate(appointment.appointment_date)}</strong><small>{appointment.time_slot || 'Time not set'}</small></span>
               <span role="cell" className="ap-history-row-service"><strong>{serviceTitle(appointment.service)}</strong>{appointment.concern && <small>“{appointment.concern}”</small>}</span>
               <span role="cell" className="ap-history-row-meta">{providerName(appointment)}<small>{roomName(appointment)}</small></span>
-              <span role="cell"><StatusBadge status={appointment.status} /></span>
+              <span role="cell">
+                <StatusBadge status={appointment.status} />
+                {(appointment.queue?.queue_number || appointment.queue_number) && (
+                  <small className="ap-queue-label block mt-1">
+                    Queue {appointment.queue?.queue_number || appointment.queue_number}
+                    {appointment.queue?.status ? ` · ${appointment.queue.status.replaceAll('_', ' ')}` : ''}
+                  </small>
+                )}
+              </span>
               <span role="cell" className="ap-history-actions">
                 <button type="button" onClick={() => onView(appointment)}><FileText />View Details</button>
                 {appointment.status === 'approved' && date === clinicDate() && <Link to="/student/qr"><FileText />View QR</Link>}
@@ -476,7 +489,12 @@ export default function ApprovedAppointmentsView({ appointments, filteredAppoint
               </div>
               <div className="ap-history-side">
                 <StatusBadge status={appointment.status} />
-                {appointment.queue?.status && <small className="ap-queue-label">Queue: {appointment.queue.status.replaceAll('_', ' ')}</small>}
+                {(appointment.queue?.queue_number || appointment.queue_number || appointment.queue?.status) && (
+                  <small className="ap-queue-label">
+                    {(appointment.queue?.queue_number || appointment.queue_number) ? `Queue ${appointment.queue?.queue_number || appointment.queue_number}` : 'Queue'}
+                    {appointment.queue?.status ? ` · ${appointment.queue.status.replaceAll('_', ' ')}` : ''}
+                  </small>
+                )}
                 <div className="ap-history-actions">
                   <button type="button" onClick={() => onView(appointment)}><FileText />View Details</button>
                   {appointment.status === 'approved' && date === clinicDate() && <Link to="/student/qr"><FileText />View QR Code</Link>}

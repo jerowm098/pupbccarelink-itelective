@@ -37,6 +37,7 @@ const NurseQueue = lazy(() => import('./pages/Admin/Consultation/NurseQueue'));
 const NurseMedicine = lazy(() => import('./pages/Admin/Medicine/NurseMedicine'));
 const NurseFaculty = lazy(() => import('./pages/Admin/Faculty/NurseFaculty'));
 const NurseAnnouncements = lazy(() => import('./pages/Admin/Announcements/NurseAnnouncements'));
+const NurseReports = lazy(() => import('./pages/Admin/Reports/NurseReports'));
 const NurseSettings = lazy(() => import('./pages/Admin/Settings/NurseSettings'));
 const CourseManagement = lazy(() => import('./pages/Admin/Academic/CourseManagement'));
 
@@ -428,6 +429,11 @@ function App() {
             <Route
               path="announcements"
               element={<NurseAnnouncements />}
+            />
+
+            <Route
+              path="reports"
+              element={<NurseReports />}
             />
 
             <Route

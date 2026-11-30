@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Eye } from 'lucide-react';
+import { Archive, Eye, RotateCcw } from 'lucide-react';
 import api from '../../../services/api';
 import { Avatar } from '../Students/StudentDirectory';
 import { focus, fullName } from '../Students/directoryOptions';
@@ -37,8 +37,18 @@ const SortCaret = ({ direction }) => (
   </svg>
 );
 
-export default function RecordDirectory({ records, onView, sort = null, onSort = () => {} }) {
-  const view = record => <button type="button" onClick={() => onView(record)} aria-label={`View ${recordType(record).toLowerCase()} record for ${fullName(record.student || {}) || 'student'}`} className={`inline-flex min-h-11 items-center gap-1.5 rounded-[10px] px-3 py-2 text-sm font-semibold text-maroon-800 hover:bg-maroon-50 dark:text-maroon-300 dark:hover:bg-maroon-950 ${focus}`}><Eye size={16} aria-hidden="true" />View</button>;
+export default function RecordDirectory({ records, onView, onArchive, onRestore, busyId = null, sort = null, onSort = () => {} }) {
+  const view = record => (
+    <div className="flex items-center gap-1">
+      <button type="button" onClick={() => onView(record)} aria-label={`View ${recordType(record).toLowerCase()} record for ${fullName(record.student || {}) || 'student'}`} className={`inline-flex min-h-11 items-center gap-1.5 rounded-[10px] px-3 py-2 text-sm font-semibold text-maroon-800 hover:bg-maroon-50 dark:text-maroon-300 dark:hover:bg-maroon-950 ${focus}`}><Eye size={16} aria-hidden="true" />View</button>
+      {record.record_type === 'consultation' && !record.archived_at && onArchive && (
+        <button type="button" disabled={busyId === record.id} onClick={() => onArchive(record)} title="Archive consultation record" aria-label={`Archive record for ${fullName(record.student || {}) || 'student'}`} className={`inline-flex min-h-11 items-center gap-1 rounded-[10px] px-2.5 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-700 ${focus}`}><Archive size={15} aria-hidden="true" />Archive</button>
+      )}
+      {record.record_type === 'consultation' && record.archived_at && onRestore && (
+        <button type="button" disabled={busyId === record.id} onClick={() => onRestore(record)} title="Restore consultation record" aria-label={`Restore record for ${fullName(record.student || {}) || 'student'}`} className={`inline-flex min-h-11 items-center gap-1 rounded-[10px] px-2.5 py-2 text-xs font-semibold text-green-700 hover:bg-green-50 disabled:opacity-50 dark:text-green-300 dark:hover:bg-green-900/30 ${focus}`}><RotateCcw size={15} aria-hidden="true" />Restore</button>
+      )}
+    </div>
+  );
   return <>
     <div className="hidden overflow-x-auto lg:block"><table className="w-full text-left text-sm"><caption className="sr-only">Clinic history, newest encounters first</caption><thead className="border-b border-gray-200 bg-gray-50 text-xs font-medium text-gray-500 dark:border-gray-700 dark:bg-gray-900/50"><tr>{RECORD_COLUMNS.map(([key, label]) => { const active = sort?.key === key ? sort.dir : null; return <th scope="col" key={key} aria-sort={active === 'desc' ? 'descending' : active === 'asc' ? 'ascending' : 'none'} className="px-4 py-3.5"><button type="button" onClick={() => onSort(key)} className={`inline-flex items-center gap-1 transition hover:text-gray-900 dark:hover:text-white${active ? ' text-gray-900 dark:text-white' : ''}`}>{label}<SortCaret direction={active} /></button></th>; })}<th scope="col" className="px-4 py-3.5">Action</th></tr></thead><tbody className="divide-y divide-gray-100 dark:divide-gray-700">{records.map(record => <tr key={`${record.record_type}-${record.id}`} className="hover:bg-maroon-50/40 dark:hover:bg-gray-700/30">
       <td className="px-4 py-4"><div className="flex items-center gap-3"><Avatar student={record.student || {}} /><div className="min-w-0"><p className="font-semibold">{fullName(record.student || {}) || 'Student not available'}</p><p className="mt-0.5 max-w-56 truncate text-xs text-gray-500 dark:text-gray-400" title={record.reason || record.chief_complaint}>{record.reason || record.chief_complaint || 'Not recorded'}</p></div></div></td>

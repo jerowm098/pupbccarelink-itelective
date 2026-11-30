@@ -305,6 +305,8 @@ const Avatar = ({ src, size = 'h-24 w-24 sm:h-28 sm:w-28' }) => (
 
 const Overview = () => {
   const [student, setStudent] = useState(null);
+  const [allowAcademicUpdates, setAllowAcademicUpdates] = useState(false);
+  const [academicCatalog, setAcademicCatalog] = useState([]);
   const [healthProfile, setHealthProfile] = useState(null);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -405,6 +407,13 @@ const Overview = () => {
     try {
       const response = profileResult.status === 'fulfilled' ? profileResult.value : null;
       if (!response?.data?.success) throw new Error();
+      const canUpdateAcademic = Boolean(response.data.data?.allow_academic_updates);
+      setAllowAcademicUpdates(canUpdateAcademic);
+      if (canUpdateAcademic) {
+        api.get('/auth/registration-options')
+          .then((optRes) => setAcademicCatalog(optRes.data?.data?.courses || []))
+          .catch(() => {});
+      }
       const normalized = normalizeProfile(response.data.data);
       /*
        * /student/profile does not include health_profile_completed, and
@@ -468,6 +477,8 @@ const Overview = () => {
 
   const startEdit = () => {
     setDraft({
+      year: student?.year || profile.year || '',
+      section: student?.section || profile.section || '',
       mobile_number: formatContactPhone(student?.mobile_number || '') ?? student?.mobile_number ?? '',
       address: profile.address || '',
       emergency_name: contact.name || hp.emergency_name || '',
@@ -534,7 +545,11 @@ const Overview = () => {
           ? nameOnly(value)
           : value;
     if (next === null) return;
-    setDraft((current) => ({ ...current, [name]: next }));
+    setDraft((current) => ({
+      ...current,
+      [name]: next,
+      ...(name === 'year' ? { section: '' } : {}),
+    }));
   };
 
   const saveEdit = async () => {
@@ -561,6 +576,8 @@ const Overview = () => {
       await api.put('/student/profile', {
         mobile_number: trimmed.mobile_number,
         address: trimmed.address,
+        ...(allowAcademicUpdates && trimmed.year ? { year: trimmed.year } : {}),
+        ...(allowAcademicUpdates && trimmed.section ? { section: trimmed.section } : {}),
         // Without a Health Profile the emergency contact lives on the student profile.
         ...(hasHealthProfile ? {} : {
           guardian_name: trimmed.emergency_name || null,
@@ -659,6 +676,22 @@ const Overview = () => {
   const course = heroUser?.course || heroProfile.course;
   const yearLevel = formatYearLevel(heroUser?.year || heroProfile.year);
   const section = heroUser?.section || heroProfile.section;
+  const studentCourseEntry = useMemo(
+    () => academicCatalog.find((entry) => String(entry.code || '').toLowerCase() === String(course || '').toLowerCase()),
+    [academicCatalog, course]
+  );
+  const availableYearOptions = useMemo(() => {
+    const years = [...new Set((studentCourseEntry?.sections || []).map((entry) => entry.year).filter(Boolean))];
+    return years.length ? years : ['1st Year', '2nd Year', '3rd Year', '4th Year'];
+  }, [studentCourseEntry]);
+  const availableSectionOptions = useMemo(() => {
+    const selectedYear = draft.year || student?.year || profile.year || '';
+    const sections = (studentCourseEntry?.sections || [])
+      .filter((entry) => !selectedYear || entry.year === selectedYear)
+      .map((entry) => entry.section)
+      .filter(Boolean);
+    return [...new Set(sections)];
+  }, [studentCourseEntry, draft.year, student?.year, profile.year]);
   const last = summary.last;
 
   const errorCard = (
@@ -904,15 +937,24 @@ const Overview = () => {
           <InfoCard
             icon={User}
             title="Personal Information"
+            editing={editing && allowAcademicUpdates}
+            draft={draft}
+            onChange={handleDraftChange}
             rows={[
               ['Full Name', fullName(student)],
               ['Date of Birth', formatDate(student.birthday || profile.birthday)],
               ['Sex', capitalize(student.gender || profile.gender)],
-              ['Year Level', yearLevel],
-              ['Course', course],
-              ['Section', section],
+              ['Year Level', yearLevel, allowAcademicUpdates ? { name: 'year', type: 'select', options: availableYearOptions } : undefined],
+              ['Academic Program', course],
+              ['Section', section, allowAcademicUpdates
+                ? (availableSectionOptions.length
+                  ? { name: 'section', type: 'select', options: availableSectionOptions }
+                  : { name: 'section', maxLength: 10, placeholder: 'e.g. 3-1' })
+                : undefined],
             ]}
-            footer={<><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Identity and academic details are managed by the institution.</>}
+            footer={allowAcademicUpdates
+              ? <><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-maroon-800 dark:text-maroon-300" /> Enrollment period is open: click Edit to update your Year Level &amp; Section. Past health records stay intact.</>
+              : <><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Identity and academic details are managed by the institution.</>}
           />
 
           <InfoCard

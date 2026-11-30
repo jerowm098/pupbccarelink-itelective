@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Plus, Printer } from 'lucide-react';
+import { X, Plus, Printer, Pencil, Check } from 'lucide-react';
+import api from '../../../services/api';
 import ClinicRecordList from '../../../components/ClinicRecordList';
 import StudentDocuments from './StudentDocuments';
 import { getUser } from '../../../services/session';
@@ -70,17 +71,154 @@ const healthGroups = [
   ['Emergency contact', ['emergency_name', 'emergency_relationship', 'emergency_phone']],
   ['Consent', ['consent_signature', 'agree_privacy', 'agree_terms', 'consent_date', 'completed_at']],
 ];
-function Health({ profile }) {
-  if (!profile) return <p className="py-8 text-center text-sm text-gray-500">Health profile not yet submitted.</p>;
-  const known = new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted_at', ...healthGroups.flatMap(([, keys]) => keys)]);
-  const extra = Object.fromEntries(Object.entries(profile).filter(([key]) => !known.has(key)));
-  return <div className="space-y-8">{healthGroups.map(([title, fields]) => <Group key={title} title={title}><DetailGrid data={Object.fromEntries(fields.map(key => [key, profile[key]]))} /></Group>)}{Object.keys(extra).length > 0 && <Group title="Additional information"><DetailGrid data={extra} /></Group>}</div>;
+const COMMON_CONDITIONS = [
+  'Asthma', 'Hypertension', 'Diabetes', 'Heart Disease', 'Allergies',
+  'Epilepsy / Seizure', 'Anemia', 'Migraine', 'Kidney Disease',
+  'Tuberculosis', 'Thyroid Disorder', 'Mental Health Condition', 'Skin Condition',
+];
+
+function Health({ student, profile, onUpdated }) {
+  const [editing, setEditing] = useState(false);
+  const [conditions, setConditions] = useState([]);
+  const [customCondition, setCustomCondition] = useState('');
+  const [medications, setMedications] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [saveSuccess, setSaveSuccess] = useState('');
+
+  const startEditing = () => {
+    const existing = Array.isArray(profile?.medical_history) ? profile.medical_history.map(String).filter(Boolean) : [];
+    setConditions(existing);
+    setCustomCondition('');
+    setMedications(profile?.medications || '');
+    setSaveError('');
+    setSaveSuccess('');
+    setEditing(true);
+  };
+
+  const toggleCondition = (condition) => {
+    setConditions(prev => prev.includes(condition) ? prev.filter(item => item !== condition) : [...prev, condition]);
+  };
+
+  const addCustomCondition = () => {
+    const trimmed = customCondition.trim();
+    if (!trimmed) return;
+    if (!conditions.includes(trimmed)) setConditions(prev => [...prev, trimmed]);
+    setCustomCondition('');
+  };
+
+  const handleSave = async (event) => {
+    event.preventDefault();
+    if (saving || !student?.id) return;
+    setSaving(true);
+    setSaveError('');
+    try {
+      const nextConditions = [...conditions];
+      if (customCondition.trim() && !nextConditions.includes(customCondition.trim())) {
+        nextConditions.push(customCondition.trim());
+      }
+      const headers = profile?.sync_version ? { 'If-Match': profile.sync_version } : {};
+      await api.patch(`/nurse/students/${student.id}/medical-record`, {
+        medical_history: nextConditions,
+        medications: medications.trim() || null,
+      }, { headers });
+      setEditing(false);
+      setSaveSuccess('Medical record updated.');
+      onUpdated?.();
+    } catch (err) {
+      const errors = err.response?.data?.errors;
+      const firstErr = errors ? Object.values(errors).flat()[0] : null;
+      setSaveError(firstErr || err.response?.data?.message || 'Unable to update medical record.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const known = new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted_at', 'sync_version', ...healthGroups.flatMap(([, keys]) => keys)]);
+  const extra = profile ? Object.fromEntries(Object.entries(profile).filter(([key]) => !known.has(key))) : {};
+
+  return <div className="space-y-6">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-gray-200 bg-gray-50 px-4 py-3 dark:border-gray-700 dark:bg-gray-900/30">
+      <div>
+        <p className="text-sm font-semibold">Illness / Condition &amp; Medication Record</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400">Clinic personnel can update a student&apos;s declared medical conditions and current medications.</p>
+      </div>
+      {!editing && (
+        <button type="button" onClick={startEditing} className={secondary}>
+          <Pencil size={15} aria-hidden="true" />Edit Medical Record
+        </button>
+      )}
+    </div>
+
+    {saveSuccess && <p role="status" className="rounded-[10px] bg-green-50 p-3 text-sm text-green-700 dark:bg-green-900/20 dark:text-green-300">{saveSuccess}</p>}
+
+    {editing && (
+      <form onSubmit={handleSave} className="space-y-4 rounded-[10px] border border-maroon-200 bg-white p-4 dark:border-maroon-900/40 dark:bg-gray-800">
+        {saveError && <p role="alert" className="rounded-[10px] bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">{saveError}</p>}
+        <div>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Medical Conditions</p>
+          <div className="flex flex-wrap gap-2">
+            {[...new Set([...COMMON_CONDITIONS, ...conditions])].map(condition => {
+              const checked = conditions.includes(condition);
+              return (
+                <button
+                  key={condition}
+                  type="button"
+                  aria-pressed={checked}
+                  onClick={() => toggleCondition(condition)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                    checked
+                      ? 'border-maroon-800 bg-maroon-800 text-white'
+                      : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200'
+                  }`}
+                >
+                  {checked && <Check size={12} aria-hidden="true" />}
+                  {condition}
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-3 flex gap-2">
+            <input
+              type="text"
+              value={customCondition}
+              onChange={e => setCustomCondition(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCustomCondition(); } }}
+              placeholder="Add another illness or condition..."
+              className={inputStyle}
+            />
+            <button type="button" onClick={addCustomCondition} className={secondary}>Add</button>
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="nurse-edit-medications" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Current Medications</label>
+          <textarea
+            id="nurse-edit-medications"
+            rows={3}
+            value={medications}
+            onChange={e => setMedications(e.target.value)}
+            placeholder="List current medications or leave blank if none..."
+            className={`${inputStyle} resize-y`}
+          />
+        </div>
+
+        <div className="flex justify-end gap-2">
+          <button type="button" disabled={saving} onClick={() => setEditing(false)} className={secondary}>Cancel</button>
+          <button type="submit" disabled={saving} className={primary}>{saving ? 'Saving…' : 'Save Changes'}</button>
+        </div>
+      </form>
+    )}
+
+    {!profile ? <p className="py-6 text-center text-sm text-gray-500">Health profile not yet submitted.</p> : (
+      <div className="space-y-8">{healthGroups.map(([title, fields]) => <Group key={title} title={title}><DetailGrid data={Object.fromEntries(fields.map(key => [key, profile[key]]))} /></Group>)}{Object.keys(extra).length > 0 && <Group title="Additional information"><DetailGrid data={extra} /></Group>}</div>
+    )}
+  </div>;
 }
 // Consultations and emergencies both live in Clinic History; Emergencies is the same list narrowed to emergency encounters.
 const tabs = ['Overview', 'Health', 'Appointments', 'Clinic History', 'Emergencies', 'Documents'];
 
-// The Student Health Profile, printed with the clinic's own template (public/templates/print/student-profile.html).
-function printProfile(student) {
+function buildStudentPrintPayload(student, history = []) {
   const profile = student.student_profile || {};
   const contact = emergencyContactOf(student);
   const birthday = (profile.birthday || student.birthday)?.slice(0, 10);
@@ -96,11 +234,24 @@ function printProfile(student) {
     staffRole: 'Clinic Nurse',
     profile: { birthday, sex: profile.gender || student.gender, email: student.email },
     health: student.health_profile,
+    history,
   };
+  return { record, details };
+}
+
+// The Student Health Profile, printed with the clinic's own template (public/templates/print/student-profile.html).
+function printProfile(student) {
+  const { record, details } = buildStudentPrintPayload(student);
   return openRecordDocument('profile', record, 'print', details);
 }
 
-export function StudentDetailsModal({ student, loading, error, appointments, history, tab, onTab, onClose, onEmergency, emergencyOpen, archiveOpen, onArchive, onRestore, statusSaving }) {
+// The Student Medical History (Health Profile + chronological clinic visits & emergencies).
+function printMedicalHistory(student, history) {
+  const { record, details } = buildStudentPrintPayload(student, history);
+  return openRecordDocument('medical_history', record, 'print', details);
+}
+
+export function StudentDetailsModal({ student, loading, error, appointments, history, tab, onTab, onClose, onEmergency, emergencyOpen, archiveOpen, onArchive, onRestore, onMedicalRecordSaved, statusSaving }) {
   const [printNote, setPrintNote] = useState('');
   return <Modal contained wide title="Student record" onClose={onClose} topmost={!emergencyOpen && !archiveOpen}>
     <header className="shrink-0 border-b border-gray-200 px-5 py-4 sm:px-6 dark:border-gray-700"><div className="flex items-start gap-3">{student && <Avatar student={student} />}<div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-x-3 gap-y-1"><h2 className="text-xl font-semibold">{student ? fullName(student) : 'Loading student record…'}</h2>{student && <StatusBadge status={student.status} />}</div>{student && <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{[student.student_id, academic(student, 'course'), academic(student, 'year'), academic(student, 'section') && `Section ${academic(student, 'section')}`].filter(Boolean).join(' · ')}</p>}</div><button onClick={onClose} aria-label="Close student record" className={`rounded-[10px] p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 ${focus}`}><X size={20} /></button></div></header>
@@ -109,11 +260,11 @@ export function StudentDetailsModal({ student, loading, error, appointments, his
       <div role="tablist" aria-label="Student record sections" className="flex shrink-0 overflow-x-auto border-b border-gray-200 px-5 dark:border-gray-700">{tabs.map(name => <button key={name} id={`student-tab-${name.replaceAll(' ', '-')}`} role="tab" aria-selected={tab === name} aria-controls="student-tabpanel" tabIndex={tab === name ? 0 : -1} onClick={() => onTab(name)} onKeyDown={event => { const index = tabs.indexOf(name); const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null; if (next !== null) { event.preventDefault(); onTab(tabs[next]); event.currentTarget.parentElement.children[next].focus(); } }} className={`whitespace-nowrap border-b-2 px-4 py-4 text-sm font-medium ${focus} ${tab === name ? 'border-maroon-800 text-maroon-800 dark:border-maroon-300 dark:text-maroon-300' : 'border-transparent text-gray-500 hover:text-gray-900 dark:hover:text-gray-200'}`}>{name}</button>)}</div>
       <div id="student-tabpanel" role="tabpanel" aria-labelledby={`student-tab-${tab.replaceAll(' ', '-')}`} tabIndex={0} className={`min-h-0 flex-1 overflow-y-auto p-5 sm:p-6 ${focus}`}>
         {tab === 'Overview' && <Overview student={student} />}
-        {tab === 'Health' && <Health profile={student.health_profile} />}
+        {tab === 'Health' && <Health student={student} profile={student.health_profile} onUpdated={onMedicalRecordSaved} />}
         {tab === 'Appointments' && (appointments.length ? <div className="space-y-4">{appointments.map(visit => <article key={visit.id} className="rounded-[10px] border border-gray-200 p-4 dark:border-gray-700"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{visit.service || 'Appointment'}</h3><StatusBadge status={visit.status} /></div><DetailGrid data={{ appointment_date: visit.appointment_date?.slice(0, 10), time_slot: visit.time_slot, concern: visit.concern }} /></article>)}</div> : <p className="py-8 text-center text-sm text-gray-500">No appointments.</p>)}
         {tab === 'Documents' && <StudentDocuments key={student.id} student={student} />}
         {['Clinic History', 'Emergencies'].includes(tab) && <ClinicRecordList key={tab} records={history.filter(record => tab === 'Clinic History' || record.record_type === 'emergency')} emptyText={tab === 'Emergencies' ? 'No emergency encounters recorded.' : 'No completed consultations or emergency encounters yet.'} />}
-      </div><footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-gray-200 bg-gray-50 px-5 py-4 dark:border-gray-700 dark:bg-gray-900/30"><p role={printNote ? 'alert' : undefined} className={`text-xs ${printNote ? 'text-red-700 dark:text-red-300' : 'text-gray-500'}`}>{printNote || 'Clinic records and encounter history'}</p><div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => setPrintNote(printProfile(student) ? '' : 'Allow pop-ups to print the profile.')} className={secondary}><Printer size={16} aria-hidden="true" />Print profile</button><button onClick={onEmergency} className={primary}><Plus size={16} />Add Emergency Encounter</button>{student.status === 'archived' ? <button onClick={onRestore} disabled={statusSaving} className={secondary}>{statusSaving ? 'Restoring…' : 'Restore Student'}</button> : <button onClick={onArchive} disabled={statusSaving} className={secondary}>{statusSaving ? 'Archiving…' : 'Archive Student'}</button>}</div></footer>
+      </div><footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-gray-200 bg-gray-50 px-5 py-4 dark:border-gray-700 dark:bg-gray-900/30"><p role={printNote ? 'alert' : undefined} className={`text-xs ${printNote ? 'text-red-700 dark:text-red-300' : 'text-gray-500'}`}>{printNote || 'Clinic records and encounter history'}</p><div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => setPrintNote(printProfile(student) ? '' : 'Allow pop-ups to print the profile.')} className={secondary}><Printer size={16} aria-hidden="true" />Print profile</button><button type="button" onClick={() => setPrintNote(printMedicalHistory(student, history) ? '' : 'Allow pop-ups to print the medical history.')} className={secondary}><Printer size={16} aria-hidden="true" />Print medical history</button><button onClick={onEmergency} className={primary}><Plus size={16} />Add Emergency Encounter</button>{student.status === 'archived' ? <button onClick={onRestore} disabled={statusSaving} className={secondary}>{statusSaving ? 'Restoring…' : 'Restore Student'}</button> : <button onClick={onArchive} disabled={statusSaving} className={secondary}>{statusSaving ? 'Archiving…' : 'Archive Student'}</button>}</div></footer>
     </>}
   </Modal>;
 }

@@ -1,0 +1,192 @@
+<?php
+
+namespace App\Http\Controllers\Api\Nurse;
+
+use App\Http\Controllers\Controller;
+use App\Models\ClinicStaffProfile;
+use App\Support\ClinicSettings;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class ClinicSettingsController extends Controller
+{
+    public function general(): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => ClinicSettings::general(),
+        ]);
+    }
+
+    public function updateGeneral(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'allow_academic_updates' => 'sometimes|boolean',
+            'email_notifications' => 'sometimes|boolean',
+            'appointment_alerts' => 'sometimes|boolean',
+        ]);
+
+        $userId = auth()->id();
+
+        if (array_key_exists('allow_academic_updates', $data)) {
+            ClinicSettings::setBool(
+                ClinicSettings::ALLOW_ACADEMIC_UPDATES,
+                (bool) $data['allow_academic_updates'],
+                $userId
+            );
+        }
+        if (array_key_exists('email_notifications', $data)) {
+            ClinicSettings::setBool(
+                ClinicSettings::EMAIL_NOTIFICATIONS,
+                (bool) $data['email_notifications'],
+                $userId
+            );
+        }
+        if (array_key_exists('appointment_alerts', $data)) {
+            ClinicSettings::setBool(
+                ClinicSettings::APPOINTMENT_ALERTS,
+                (bool) $data['appointment_alerts'],
+                $userId
+            );
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Settings updated.',
+            'data' => ClinicSettings::general(),
+        ]);
+    }
+
+    public function staffIndex(Request $request): JsonResponse
+    {
+        ClinicStaffProfile::ensureDefaultExists($request->user());
+
+        return response()->json([
+            'success' => true,
+            'data' => ClinicStaffProfile::orderBy('created_at')->get(),
+        ]);
+    }
+
+    public function staffStore(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'full_name' => ['required', 'string', 'max:150', 'regex:/^[\pL\s\-\'.]+$/u'],
+            'role_title' => ['nullable', 'string', 'max:100'],
+            'clinic_name' => ['nullable', 'string', 'max:150'],
+            'room' => ['nullable', 'string', 'max:60'],
+            'is_on_duty' => ['sometimes', 'boolean'],
+        ], [
+            'full_name.required' => 'Nurse name is required.',
+            'full_name.regex' => 'Name may contain letters, spaces, apostrophes, periods, and hyphens only.',
+        ]);
+
+        $profile = DB::transaction(function () use ($data) {
+            $hasAny = ClinicStaffProfile::query()->exists();
+            $makeOnDuty = !$hasAny || (bool) ($data['is_on_duty'] ?? false);
+
+            if ($makeOnDuty) {
+                ClinicStaffProfile::query()->update(['is_on_duty' => false]);
+            }
+
+            return ClinicStaffProfile::create([
+                'full_name' => trim($data['full_name']),
+                'role_title' => trim((string) ($data['role_title'] ?? '')) ?: 'Campus Nurse',
+                'clinic_name' => trim((string) ($data['clinic_name'] ?? '')) ?: 'Campus Clinic · Medical Clinic',
+                'room' => trim((string) ($data['room'] ?? '')) ?: 'Room 101',
+                'is_on_duty' => $makeOnDuty,
+            ]);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Nurse profile added.',
+            'data' => $profile,
+            'profiles' => ClinicStaffProfile::orderBy('created_at')->get(),
+        ], 201);
+    }
+
+    public function staffUpdate(Request $request, string $id): JsonResponse
+    {
+        $profile = ClinicStaffProfile::findOrFail($id);
+
+        $data = $request->validate([
+            'full_name' => ['required', 'string', 'max:150', 'regex:/^[\pL\s\-\'.]+$/u'],
+            'role_title' => ['nullable', 'string', 'max:100'],
+            'clinic_name' => ['nullable', 'string', 'max:150'],
+            'room' => ['nullable', 'string', 'max:60'],
+            'is_on_duty' => ['sometimes', 'boolean'],
+        ], [
+            'full_name.required' => 'Nurse name is required.',
+            'full_name.regex' => 'Name may contain letters, spaces, apostrophes, periods, and hyphens only.',
+        ]);
+
+        DB::transaction(function () use ($profile, $data) {
+            if (!empty($data['is_on_duty'])) {
+                ClinicStaffProfile::where('id', '!=', $profile->id)->update(['is_on_duty' => false]);
+            }
+
+            $profile->update([
+                'full_name' => trim($data['full_name']),
+                'role_title' => trim((string) ($data['role_title'] ?? '')) ?: 'Campus Nurse',
+                'clinic_name' => trim((string) ($data['clinic_name'] ?? '')) ?: 'Campus Clinic · Medical Clinic',
+                'room' => trim((string) ($data['room'] ?? '')) ?: 'Room 101',
+                'is_on_duty' => array_key_exists('is_on_duty', $data) ? (bool) $data['is_on_duty'] : $profile->is_on_duty,
+            ]);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Nurse profile updated.',
+            'data' => $profile->fresh(),
+            'profiles' => ClinicStaffProfile::orderBy('created_at')->get(),
+        ]);
+    }
+
+    public function staffSetOnDuty(string $id): JsonResponse
+    {
+        $profile = ClinicStaffProfile::findOrFail($id);
+
+        DB::transaction(function () use ($profile) {
+            ClinicStaffProfile::query()->update(['is_on_duty' => false]);
+            $profile->update(['is_on_duty' => true]);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => $profile->full_name . ' is now on duty.',
+            'data' => $profile->fresh(),
+            'profiles' => ClinicStaffProfile::orderBy('created_at')->get(),
+        ]);
+    }
+
+    public function staffDestroy(string $id): JsonResponse
+    {
+        $profile = ClinicStaffProfile::findOrFail($id);
+
+        if (ClinicStaffProfile::query()->count() <= 1) {
+            return response()->json([
+                'success' => false,
+                'message' => 'At least one clinic staff profile must remain.',
+            ], 422);
+        }
+
+        DB::transaction(function () use ($profile) {
+            $wasOnDuty = (bool) $profile->is_on_duty;
+            $profile->delete();
+
+            if ($wasOnDuty) {
+                $next = ClinicStaffProfile::orderBy('created_at')->first();
+                if ($next) {
+                    $next->update(['is_on_duty' => true]);
+                }
+            }
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Nurse profile removed.',
+            'profiles' => ClinicStaffProfile::orderBy('created_at')->get(),
+        ]);
+    }
+}
