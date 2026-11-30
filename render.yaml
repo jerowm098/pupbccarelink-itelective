@@ -83,7 +83,7 @@ services:
         value: "10"
       # Staging switch: kapag true, lahat ng email ay napupunta sa test recipient.
       - key: EMAIL_TEST_MODE
-        value: "true"
+        value: "false"
       - key: EMAIL_TEST_RECIPIENT
         value: delivered@resend.dev
 
