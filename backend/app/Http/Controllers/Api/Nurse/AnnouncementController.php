@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Nurse;
 
 use App\Http\Controllers\Controller;
 use App\Models\Announcement;
+use App\Support\DatabaseSearch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -12,7 +13,23 @@ class AnnouncementController extends Controller
     public function index(Request $request)
     {
         $limit = max(1, min(50, (int) $request->input('limit', 20)));
-        $announcements = $this->visible($request)->with('author:id,first_name,last_name')->orderBy('created_at', 'desc')->paginate($limit);
+        $query = $this->visible($request)->with('author:id,first_name,last_name');
+
+        if ($request->filled('category') && strtolower((string) $request->category) !== 'all') {
+            $query->where('category', $request->category);
+        }
+
+        if ($request->filled('search')) {
+            $term = '%' . trim((string) $request->search) . '%';
+            $query->where(function ($q) use ($term) {
+                $like = DatabaseSearch::like($q);
+                $q->where('title', $like, $term)
+                    ->orWhere('content', $like, $term)
+                    ->orWhere('category', $like, $term);
+            });
+        }
+
+        $announcements = $query->orderBy('created_at', 'desc')->paginate($limit);
 
         return response()->json(['success' => true, 'data' => $announcements]);
     }

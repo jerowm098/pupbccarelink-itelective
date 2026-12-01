@@ -115,6 +115,9 @@ class KioskController extends Controller
             ]);
             $checkin->triage()->create($triage + ['priority' => $priority]);
             $appointment->forceFill(['checked_in_at' => now(), 'queue_number' => $number, 'queue_type' => $type])->save();
+            if (!in_array($student->id, \App\Support\DemoQueue::userIds(), true)) {
+                app(\App\Services\AppointmentEventNotification::class)->send($appointment, 'checked_in');
+            }
             $created = true;
             return $checkin;
         }, 3);

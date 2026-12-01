@@ -763,6 +763,15 @@ Route::middleware([
                     ]
                 );
 
+                // Nurse Settings: General toggles (including Enrollment Period academic updates) & On-Duty Clinic Staff profiles.
+                Route::get('/settings/general', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'general']);
+                Route::put('/settings/general', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'updateGeneral']);
+                Route::get('/staff-profiles', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'staffIndex']);
+                Route::post('/staff-profiles', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'staffStore']);
+                Route::put('/staff-profiles/{id}', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'staffUpdate']);
+                Route::patch('/staff-profiles/{id}/on-duty', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'staffSetOnDuty']);
+                Route::delete('/staff-profiles/{id}', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'staffDestroy']);
+
                 Route::post(
                     '/change-password',
                     [AuthController::class, 'changePassword']
@@ -771,14 +780,14 @@ Route::middleware([
 
                 Route::get(
                     '/clinic-history',
-                    function () {
+                    function (Request $request) {
                         return response()->json([
                             'success' => true,
                             'data' =>
                                 app(
                                     \App\Services\ClinicHistory::class
                                 )
-                                    ->forStudent(null),
+                                    ->forStudent(null, false, $request->boolean('include_archived')),
                         ]);
                     }
                 );
@@ -1103,6 +1112,16 @@ Route::middleware([
                     [NurseConsultationController::class, 'update']
                 );
 
+                Route::patch(
+                    '/consultations/{id}/archive',
+                    [NurseConsultationController::class, 'archive']
+                );
+
+                Route::patch(
+                    '/consultations/{id}/restore',
+                    [NurseConsultationController::class, 'restore']
+                );
+
                 Route::get(
                     '/consultations/{id}',
                     [NurseConsultationController::class, 'show']
@@ -1138,6 +1157,11 @@ Route::middleware([
                 Route::get(
                     '/medicines/categories',
                     [MedicineController::class, 'categories']
+                );
+
+                Route::get(
+                    '/medicines/dispensing-history',
+                    [MedicineController::class, 'dispensingHistory']
                 );
 
                 Route::post(

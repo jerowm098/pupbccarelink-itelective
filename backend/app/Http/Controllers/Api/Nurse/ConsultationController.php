@@ -27,7 +27,12 @@ class ConsultationController extends Controller
 
     public function index(Request $request)
     {
-        $query = Consultation::with(['user:id,student_id,first_name,last_name', 'nurse:id,first_name,last_name'])
+        $archived = $request->input('archived');
+        $base = $archived === 'only'
+            ? Consultation::onlyTrashed()
+            : ($archived === 'with' ? Consultation::withTrashed() : Consultation::query());
+
+        $query = $base->with(['user:id,student_id,first_name,last_name', 'nurse:id,first_name,last_name'])
             ->when($request->date, fn($q) => $q->whereDate('created_at', $request->date))
             ->when($request->search, function($q) use ($request) {
                 $q->whereHas('user', fn($q) => 
@@ -114,7 +119,21 @@ class ConsultationController extends Controller
             $appointment->update(['status' => 'completed']);
             $checkin->update(['status' => 'completed']);
             DB::table('nurse_visit_claims')->where('checkin_id', $checkin->id)->delete();
-            Notification::create(['user_id' => $student->id, 'type' => 'consultation_completed', 'title' => 'Consultation Recorded', 'message' => 'Your consultation has been recorded.']);
+            Notification::create([
+                'user_id' => $student->id,
+                'type' => 'consultation_completed',
+                'title' => 'Consultation Recorded',
+                'message' => 'Your clinic consultation has been recorded. You can now view your visit summary and download any issued medical certificates in your Health Records.',
+                'data' => [
+                    'appointment_id' => $appointment->id,
+                    'consultation_id' => $consultation->id,
+                    'reference_number' => $appointment->reference_number,
+                ],
+                'read' => false,
+            ]);
+            if (!in_array($student->id, \App\Support\DemoQueue::userIds(), true)) {
+                app(\App\Services\StudentAppointmentMail::class)->afterCommit($appointment, 'completed');
+            }
             AuditLog::create(['user_id' => auth()->id(), 'action' => 'consultation_created', 'description' => 'Consultation recorded for visit ' . $checkin->id, 'ip_address' => request()->ip()]);
             return $consultation;
         }, 3);
@@ -165,5 +184,44 @@ class ConsultationController extends Controller
         $consultations = Consultation::with('user:id,first_name,last_name,student_id')
             ->whereDate('created_at', $date)->get();
         return response()->json(['success' => true, 'data' => $consultations]);
+    }
+
+    public function archive($id)
+    {
+        $consultation = Consultation::findOrFail($id);
+        $consultation->delete();
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'consultation_archived',
+            'description' => "Archived consultation record {$consultation->id}",
+            'ip_address' => request()->ip(),
+        ]);
+        Cache::forget('nurse_dashboard_stats');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Consultation record archived.',
+        ]);
+    }
+
+    public function restore($id)
+    {
+        $consultation = Consultation::onlyTrashed()->findOrFail($id);
+        $consultation->restore();
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'consultation_restored',
+            'description' => "Restored consultation record {$consultation->id}",
+            'ip_address' => request()->ip(),
+        ]);
+        Cache::forget('nurse_dashboard_stats');
+
+        return response()->json([
+            'success' => true,
+            'data' => $consultation->fresh(),
+            'message' => 'Consultation record restored.',
+        ]);
     }
 }

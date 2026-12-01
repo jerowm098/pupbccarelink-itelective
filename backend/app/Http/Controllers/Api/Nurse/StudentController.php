@@ -272,9 +272,12 @@ class StudentController extends Controller
         return response()->json(['success' => true, 'data' => $encounters]);
     }
 
-    public function clinicHistory($id)
+    public function clinicHistory(Request $request, $id)
     {
         User::withTrashed()->where('role', 'student')->findOrFail($id);
-        return response()->json(['success' => true, 'data' => app(\App\Services\ClinicHistory::class)->forStudent($id)]);
+        return response()->json([
+            'success' => true,
+            'data' => app(\App\Services\ClinicHistory::class)->forStudent($id, false, $request->boolean('include_archived')),
+        ]);
     }
 }

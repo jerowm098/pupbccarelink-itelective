@@ -111,7 +111,8 @@ const PASSWORD_RULES = [
   { label: 'Both a number and a special character', test: (value) => /\d/.test(value) && /[^A-Za-z0-9]/.test(value) },
 ];
 
-function Field({ id, label, error, optional, children }) {
+function Field({ id, label, error, hint, optional, children }) {
+  const hintId = hint ? `${id}-hint` : undefined;
   return (
     <div className="min-w-0">
       <label htmlFor={id} className="mb-1.5 block text-xs font-semibold text-slate-700">
@@ -119,6 +120,7 @@ function Field({ id, label, error, optional, children }) {
       </label>
       {children}
       {error && <p role="alert" className="mt-1 text-xs text-red-600">{Array.isArray(error) ? error[0] : error}</p>}
+      {hint && <p id={hintId} className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{hint}</p>}
     </div>
   );
 }
@@ -136,17 +138,14 @@ function SectionTitle({ icon: Icon, children }) {
 // The look of the Student ID field for each live check result: icon, color and the line under it.
 const ID_STATES = {
   typing: { icon: Loader2, spin: true, tone: 'text-slate-400 dark:text-slate-500', text: '' },
-  // While typing, when the masterlist check is on: tell the student what the ID is checked against.
-  typingRequired: { icon: Loader2, spin: true, tone: 'text-slate-500 dark:text-slate-400', text: 'Your Student ID must be on the school list to sign up...' },
-  checking: { icon: Loader2, spin: true, tone: 'text-maroon-800 dark:text-rose-300', text: 'Checking the school list...' },
-  found: { icon: CheckCircle2, tone: 'text-green-600 dark:text-green-400', text: 'Found on the school list.' },
-  // The masterlist check is off: nothing was verified, so no check mark is shown.
-  format: { icon: null, tone: '', text: '' },
-  // On the list, but the ID already has an account: a different icon than "not found", same red.
+  typingRequired: { icon: Loader2, spin: true, tone: 'text-slate-400 dark:text-slate-500', text: '' },
+  checking: { icon: Loader2, spin: true, tone: 'text-maroon-800 dark:text-rose-300', text: 'Checking Student ID...' },
+  found: { icon: CheckCircle2, tone: 'text-green-600 dark:text-green-400', text: 'Student ID is available.' },
+  format: { icon: CheckCircle2, tone: 'text-green-600 dark:text-green-400', text: 'Student ID is available.' },
   registered: { icon: UserRoundX, tone: 'text-red-600 dark:text-red-400', text: ID_REGISTERED },
   not_found: { icon: XCircle, tone: 'text-red-600 dark:text-red-400', text: ID_NOT_FOUND },
   busy: { icon: XCircle, tone: 'text-amber-600 dark:text-amber-400', text: 'Too many checks. Wait a minute, then type your Student ID again.' },
-  error: { icon: XCircle, tone: 'text-amber-600 dark:text-amber-400', text: 'We could not check the school list right now. You can still continue.' },
+  error: { icon: XCircle, tone: 'text-amber-600 dark:text-amber-400', text: 'We could not verify Student ID availability right now. You can still continue.' },
 };
 
 function StudentIdField({ value, onChange, disabled, error, check, required }) {
@@ -205,12 +204,16 @@ function personNameError(value, what) {
 const firstNameError = (value) => personNameError(value, 'first name');
 const lastNameError = (value) => personNameError(value, 'last name');
 
-// Email format only (no server call, so the field cannot be used to find out who is registered).
+// Email format & allowed domains: Gmail (@gmail.com) or PUP Webmail (@iskolarngbayan.pup.edu.ph).
+const ALLOWED_EMAIL_DOMAIN = /@(gmail\.com|iskolarngbayan\.pup\.edu\.ph)$/i;
 function emailError(value) {
   const email = String(value ?? '').trim();
   if (!email) return 'Enter your email address.';
   if (email.length > 255) return 'Your email address is too long.';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return 'Enter a valid email, like name@example.com.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return 'Enter a valid email address.';
+  if (!ALLOWED_EMAIL_DOMAIN.test(email)) {
+    return 'Use a Gmail (@gmail.com) or PUP Webmail (e.g., juandelacruz@iskolarngbayan.pup.edu.ph) address.';
+  }
   return '';
 }
 
@@ -235,20 +238,21 @@ const CHECK_LOOKS = {
 
 // Text input with the live check icon on the right (the icon shows the result; the border stays
 // plain). A submit error (`error`) wins over the live one.
-function CheckedField({ id, label, value, onChange, check, disabled, error, optional, type = 'text', icon: LeftIcon, ...inputProps }) {
+function CheckedField({ id, label, value, onChange, check, disabled, error, hint, optional, type = 'text', icon: LeftIcon, ...inputProps }) {
   const live = useTypingCheck(value, check);
   const look = CHECK_LOOKS[live.status];
   const Icon = look?.icon;
   const shownError = error || live.error;
   const bad = Boolean(error) || live.status === 'invalid';
   return (
-    <Field id={id} label={label} optional={optional} error={shownError}>
+    <Field id={id} label={label} optional={optional} error={shownError} hint={hint}>
       <div className="relative">
         {LeftIcon && <LeftIcon size={16} className="pointer-events-none absolute left-3 top-3.5 text-slate-400" aria-hidden="true" />}
         <input
           {...inputProps}
           id={id} name={id} type={type} value={value} onChange={onChange} disabled={disabled}
           aria-invalid={bad}
+          aria-describedby={hint ? `${id}-hint` : undefined}
           className={`${INPUT} pr-11 ${LeftIcon ? 'pl-9' : ''}`}
         />
         <span className="pointer-events-none absolute inset-y-0 right-0 flex w-11 items-center justify-center" aria-hidden="true">
@@ -317,16 +321,11 @@ export default function Register() {
   const dayCount = form.dobYear && form.dobMonth
     ? new Date(+form.dobYear, +form.dobMonth, 0).getDate() : 31;
 
-  // Student ID field: once the ID is complete, it is looked up on the school masterlist
-  // (when the clinic turned that check on). The icon spins while it checks, then shows a check or an X.
+  // Live Student ID availability check once the format 2023-00000-BN-0 is complete.
   useEffect(() => {
     const id = form.student_id;
     if (!STUDENT_ID_PATTERN.test(id) || !isValidStudentIdYear(id.slice(0, 4))) {
       setIdCheck({ status: 'idle', id: '' });
-      return undefined;
-    }
-    if (!masterlistRequired) {
-      setIdCheck({ status: 'format', id });
       return undefined;
     }
     const controller = new AbortController();
@@ -342,11 +341,11 @@ export default function Register() {
         status = error.response?.status === 429 ? 'busy' : 'error';
       }
       // Keep the spinner up a moment so the check is seen.
-      const wait = Math.max(0, 700 - (Date.now() - started));
+      const wait = Math.max(0, 500 - (Date.now() - started));
       window.setTimeout(() => { if (!controller.signal.aborted) setIdCheck({ status, id }); }, wait);
     }, 350);
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [form.student_id, masterlistRequired]);
+  }, [form.student_id]);
 
   useEffect(() => {
     if (!cooldown) return undefined;
@@ -701,7 +700,7 @@ export default function Register() {
                 <section>
                   <SectionTitle icon={Mail}>Contact Information</SectionTitle>
                   <div className="space-y-3">
-                    <CheckedField id="email" label="Email address" type="email" icon={Mail} value={form.email} onChange={change} check={emailError} disabled={loading} error={errors.email} placeholder="name@example.com" autoComplete="off" inputMode="email" maxLength={255} />
+                    <CheckedField id="email" label="Email address" type="email" icon={Mail} value={form.email} onChange={change} check={emailError} disabled={loading} error={errors.email} placeholder="name@gmail.com or PUP Webmail" hint="Use an active email you regularly check (Gmail or PUP Webmail). Your OTP and clinic updates will be sent here." autoComplete="off" inputMode="email" maxLength={255} />
                     <Field id="mobile_number" label="Mobile number" error={errors.mobile_number}>
                       <div className="relative">
                         <PhilippineMobileInput id="mobile_number" name="mobile_number" value={form.mobile_number} onChange={change} disabled={loading} autoComplete="off" aria-invalid={Boolean(errors.mobile_number)} className={`${INPUT} ${errors.mobile_number ? INVALID : ''}`} />

@@ -611,4 +611,156 @@ class MedicineController extends Controller
 
         return response()->json(['success' => true, 'data' => $categories]);
     }
+
+    /**
+     * Unified clinic dispensing history across students and faculty.
+     * Supports recipient_type: all | student | faculty, search, from/to dates, and pagination.
+     */
+    public function dispensingHistory(Request $request)
+    {
+        $validated = $request->validate([
+            'recipient_type' => 'nullable|string|in:all,student,faculty',
+            'search' => 'nullable|string|max:150',
+            'from' => 'nullable|date',
+            'to' => 'nullable|date',
+            'per_page' => 'nullable|integer|min:1|max:500',
+            'export' => 'nullable|boolean',
+        ]);
+
+        $recipientType = $validated['recipient_type'] ?? 'all';
+        $search = trim((string) ($validated['search'] ?? ''));
+        $isExport = !empty($validated['export']);
+        $perPage = $isExport ? 500 : min(max((int) ($validated['per_page'] ?? 10), 1), 100);
+
+        $baseQuery = MedicineStockMovement::query()
+            ->where('movement_type', 'dispensed');
+
+        if (!empty($validated['from'])) {
+            $fromUtc = Carbon::parse($validated['from'], 'Asia/Manila')->startOfDay()->utc();
+            $baseQuery->where('created_at', '>=', $fromUtc);
+        }
+        if (!empty($validated['to'])) {
+            $toUtc = Carbon::parse($validated['to'], 'Asia/Manila')->endOfDay()->utc();
+            $baseQuery->where('created_at', '<=', $toUtc);
+        }
+
+        if ($search !== '') {
+            $term = '%' . $search . '%';
+            $baseQuery->where(function ($q) use ($term) {
+                $like = DatabaseSearch::like($q);
+                $q->where('reason', $like, $term)
+                    ->orWhereHas('medicine', fn ($m) => $m->withTrashed()->where('name', $like, $term))
+                    ->orWhereHas('student', function ($s) use ($term, $like) {
+                        $s->withTrashed()->where(function ($sq) use ($term, $like) {
+                            $sq->where('first_name', $like, $term)
+                                ->orWhere('last_name', $like, $term)
+                                ->orWhere('student_id', $like, $term);
+                        });
+                    })
+                    ->orWhereHas('faculty', fn ($f) => $f->withTrashed()->where('full_name', $like, $term));
+            });
+        }
+
+        // Summary breakdown across the date/search scope (before recipient filter).
+        $studentScope = (clone $baseQuery)->whereNull('faculty_member_id');
+        $facultyScope = (clone $baseQuery)->whereNotNull('faculty_member_id');
+
+        $studentReleases = (clone $studentScope)->count();
+        $studentUnits = (int) (clone $studentScope)->selectRaw('COALESCE(SUM(ABS(quantity)), 0) as total')->value('total');
+        $facultyReleases = (clone $facultyScope)->count();
+        $facultyUnits = (int) (clone $facultyScope)->selectRaw('COALESCE(SUM(ABS(quantity)), 0) as total')->value('total');
+
+        // Per-medicine overall summary across the active date/search scope.
+        $summaryRows = (clone $baseQuery)
+            ->selectRaw('medicine_id,
+                SUM(CASE WHEN faculty_member_id IS NULL THEN 1 ELSE 0 END) as student_releases,
+                COALESCE(SUM(CASE WHEN faculty_member_id IS NULL THEN ABS(quantity) ELSE 0 END), 0) as student_units,
+                SUM(CASE WHEN faculty_member_id IS NOT NULL THEN 1 ELSE 0 END) as faculty_releases,
+                COALESCE(SUM(CASE WHEN faculty_member_id IS NOT NULL THEN ABS(quantity) ELSE 0 END), 0) as faculty_units,
+                COUNT(*) as total_releases,
+                COALESCE(SUM(ABS(quantity)), 0) as total_units')
+            ->groupBy('medicine_id')
+            ->orderByDesc('total_units')
+            ->get();
+
+        $summaryMedicineIds = $summaryRows->pluck('medicine_id')->filter()->unique()->all();
+        $summaryMedicines = $summaryMedicineIds
+            ? Medicine::withTrashed()->whereIn('id', $summaryMedicineIds)->get(['id', 'name', 'unit'])->keyBy('id')
+            : collect();
+
+        $medicineSummary = $summaryRows->map(function ($row) use ($summaryMedicines) {
+            $med = $summaryMedicines->get($row->medicine_id);
+            return [
+                'medicine_id' => $row->medicine_id,
+                'medicine_name' => $med?->name ?: 'Unknown Medicine',
+                'unit' => $med?->unit ?: 'unit',
+                'student_releases' => (int) $row->student_releases,
+                'student_units' => (int) $row->student_units,
+                'faculty_releases' => (int) $row->faculty_releases,
+                'faculty_units' => (int) $row->faculty_units,
+                'total_releases' => (int) $row->total_releases,
+                'total_units' => (int) $row->total_units,
+            ];
+        })->values();
+
+        $filteredQuery = clone $baseQuery;
+        if ($recipientType === 'student') {
+            $filteredQuery->whereNull('faculty_member_id');
+        } elseif ($recipientType === 'faculty') {
+            $filteredQuery->whereNotNull('faculty_member_id');
+        }
+
+        $page = $filteredQuery
+            ->with([
+                'medicine' => fn ($q) => $q->withTrashed()->select(['id', 'name', 'unit']),
+                'student' => fn ($q) => $q->withTrashed()->select(['id', 'first_name', 'last_name', 'student_id', 'course']),
+                'faculty:id,full_name,course,department',
+                'performer:id,first_name,last_name',
+                'batch:id,lot_number',
+            ])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        $page->getCollection()->transform(function (MedicineStockMovement $row) {
+            $isFaculty = $row->faculty_member_id !== null;
+            $recipientName = $isFaculty
+                ? ($row->faculty?->full_name ?: 'Faculty Member')
+                : (trim(($row->student?->first_name ?? '') . ' ' . ($row->student?->last_name ?? '')) ?: 'Student');
+            $recipientMeta = $isFaculty
+                ? ($row->faculty?->department ?: $row->faculty?->course ?: null)
+                : ($row->student?->student_id ?: null);
+
+            return [
+                'id' => $row->id,
+                'recipient_type' => $isFaculty ? 'faculty' : 'student',
+                'recipient_name' => $recipientName,
+                'recipient_meta' => $recipientMeta,
+                'medicine_id' => $row->medicine_id,
+                'medicine_name' => $row->medicine?->name ?: 'Unknown Medicine',
+                'unit' => $row->medicine?->unit ?: 'unit',
+                'quantity' => abs((int) $row->quantity),
+                'lot_number' => $row->batch?->lot_number,
+                'reason' => $row->reason,
+                'dispensed_by' => $row->performer
+                    ? trim($row->performer->first_name . ' ' . $row->performer->last_name)
+                    : 'Clinic Staff',
+                'created_at' => $row->created_at?->toIso8601String(),
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'data' => $page,
+            'summary' => [
+                'total_releases' => $studentReleases + $facultyReleases,
+                'total_units' => $studentUnits + $facultyUnits,
+                'student_releases' => $studentReleases,
+                'student_units' => $studentUnits,
+                'faculty_releases' => $facultyReleases,
+                'faculty_units' => $facultyUnits,
+            ],
+            'medicine_summary' => $medicineSummary,
+        ]);
+    }
 }

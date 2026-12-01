@@ -124,6 +124,7 @@ class AuthController extends Controller
                         'required',
                         'email',
                         'max:255',
+                        'regex:/^[^\s@]+@(gmail\.com|iskolarngbayan\.pup\.edu\.ph)$/i',
                     ],
 
                     // Same four rules as the Password Strength list on the form:
@@ -222,6 +223,9 @@ class AuthController extends Controller
 
                     'email.email' =>
                         'Please enter a valid email address.',
+
+                    'email.regex' =>
+                        'Please use a Gmail (@gmail.com) or PUP Webmail (e.g., juandelacruz@iskolarngbayan.pup.edu.ph) address.',
 
                     'password.required' =>
                         'Password is required.',

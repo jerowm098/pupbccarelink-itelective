@@ -7,6 +7,8 @@ use App\Mail\EmailChangeOtpMail;
 use App\Models\StudentProfile;
 use App\Models\User;
 use App\Services\AvatarStore;
+use App\Support\ClinicSettings;
+use App\Support\RegistrationAcademics;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -28,6 +30,7 @@ class ProfileController extends Controller
                 'user' => $user,
                 'profile' => $profile,
                 'emergency_contact' => $this->emergencyContact($user),
+                'allow_academic_updates' => ClinicSettings::allowAcademicUpdates(),
             ],
         ]);
     }
@@ -35,19 +38,47 @@ class ProfileController extends Controller
     public function update(Request $request)
     {
         $user = auth()->user()->load('profile', 'healthProfile');
+        $allowAcademicUpdates = ClinicSettings::allowAcademicUpdates();
 
-        $data = $request->validate([
+        $wantsYear = $request->has('year') && trim((string) $request->input('year')) !== '' && trim((string) $request->input('year')) !== (string) $user->year;
+        $wantsSection = $request->has('section') && trim((string) $request->input('section')) !== '' && trim((string) $request->input('section')) !== (string) $user->section;
+        if (($wantsYear || $wantsSection) && !$allowAcademicUpdates) {
+            throw ValidationException::withMessages([
+                'year' => ['Year level and section updates are currently closed. Ask the campus clinic during enrollment period.'],
+            ]);
+        }
+
+        $rules = [
             'mobile_number' => ['required', 'string', 'max:20', 'regex:/^\+639\d{9}$/'],
             'address' => 'nullable|string|max:1000',
             'guardian_name' => ['nullable', 'string', 'max:255', 'regex:/^[\pL\s\-\'.]+$/u'],
             'guardian_relationship' => 'nullable|string|max:100',
             'guardian_contact' => ['nullable', 'string', 'max:20', 'regex:/^\+639\d{9}$/'],
-        ], [
+        ];
+
+        if ($allowAcademicUpdates && ($request->has('year') || $request->has('section'))) {
+            $catalog = RegistrationAcademics::courses();
+            $studentCourse = RegistrationAcademics::find($catalog, (string) ($user->course ?: $user->profile?->course));
+            $allowedYears = $studentCourse ? RegistrationAcademics::yearsFor($studentCourse) : ['1st Year', '2nd Year', '3rd Year', '4th Year'];
+            $selectedYear = trim((string) $request->input('year', $user->year));
+            $allowedSections = $studentCourse ? RegistrationAcademics::sectionsFor($studentCourse, $selectedYear) : [];
+
+            $rules['year'] = $allowedYears
+                ? ['sometimes', 'required', 'string', 'max:20', Rule::in($allowedYears)]
+                : ['sometimes', 'required', 'string', 'max:20'];
+            $rules['section'] = $allowedSections
+                ? ['sometimes', 'required', 'string', 'max:20', Rule::in($allowedSections)]
+                : ['sometimes', 'required', 'string', 'max:20'];
+        }
+
+        $data = $request->validate($rules, [
             'mobile_number.required' => 'Mobile number is required.',
             'mobile_number.regex' => 'Use +639XXXXXXXXX for your mobile number.',
             'guardian_name.string' => 'Enter a valid name.',
             'guardian_name.regex' => 'Enter a valid name.',
             'guardian_contact.regex' => 'Use +639XXXXXXXXX for the guardian contact.',
+            'year.in' => 'Please select a valid year level for your academic program.',
+            'section.in' => 'Please select a valid section for your academic program and year level.',
         ]);
 
         $mobile = self::canonicalPhone($data['mobile_number'] ?? ($user->profile?->mobile_number ?? $user->mobile_number));
@@ -64,9 +95,18 @@ class ProfileController extends Controller
             throw ValidationException::withMessages(['guardian_contact' => ['Emergency contact number must be different from your mobile number.']]);
         }
 
-        $user->update([
+        $userUpdates = [
             'mobile_number' => $data['mobile_number'] ?? $user->mobile_number,
-        ]);
+        ];
+        if ($allowAcademicUpdates) {
+            if (array_key_exists('year', $data)) {
+                $userUpdates['year'] = $data['year'];
+            }
+            if (array_key_exists('section', $data)) {
+                $userUpdates['section'] = $data['section'];
+            }
+        }
+        $user->update($userUpdates);
 
         $profileUpdates = array_filter([
                 'mobile_number' => $data['mobile_number'] ?? null,
@@ -74,6 +114,8 @@ class ProfileController extends Controller
                 'guardian_name' => $data['guardian_name'] ?? null,
                 'guardian_relationship' => $data['guardian_relationship'] ?? null,
                 'guardian_contact' => $data['guardian_contact'] ?? null,
+                'year' => $allowAcademicUpdates && array_key_exists('year', $data) ? $data['year'] : null,
+                'section' => $allowAcademicUpdates && array_key_exists('section', $data) ? $data['section'] : null,
             ], static fn ($value) => $value !== null);
         // An explicitly blank optional contact clears the saved value.
         // Omitting the field preserves it for older clients.
@@ -88,6 +130,7 @@ class ProfileController extends Controller
             'data' => [
                 'user' => $user->fresh()->load('profile'),
                 'profile' => $this->profileData($profile->fresh()),
+                'allow_academic_updates' => $allowAcademicUpdates,
             ],
         ]);
     }

@@ -143,7 +143,7 @@ const toRecord = (c, index) => {
       ? `Emergency: ${c.reason || 'Encounter'}`
       : c.chief_complaint || c.appointment?.service || 'Consultation',
     complaint: (isEmergency ? c.reason : c.chief_complaint) || c.appointment?.service || 'Not recorded',
-    diagnosis: (isEmergency ? c.assessment : c.general_remarks) || '',
+    diagnosis: (isEmergency ? c.assessment : c.certificate_findings || c.general_remarks) || '',
     notesLabel: isEmergency ? 'Intervention' : 'General Remarks / Clinical Notes',
     notesValue: (isEmergency ? c.intervention : c.general_remarks) || 'Not recorded',
     symptoms: c.symptoms || '',

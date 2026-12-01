@@ -28,7 +28,10 @@ class StudentAppointmentStatusMail extends Mailable
             'cancelled' => 'Appointment cancelled',
             'rescheduled' => 'Appointment rescheduled',
             'expired' => 'Appointment expired',
+            'reminder' => 'Appointment reminder',
+            'checked_in' => 'Queue number assigned',
             'called' => 'The clinic is calling you',
+            'completed' => 'Consultation completed',
         ];
         if (!isset($titles[$this->event])) {
             throw new InvalidArgumentException('Unsupported appointment email event.');
@@ -45,10 +48,15 @@ class StudentAppointmentStatusMail extends Mailable
                 : 'Your appointment has been cancelled at your request.',
             'rescheduled' => 'The clinic has rescheduled your appointment. Please review the updated schedule below.',
             'expired' => 'Your pending appointment expired because its appointment date has passed.',
+            'reminder' => 'Reminder: You have an upcoming approved clinic appointment. Please arrive on time and bring your QR code or Student ID.',
+            'checked_in' => 'You have checked in at the clinic. '
+                . ($appointment->queue_number ? 'Your queue number is ' . $appointment->queue_number . '. ' : '')
+                . 'Please wait for your number to be called.',
             // Sent when the nurse calls the student from the queue (KioskController::callNext).
             'called' => 'The clinic is calling '
                 . ($appointment->queue_number ? 'queue number ' . $appointment->queue_number : 'you')
                 . '. Please go to the clinic now.',
+            'completed' => 'Your clinic consultation has been recorded. You can now view your visit summary and download any issued medical certificates in your Health Records.',
         ];
         $this->eventMessage = $messages[$this->event];
 

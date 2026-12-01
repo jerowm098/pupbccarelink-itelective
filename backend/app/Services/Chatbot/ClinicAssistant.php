@@ -713,6 +713,6 @@ class ClinicAssistant
 
         return 'Sorry, the clinic assistant is unavailable right now. '
             . 'Please try again in a moment, or open the Help page for answers to common questions. '
-            . 'You can also visit the PUP Biñan Campus Clinic directly.';
+            . 'If you are experiencing urgent or severe symptoms, go directly to the PUP Biñan Campus Clinic immediately, or call 911 / go to the nearest emergency room.';
     }
 }
