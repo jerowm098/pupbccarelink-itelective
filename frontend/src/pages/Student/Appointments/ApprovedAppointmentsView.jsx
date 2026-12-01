@@ -471,7 +471,6 @@ export default function ApprovedAppointmentsView({ appointments, filteredAppoint
               </span>
               <span role="cell" className="ap-history-actions">
                 <button type="button" onClick={() => onView(appointment)}><FileText />View Details</button>
-                {appointment.status === 'approved' && date === clinicDate() && <Link to="/student/qr"><FileText />View QR</Link>}
                 {appointment.status === 'pending' && <button type="button" onClick={() => onEdit(appointment)}><RotateCcw />Reschedule</button>}
               </span>
             </div>;
@@ -497,7 +496,6 @@ export default function ApprovedAppointmentsView({ appointments, filteredAppoint
                 )}
                 <div className="ap-history-actions">
                   <button type="button" onClick={() => onView(appointment)}><FileText />View Details</button>
-                  {appointment.status === 'approved' && date === clinicDate() && <Link to="/student/qr"><FileText />View QR Code</Link>}
                   {appointment.status === 'pending' && <button type="button" onClick={() => onEdit(appointment)}><RotateCcw />Reschedule</button>}
                 </div>
               </div>

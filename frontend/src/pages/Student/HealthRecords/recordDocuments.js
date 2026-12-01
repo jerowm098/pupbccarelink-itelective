@@ -65,14 +65,14 @@ export const studentDetails = (user = {}, profile = {}, emergency = {}) => {
   profile ||= {};
   emergency ||= {};
   return {
-    name: formatPersonName(`${user.first_name || ''} ${user.last_name || ''}`.trim()),
+    name: formatPersonName([user.first_name, user.middle_name, user.last_name, user.suffix].filter(Boolean).join(' ').trim()),
     studentId: user.student_id || '',
     program: [profile.course || user.course, profile.year || user.year, profile.section || user.section].filter(Boolean).join(' • '),
     age: ageFrom(profile.birthday || user.birthday),
     // M / F for the OJT certificate ("(M/F)"); blank when the profile says something else.
     sexInitial: { male: 'M', female: 'F' }[String(profile.gender || user.gender || '').toLowerCase()] || '',
     address: profile.address || '',
-    contact: profile.mobile_number || '',
+    contact: profile.mobile_number || user.mobile_number || '',
     // Name and relationship apart (Consultation Form) and together (Student Profile).
     emergencyPerson: emergency.name || profile.guardian_name || '',
     emergencyRelationship: emergency.relationship || profile.guardian_relationship || '',
@@ -203,24 +203,65 @@ const consultationData = (record) => {
  * Only what was filled in is listed, so the printout is not full of "Not provided".
  */
 const PROFILE_GROUPS = [
-  ['Medical history', [['medical_history', 'Medical conditions'], ['allergy_details', 'Allergies'], ['other_medical_history', 'Other medical history'], ['medications', 'Current medications'], ['family_history', 'Family history']]],
-  ['Hospitalization, surgery & COVID-19', [['hospitalized', 'Hospitalized before'], ['hospitalization_date', 'Hospitalization date'], ['hospitalization_diagnosis', 'Hospitalization diagnosis'], ['surgery', 'Had surgery'], ['surgery_date', 'Surgery date'], ['surgery_diagnosis', 'Surgery diagnosis'], ['had_covid', 'Had COVID-19'], ['covid_date', 'COVID-19 date'], ['covid_diagnosis', 'COVID-19 notes']]],
-  ['Lifestyle & accessibility', [['occupation', 'Occupation'], ['marital_status', 'Marital status'], ['tobacco_use', 'Tobacco use'], ['tobacco_amount', 'Tobacco amount'], ['tobacco_duration', 'Tobacco duration'], ['alcohol_use', 'Alcohol use'], ['other_substance_use', 'Other substance use'], ['has_disability', 'Has a disability'], ['disability_details', 'Disability details']]],
-  // A third value `true` means "quiet": a No / 0 is left out, so the section does not print at all when it does not apply.
-  ['Reproductive history', [['last_menstrual_period', 'Last menstrual period'], ['has_children', 'Has children', true], ['number_of_children', 'Number of children', true], ['age_first_pregnancy', 'Age at first pregnancy', true], ['gravidity', 'Gravidity', true], ['term', 'Term', true], ['premature', 'Premature', true], ['abortion', 'Abortion', true], ['living_children', 'Living children', true]]],
-  ['Consent', [['consent_signature', 'Signed by'], ['consent_date', 'Date signed']]],
+  ['Medical History & Allergies', [
+    ['medical_history', 'Known medical conditions', 'None'],
+    ['other_medical_history', 'Other illness / condition', 'None'],
+    ['allergy_details', 'Allergies', 'None'],
+    ['medications', 'Current medications', 'None'],
+    ['family_history', 'Family medical history', 'None'],
+  ]],
+  ['Hospitalization, Surgery & COVID-19 History', [
+    ['hospitalized', 'Hospitalized before', 'No'],
+    ['hospitalization_date', 'Hospitalization date', null],
+    ['hospitalization_diagnosis', 'Hospitalization diagnosis', null],
+    ['surgery', 'Had surgery', 'No'],
+    ['surgery_date', 'Surgery date', null],
+    ['surgery_diagnosis', 'Surgery diagnosis', null],
+    ['had_covid', 'Had COVID-19', 'No'],
+    ['covid_date', 'COVID-19 date', null],
+    ['covid_diagnosis', 'COVID-19 diagnosis / notes', null],
+  ]],
+  ['Lifestyle & Accessibility', [
+    ['occupation', 'Occupation', null],
+    ['marital_status', 'Marital status', null],
+    ['tobacco_use', 'Tobacco use', 'Never'],
+    ['tobacco_amount', 'Tobacco amount', null],
+    ['tobacco_duration', 'Tobacco duration', null],
+    ['alcohol_use', 'Alcohol use', 'None'],
+    ['other_substance_use', 'Other substance use', null],
+    ['has_disability', 'Person with disability', 'No'],
+    ['disability_details', 'Disability details', null],
+  ]],
+  ['Reproductive History', [
+    ['last_menstrual_period', 'Last menstrual period', null],
+    ['has_children', 'Has children', null],
+    ['number_of_children', 'Number of children', null],
+    ['age_first_pregnancy', 'Age at first pregnancy', null],
+    ['gravidity', 'Gravidity', null],
+    ['term', 'Term', null],
+    ['premature', 'Premature', null],
+    ['abortion', 'Abortion', null],
+    ['living_children', 'Living children', null],
+  ]],
+  ['Consent & Verification', [
+    ['consent_signature', 'Electronic signature', 'Not signed'],
+    ['agree_privacy', 'Data Privacy Act consent', 'No'],
+    ['agree_terms', 'Terms & accuracy confirmation', 'No'],
+    ['consent_date', 'Date signed', null],
+    ['completed_at', 'Health profile submitted', null],
+  ]],
 ];
 
-const profileValue = (key, value, quiet = false) => {
-  if (value === null || value === undefined || value === '') return null;
-  if (quiet && (value === false || value === 0 || value === '0')) return null;
+const profileValue = (key, value, fallback = null) => {
+  if (value === null || value === undefined || value === '') return fallback;
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (Array.isArray(value)) {
     const items = value.map((item) => (typeof item === 'object' ? JSON.stringify(item) : String(item).trim())).filter(Boolean);
-    return items.length ? items.join(', ') : null;
+    return items.length ? items.join(', ') : fallback;
   }
   const text = String(value).trim();
-  if (!text) return null;
+  if (!text) return fallback;
+  if (key === 'completed_at' && !Number.isNaN(new Date(text).getTime())) return formatDateTime(text);
   const isDate = /(_date|_period)$/.test(key) && !Number.isNaN(new Date(text).getTime());
   return isDate ? formatDay(text) : text;
 };
@@ -229,7 +270,7 @@ const healthSections = (health) => {
   if (!health) return '<p class="statement">Health profile not yet submitted.</p>';
   const sections = PROFILE_GROUPS.map(([title, fields]) => {
     const rows = fields
-      .map(([key, label, quiet]) => [label, profileValue(key, health[key], quiet)])
+      .map(([key, label, fallback]) => [label, profileValue(key, health[key], fallback)])
       .filter(([, value]) => value !== null)
       .map(([label, value]) => `<div class="field"><span class="label">${escapeHtml(label)}:</span><span class="value">${escapeHtml(value)}</span></div>`);
     return rows.length ? `<h2>${escapeHtml(title)}</h2>${rows.join('')}` : '';
@@ -245,6 +286,16 @@ const profileData = (record) => ({
   health_sections: healthSections(record.health),
 });
 
+const issuedDocsSummaryFor = (item) => {
+  const docs = [];
+  if (item.record_type === 'consultation') docs.push('Consultation Form');
+  if (item.medical_certificate) docs.push(`Medical Certificate${item.medical_certificate_ref ? ` (${item.medical_certificate_ref})` : ''}`);
+  if (item.sick_certificate) docs.push(`Medical Certificate - Sick${item.sick_certificate_ref ? ` (${item.sick_certificate_ref})` : ''}`);
+  if (item.ojt_certificate) docs.push(`Medical Certificate - OJT${item.ojt_certificate_ref ? ` (${item.ojt_certificate_ref})` : ''}`);
+  if (item.liability_form) docs.push(`Medical Liability Form${item.liability_activity ? ` (${item.liability_activity})` : ''}`);
+  return docs;
+};
+
 const historySections = (history = []) => {
   if (!Array.isArray(history) || history.length === 0) {
     return '<p class="statement">No completed consultations or emergency encounters recorded yet.</p>';
@@ -254,9 +305,13 @@ const historySections = (history = []) => {
     const typeLabel = isEmergency ? 'Emergency Encounter' : (item.appointment?.service || 'Consultation');
     const when = item.occurred_at ? formatDateTime(item.occurred_at) : 'Not recorded';
     const complaint = (isEmergency ? item.reason : item.chief_complaint) || 'Not recorded';
+    const hpi = !isEmergency ? (item.history_present_illness || '') : (item.symptoms || '');
     const assessment = (isEmergency ? item.assessment : item.nursing_assessment || item.general_remarks) || 'Not recorded';
-    const interventions = (isEmergency ? item.intervention : item.nursing_interventions || item.treatment_plan) || '';
-    const nurse = [item.nurse?.first_name, item.nurse?.last_name].filter(Boolean).join(' ');
+    const interventions = (isEmergency ? item.intervention : item.nursing_interventions) || '';
+    const plan = !isEmergency ? (item.treatment_plan || '') : '';
+    const dispensed = Array.isArray(item.dispensed_medicines) ? item.dispensed_medicines : [];
+    const issuedDocs = issuedDocsSummaryFor(item);
+    const nurse = (item.nurse?.full_name || [item.nurse?.first_name, item.nurse?.last_name].filter(Boolean).join(' ')).trim();
     const vitals = item.vital_signs || {};
     const vitalParts = [
       vitals.bp && `BP ${vitals.bp}`,
@@ -267,9 +322,14 @@ const historySections = (history = []) => {
     ].filter(Boolean);
     return `
       <div class="field"><span class="label">#${idx + 1} ${escapeHtml(typeLabel)} (${escapeHtml(when)}):</span><span class="value">${escapeHtml(complaint)}</span></div>
+      ${hpi ? `<div class="field"><span class="label">${isEmergency ? 'Symptoms' : 'History of Present Illness'}:</span><span class="value">${escapeHtml(hpi)}</span></div>` : ''}
       ${vitalParts.length ? `<div class="field"><span class="label">Vital signs:</span><span class="value">${escapeHtml(vitalParts.join(' · '))}</span></div>` : ''}
       <div class="field"><span class="label">Assessment / Findings:</span><span class="value">${escapeHtml(assessment)}</span></div>
-      ${interventions ? `<div class="field"><span class="label">Interventions / Plan:</span><span class="value">${escapeHtml(interventions)}</span></div>` : ''}
+      ${interventions ? `<div class="field"><span class="label">Interventions:</span><span class="value">${escapeHtml(interventions)}</span></div>` : ''}
+      ${plan ? `<div class="field"><span class="label">Treatment / Plan:</span><span class="value">${escapeHtml(plan)}</span></div>` : ''}
+      ${dispensed.length ? `<div class="field"><span class="label">Medicines Dispensed:</span><span class="value">${escapeHtml(dispensed.join(', '))}</span></div>` : ''}
+      ${issuedDocs.length ? `<div class="field"><span class="label">Documents Issued:</span><span class="value">${escapeHtml(issuedDocs.join(', '))}</span></div>` : ''}
+      ${item.follow_up_required ? `<div class="field"><span class="label">Follow-up:</span><span class="value">${item.follow_up_date ? formatDay(item.follow_up_date) : 'Required'}</span></div>` : ''}
       ${isEmergency && item.disposition ? `<div class="field"><span class="label">Disposition:</span><span class="value">${escapeHtml(item.disposition)}</span></div>` : ''}
       ${nurse ? `<div class="field"><span class="label">Attending Nurse:</span><span class="value">Nurse ${escapeHtml(nurse)}</span></div>` : ''}
     `;
@@ -306,7 +366,7 @@ const clearanceData = (record) => {
 
 export const DOCUMENTS = {
   clearance: { label: 'Medical Clearance', file: 'Medical-Clearance', template: 'medical-clearance.html', data: clearanceData, empty: '' },
-  profile: { label: 'Student Profile', file: 'Student-Profile', template: 'student-profile.html', data: profileData, empty: '' },
+  profile: { label: 'Student Profile', file: 'Student-Profile', template: 'student-profile.html', data: profileData, empty: '', paper: 'a4' },
   medical_history: { label: 'Student Medical History', file: 'Student-Medical-History', template: 'student-medical-history.html', data: medicalHistoryData, empty: '', paper: 'a4' },
   // Both documents print every row; fields with no value are left blank instead of "Not recorded".
   certificate: { label: 'Medical Certificate', file: 'Medical-Certificate', template: 'medical-certificate.html', data: certificateData, empty: '' },

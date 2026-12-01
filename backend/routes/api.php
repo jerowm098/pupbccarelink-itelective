@@ -977,6 +977,12 @@ Route::middleware([
                     [NurseStudentController::class, 'search']
                 );
 
+                // Bulk student actions (must be registered before /students/{id}).
+                Route::post('/students/bulk-archive', [NurseStudentController::class, 'bulkArchive']);
+                Route::post('/students/bulk-restore', [NurseStudentController::class, 'bulkRestore']);
+                Route::post('/students/bulk-delete', [NurseStudentController::class, 'bulkDelete'])
+                    ->middleware('throttle:10,1,student-delete:');
+
                 Route::get(
                     '/students/{id}/health-profile',
                     [
@@ -1044,6 +1050,14 @@ Route::middleware([
                     [
                         NurseStudentController::class,
                         'clinicHistory',
+                    ]
+                );
+
+                Route::get(
+                    '/students/{id}/issued-documents',
+                    [
+                        NurseStudentController::class,
+                        'issuedDocuments',
                     ]
                 );
 

@@ -152,6 +152,7 @@ const NurseSettings = () => {
     try {
       const { data } = await api.get('/nurse/staff-profiles');
       setStaffProfiles(Array.isArray(data?.data) ? data.data : []);
+      if (data?.user) setUser(data.user, 'nurse');
     } catch {
       // Keep existing list on transient error.
     } finally {
@@ -213,6 +214,7 @@ const NurseSettings = () => {
       } else {
         await loadStaffProfiles();
       }
+      if (response.data?.user) setUser(response.data.user, 'nurse');
       setStaffModal(null);
       showToast(response.data?.message || (staffModal?.mode === 'edit' ? 'Nurse profile updated.' : 'Nurse profile added.'));
     } catch (err) {
@@ -230,6 +232,7 @@ const NurseSettings = () => {
       const { data } = await api.patch(`/nurse/staff-profiles/${profile.id}/on-duty`);
       if (Array.isArray(data?.profiles)) setStaffProfiles(data.profiles);
       else await loadStaffProfiles();
+      if (data?.user) setUser(data.user, 'nurse');
       showToast(data?.message || `${profile.full_name} is now on duty.`);
     } catch (err) {
       showToast(err.response?.data?.message || 'Unable to switch on-duty nurse.', 'error');
@@ -246,6 +249,7 @@ const NurseSettings = () => {
       const { data } = await api.delete(`/nurse/staff-profiles/${profile.id}`);
       if (Array.isArray(data?.profiles)) setStaffProfiles(data.profiles);
       else await loadStaffProfiles();
+      if (data?.user) setUser(data.user, 'nurse');
       showToast(data?.message || 'Nurse profile removed.');
     } catch (err) {
       showToast(err.response?.data?.message || 'Unable to remove nurse profile.', 'error');
