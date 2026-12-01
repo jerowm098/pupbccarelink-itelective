@@ -262,24 +262,30 @@ export function StudentDetailsModal({ student, loading, error, appointments, his
         {tab === 'Overview' && <Overview student={student} />}
         {tab === 'Health' && <Health student={student} profile={student.health_profile} onUpdated={onMedicalRecordSaved} />}
         {tab === 'Appointments' && (appointments.length ? <div className="space-y-4">{appointments.map(visit => <article key={visit.id} className="rounded-[10px] border border-gray-200 p-4 dark:border-gray-700"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{visit.service || 'Appointment'}</h3><StatusBadge status={visit.status} /></div><DetailGrid data={{ appointment_date: visit.appointment_date?.slice(0, 10), time_slot: visit.time_slot, concern: visit.concern }} /></article>)}</div> : <p className="py-8 text-center text-sm text-gray-500">No appointments.</p>)}
-        {tab === 'Documents' && <StudentDocuments key={student.id} student={student} />}
+        {tab === 'Documents' && <StudentDocuments key={student.id} student={student} history={history} />}
         {['Clinic History', 'Emergencies'].includes(tab) && <ClinicRecordList key={tab} records={history.filter(record => tab === 'Clinic History' || record.record_type === 'emergency')} emptyText={tab === 'Emergencies' ? 'No emergency encounters recorded.' : 'No completed consultations or emergency encounters yet.'} />}
       </div><footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-gray-200 bg-gray-50 px-5 py-4 dark:border-gray-700 dark:bg-gray-900/30"><p role={printNote ? 'alert' : undefined} className={`text-xs ${printNote ? 'text-red-700 dark:text-red-300' : 'text-gray-500'}`}>{printNote || 'Clinic records and encounter history'}</p><div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => setPrintNote(printProfile(student) ? '' : 'Allow pop-ups to print the profile.')} className={secondary}><Printer size={16} aria-hidden="true" />Print profile</button><button type="button" onClick={() => setPrintNote(printMedicalHistory(student, history) ? '' : 'Allow pop-ups to print the medical history.')} className={secondary}><Printer size={16} aria-hidden="true" />Print medical history</button><button onClick={onEmergency} className={primary}><Plus size={16} />Add Emergency Encounter</button>{student.status === 'archived' ? <button onClick={onRestore} disabled={statusSaving} className={secondary}>{statusSaving ? 'Restoring…' : 'Restore Student'}</button> : <button onClick={onArchive} disabled={statusSaving} className={secondary}>{statusSaving ? 'Archiving…' : 'Archive Student'}</button>}</div></footer>
     </>}
   </Modal>;
 }
 // Delete for good: shows what will be removed, then asks for the admin password.
-export function DeleteStudentModal({ student, password, error, onPasswordChange, onSubmit, onClose, saving }) {
+export function DeleteStudentModal({ student, count = 1, password, error, onPasswordChange, onSubmit, onClose, saving }) {
   const close = () => { if (!saving) onClose(); };
+  const isBulk = !student && count > 0;
+  const label = isBulk ? `${count.toLocaleString()} ${count === 1 ? 'student' : 'students'}` : null;
   return <div onClick={event => { if (event.target === event.currentTarget.firstElementChild) close(); }}>
-    <Modal title="Delete student" onClose={close}>
+    <Modal title={isBulk ? `Delete ${label}` : 'Delete student'} onClose={close}>
       <form onSubmit={onSubmit} aria-busy={saving} autoComplete="off">
-        <header className="flex items-start justify-between border-b border-gray-200 p-5 dark:border-gray-700"><h2 className="text-lg font-semibold">Delete Student</h2><button type="button" disabled={saving} aria-label="Close delete student" onClick={close} className={`rounded-[10px] p-2 ${focus}`}><X size={20} /></button></header>
+        <header className="flex items-start justify-between border-b border-gray-200 p-5 dark:border-gray-700"><h2 className="text-lg font-semibold">{isBulk ? `Delete ${label}` : 'Delete Student'}</h2><button type="button" disabled={saving} aria-label="Close delete student" onClick={close} className={`rounded-[10px] p-2 ${focus}`}><X size={20} /></button></header>
         <div className="space-y-4 p-5 text-sm">
-          <p>You are about to delete <span className="font-semibold">{fullName(student)}</span> ({student?.student_id || 'no Student ID'}).</p>
+          {isBulk
+            ? <p>You are about to permanently delete <span className="font-semibold">{label}</span>.</p>
+            : <p>You are about to delete <span className="font-semibold">{fullName(student)}</span> ({student?.student_id || 'no Student ID'}).</p>}
           <div className="rounded-[10px] border border-red-200 bg-red-50 p-3 text-red-800 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200">
             <p className="font-semibold">This cannot be undone.</p>
-            <p className="mt-1">All of this student's data will be deleted: account, profile, health profile, appointments, visits, consultations, certificates, QR code, notifications and uploaded files.</p>
+            <p className="mt-1">{isBulk
+              ? 'All records for every selected student will be deleted: accounts, profiles, health profiles, appointments, visits, consultations, certificates, QR codes, notifications, and uploaded files. Students currently in the clinic queue will be skipped.'
+              : "All of this student's data will be deleted: account, profile, health profile, appointments, visits, consultations, certificates, QR code, notifications and uploaded files."}</p>
           </div>
           <div>
             <label htmlFor="delete-admin-password" className="block font-medium">Admin password <span className="text-red-600">*</span></label>
@@ -287,20 +293,37 @@ export function DeleteStudentModal({ student, password, error, onPasswordChange,
             {error && <p id="delete-admin-password-error" role="alert" className="mt-1 text-xs text-red-600">{error}</p>}
           </div>
         </div>
-        <footer className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/30"><button type="button" disabled={saving} onClick={close} className={secondary}>Cancel</button><button type="submit" disabled={saving || !password} className={`inline-flex items-center justify-center rounded-[10px] bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50 ${focus}`}>{saving ? 'Deleting…' : 'Delete Student'}</button></footer>
+        <footer className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/30"><button type="button" disabled={saving} onClick={close} className={secondary}>Cancel</button><button type="submit" disabled={saving || !password} className={`inline-flex items-center justify-center rounded-[10px] bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50 ${focus}`}>{saving ? 'Deleting…' : isBulk ? `Delete ${label}` : 'Delete Student'}</button></footer>
       </form>
     </Modal>
   </div>;
 }
-export function ArchiveStudentModal({ reason, reasonError, onReasonChange, onSubmit, onClose, saving }) {
+export function ArchiveStudentModal({ count = 1, reason, reasonError, onReasonChange, onSubmit, onClose, saving }) {
   const close = () => { if (!saving) onClose(); };
+  const isBulk = count > 1;
+  const label = `${count.toLocaleString()} ${count === 1 ? 'student' : 'students'}`;
   return <div onClick={event => { if (event.target === event.currentTarget.firstElementChild) close(); }}>
-    <Modal title="Archive student" onClose={close}>
+    <Modal title={isBulk ? `Archive ${label}` : 'Archive student'} onClose={close}>
       <form onSubmit={onSubmit} aria-busy={saving}>
-        <header className="flex items-start justify-between border-b border-gray-200 p-5 dark:border-gray-700"><h2 className="text-lg font-semibold">Archive Student</h2><button type="button" disabled={saving} aria-label="Close archive student" onClick={close} className={`rounded-[10px] p-2 ${focus}`}><X size={20} /></button></header>
-        <div className="p-5"><label htmlFor="archive-reason" className="block text-sm font-medium">Reason <span className="text-red-600">*</span></label><textarea id="archive-reason" rows={3} value={reason} onChange={event => onReasonChange(event.target.value)} disabled={saving} aria-invalid={Boolean(reasonError)} aria-describedby={reasonError ? 'archive-reason-error' : undefined} className={`${inputStyle} mt-1.5 resize-y`} />{reasonError && <p id="archive-reason-error" role="alert" className="mt-1 text-xs text-red-600">{reasonError}</p>}</div>
-        <footer className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/30"><button type="button" disabled={saving} onClick={close} className={secondary}>Cancel</button><button type="submit" disabled={saving} className={primary}>{saving ? 'Archiving…' : 'Archive Student'}</button></footer>
+        <header className="flex items-start justify-between border-b border-gray-200 p-5 dark:border-gray-700"><div><h2 className="text-lg font-semibold">{isBulk ? `Archive ${label}` : 'Archive Student'}</h2>{isBulk && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Selected active students will be archived while keeping all clinic records intact. Students with an upcoming appointment or active queue entry will be skipped automatically.</p>}</div><button type="button" disabled={saving} aria-label="Close archive student" onClick={close} className={`rounded-[10px] p-2 ${focus}`}><X size={20} /></button></header>
+        <div className="p-5"><label htmlFor="archive-reason" className="block text-sm font-medium">Reason <span className="text-red-600">*</span></label><textarea id="archive-reason" rows={3} value={reason} onChange={event => onReasonChange(event.target.value)} disabled={saving} placeholder={isBulk ? 'e.g. Graduated AY 2025–2026' : undefined} aria-invalid={Boolean(reasonError)} aria-describedby={reasonError ? 'archive-reason-error' : undefined} className={`${inputStyle} mt-1.5 resize-y`} />{reasonError && <p id="archive-reason-error" role="alert" className="mt-1 text-xs text-red-600">{reasonError}</p>}</div>
+        <footer className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/30"><button type="button" disabled={saving} onClick={close} className={secondary}>Cancel</button><button type="submit" disabled={saving} className={primary}>{saving ? 'Archiving…' : isBulk ? `Archive ${label}` : 'Archive Student'}</button></footer>
       </form>
+    </Modal>
+  </div>;
+}
+export function RestoreStudentModal({ count, onConfirm, onClose, saving }) {
+  const close = () => { if (!saving) onClose(); };
+  const label = `${count.toLocaleString()} ${count === 1 ? 'student' : 'students'}`;
+  return <div onClick={event => { if (event.target === event.currentTarget.firstElementChild) close(); }}>
+    <Modal title={`Restore ${label}`} onClose={close}>
+      <div aria-busy={saving}>
+        <header className="flex items-start justify-between border-b border-gray-200 p-5 dark:border-gray-700"><h2 className="text-lg font-semibold">Restore {label}</h2><button type="button" disabled={saving} aria-label="Close restore students" onClick={close} className={`rounded-[10px] p-2 ${focus}`}><X size={20} /></button></header>
+        <div className="p-5 text-sm text-gray-600 dark:text-gray-300">
+          <p>Restore <span className="font-semibold text-gray-900 dark:text-white">{label}</span> back to active status? Their accounts will be re-enabled and all past clinic records remain intact.</p>
+        </div>
+        <footer className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/30"><button type="button" disabled={saving} onClick={close} className={secondary}>Cancel</button><button type="button" onClick={onConfirm} disabled={saving} className={primary}>{saving ? 'Restoring…' : `Restore ${label}`}</button></footer>
+      </div>
     </Modal>
   </div>;
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Nurse;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClinicStaffProfile;
+use App\Models\User;
 use App\Support\ClinicSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,6 +12,35 @@ use Illuminate\Support\Facades\DB;
 
 class ClinicSettingsController extends Controller
 {
+    /**
+     * Split a full name ("Paul Vincent Vierneza") into [first_name, last_name]
+     * and keep the logged-in nurse User record in sync with the active On-Duty staff.
+     */
+    private function syncNurseUserWithOnDuty(?User $user): ?User
+    {
+        if (!$user || $user->role !== 'nurse') {
+            return $user;
+        }
+
+        $onDuty = ClinicStaffProfile::onDuty();
+        if (!$onDuty || trim((string) $onDuty->full_name) === '') {
+            return $user;
+        }
+
+        $parts = preg_split('/\s+/', trim($onDuty->full_name)) ?: [];
+        $lastName = count($parts) > 1 ? array_pop($parts) : '';
+        $firstName = implode(' ', $parts) ?: $onDuty->full_name;
+
+        if ($user->first_name !== $firstName || $user->last_name !== $lastName) {
+            $user->forceFill([
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+            ])->save();
+        }
+
+        return $user->fresh();
+    }
+
     public function general(): JsonResponse
     {
         return response()->json([
@@ -61,10 +91,12 @@ class ClinicSettingsController extends Controller
     public function staffIndex(Request $request): JsonResponse
     {
         ClinicStaffProfile::ensureDefaultExists($request->user());
+        $syncedUser = $this->syncNurseUserWithOnDuty($request->user());
 
         return response()->json([
             'success' => true,
             'data' => ClinicStaffProfile::orderBy('created_at')->get(),
+            'user' => $syncedUser,
         ]);
     }
 
@@ -98,11 +130,14 @@ class ClinicSettingsController extends Controller
             ]);
         });
 
+        $syncedUser = $this->syncNurseUserWithOnDuty($request->user());
+
         return response()->json([
             'success' => true,
             'message' => 'Nurse profile added.',
             'data' => $profile,
             'profiles' => ClinicStaffProfile::orderBy('created_at')->get(),
+            'user' => $syncedUser,
         ], 201);
     }
 
@@ -135,15 +170,18 @@ class ClinicSettingsController extends Controller
             ]);
         });
 
+        $syncedUser = $this->syncNurseUserWithOnDuty($request->user());
+
         return response()->json([
             'success' => true,
             'message' => 'Nurse profile updated.',
             'data' => $profile->fresh(),
             'profiles' => ClinicStaffProfile::orderBy('created_at')->get(),
+            'user' => $syncedUser,
         ]);
     }
 
-    public function staffSetOnDuty(string $id): JsonResponse
+    public function staffSetOnDuty(Request $request, string $id): JsonResponse
     {
         $profile = ClinicStaffProfile::findOrFail($id);
 
@@ -152,15 +190,18 @@ class ClinicSettingsController extends Controller
             $profile->update(['is_on_duty' => true]);
         });
 
+        $syncedUser = $this->syncNurseUserWithOnDuty($request->user());
+
         return response()->json([
             'success' => true,
             'message' => $profile->full_name . ' is now on duty.',
             'data' => $profile->fresh(),
             'profiles' => ClinicStaffProfile::orderBy('created_at')->get(),
+            'user' => $syncedUser,
         ]);
     }
 
-    public function staffDestroy(string $id): JsonResponse
+    public function staffDestroy(Request $request, string $id): JsonResponse
     {
         $profile = ClinicStaffProfile::findOrFail($id);
 
@@ -183,10 +224,13 @@ class ClinicSettingsController extends Controller
             }
         });
 
+        $syncedUser = $this->syncNurseUserWithOnDuty($request->user());
+
         return response()->json([
             'success' => true,
             'message' => 'Nurse profile removed.',
             'profiles' => ClinicStaffProfile::orderBy('created_at')->get(),
+            'user' => $syncedUser,
         ]);
     }
 }

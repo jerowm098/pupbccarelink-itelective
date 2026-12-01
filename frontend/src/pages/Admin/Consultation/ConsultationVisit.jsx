@@ -174,7 +174,18 @@ const ConsultationVisit = ({ visit, onBack, onDone = onBack, doneLabel = 'Back t
 
   useEffect(() => {
     let active = true;
-    api.get('/nurse/nurses').then(({ data }) => { if (active) setNurses(data.data || []); }).catch(() => {});
+    api.get('/nurse/nurses').then(({ data }) => {
+      if (!active) return;
+      const list = Array.isArray(data.data) ? data.data : [];
+      setNurses(list);
+      if (list.length > 0) {
+        setAttendingId(current => {
+          if (current && list.some(n => n.id === current)) return current;
+          const onDuty = list.find(n => n.is_on_duty) || list[0];
+          return onDuty.id;
+        });
+      }
+    }).catch(() => {});
     return () => { active = false; };
   }, []);
 
@@ -350,6 +361,7 @@ const ConsultationVisit = ({ visit, onBack, onDone = onBack, doneLabel = 'Back t
         appointment_id: visit.appointment_id || null,
         appointment_checkin_id: visit.checkin_id || null,
         attending_nurse_id: attendingId || null,
+        attending_nurse_name: attendingNurse?.full_name || [attendingNurse?.first_name, attendingNurse?.last_name].filter(Boolean).join(' ') || null,
         chief_complaint: form.chief_complaint,
         history_present_illness: form.history_present_illness,
         vital_signs: { bp: form.bp || null, hr: form.hr || null, rr: form.rr || null, temp: form.temp || null, o2_sat: form.o2_sat || null },
@@ -431,8 +443,11 @@ const ConsultationVisit = ({ visit, onBack, onDone = onBack, doneLabel = 'Back t
     );
   };
 
-  const attendingNurse = nurses.find(n => n.id === attendingId);
-  const nurseName = n => `Nurse ${[n?.first_name, n?.last_name].filter(Boolean).join(' ')}`.trim();
+  const attendingNurse = nurses.find(n => n.id === attendingId) || nurses.find(n => n.is_on_duty) || nurses[0];
+  const nurseName = n => {
+    const raw = (n?.full_name || [n?.first_name, n?.last_name].filter(Boolean).join(' ')).trim();
+    return raw ? `Nurse ${raw}` : 'Campus Nurse';
+  };
 
   // The record and student details behind the printed Consultation Form (used by the preview and by Print).
   const buildDocument = () => {
@@ -654,7 +669,7 @@ const ConsultationVisit = ({ visit, onBack, onDone = onBack, doneLabel = 'Back t
                       <div>
                         <label htmlFor="visit-attending-nurse" className={label}>Attending nurse</label>
                         <select id="visit-attending-nurse" value={attendingId} onChange={e => setAttendingId(e.target.value)} className={input}>
-                          {nurses.map(n => <option key={n.id} value={n.id}>{nurseName(n)}</option>)}
+                          {nurses.map(n => <option key={n.id} value={n.id}>{nurseName(n)}{n.is_on_duty ? ' (On Duty)' : ''}</option>)}
                         </select>
                         <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">Named as the nurse on this visit and on the printed consultation form and certificate.</p>
                       </div>

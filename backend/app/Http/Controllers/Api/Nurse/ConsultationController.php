@@ -46,13 +46,48 @@ class ConsultationController extends Controller
         return response()->json(['success' => true, 'data' => $query->paginate(20)]);
     }
 
-    // Nurse accounts that can be named as the attending nurse on a consultation.
+    // Clinic staff profiles (On-Duty first) that can be named as the attending nurse on a consultation.
     public function nurses()
     {
+        if (\Illuminate\Support\Facades\Schema::hasTable('clinic_staff_profiles')) {
+            $staff = \App\Models\ClinicStaffProfile::orderByDesc('is_on_duty')
+                ->orderBy('created_at')
+                ->get();
+
+            if ($staff->isNotEmpty()) {
+                $list = $staff->map(function ($profile) {
+                    $parts = preg_split('/\s+/', trim((string) $profile->full_name)) ?: [];
+                    $lastName = count($parts) > 1 ? array_pop($parts) : '';
+                    $firstName = implode(' ', $parts) ?: $profile->full_name;
+
+                    return [
+                        'id' => $profile->id,
+                        'full_name' => $profile->full_name,
+                        'first_name' => $firstName,
+                        'last_name' => $lastName,
+                        'role_title' => $profile->role_title ?: 'Campus Nurse',
+                        'clinic_name' => $profile->clinic_name,
+                        'room' => $profile->room,
+                        'is_on_duty' => (bool) $profile->is_on_duty,
+                    ];
+                })->values();
+
+                return response()->json(['success' => true, 'data' => $list]);
+            }
+        }
+
         $nurses = \App\Models\User::where('role', 'nurse')
             ->where(fn ($query) => $query->whereNull('status')->orWhere('status', '!=', 'archived'))
             ->orderBy('last_name')->orderBy('first_name')
-            ->get(['id', 'first_name', 'last_name']);
+            ->get(['id', 'first_name', 'last_name'])
+            ->map(fn ($u) => [
+                'id' => $u->id,
+                'full_name' => trim($u->first_name . ' ' . $u->last_name),
+                'first_name' => $u->first_name,
+                'last_name' => $u->last_name,
+                'role_title' => 'Campus Nurse',
+                'is_on_duty' => $u->id === auth()->id(),
+            ]);
 
         return response()->json(['success' => true, 'data' => $nurses]);
     }
@@ -72,8 +107,9 @@ class ConsultationController extends Controller
             'nursing_assessment' => 'required|string|max:2000',
             'nursing_interventions' => 'required|string|max:2000',
             'treatment_plan' => 'nullable|string|max:2000',
-            // The nurse who attended the patient; defaults to the signed-in nurse.
-            'attending_nurse_id' => 'nullable|uuid|exists:users,id',
+            // The nurse who attended the patient; accepts either a ClinicStaffProfile ID or a nurse User ID.
+            'attending_nurse_id' => 'nullable|uuid',
+            'attending_nurse_name' => 'nullable|string|max:150',
             'medical_certificate' => 'sometimes|boolean',
             'medical_certificate_ref' => 'nullable|string|max:191',
             // Optional Medical Liability Form: the activity the student declares they are fit to join.
@@ -98,13 +134,31 @@ class ConsultationController extends Controller
             'ojt_company.required_if' => 'Enter the company for the OJT medical certificate.',
         ], self::VITAL_MESSAGES);
         $attendingNurseId = $data['attending_nurse_id'] ?? null;
-        unset($data['attending_nurse_id']);
-        abort_if(
-            $attendingNurseId && !\App\Models\User::where('role', 'nurse')->whereKey($attendingNurseId)->exists(),
-            422,
-            'The attending nurse must be a nurse account.'
-        );
-        $consultation = DB::transaction(function () use ($data, $request, $attendingNurseId) {
+        $attendingNurseName = trim((string) ($data['attending_nurse_name'] ?? '')) ?: null;
+        unset($data['attending_nurse_id'], $data['attending_nurse_name']);
+
+        $resolvedNurseUserId = auth()->id();
+        if ($attendingNurseId) {
+            $staffProfile = \Illuminate\Support\Facades\Schema::hasTable('clinic_staff_profiles')
+                ? \App\Models\ClinicStaffProfile::find($attendingNurseId)
+                : null;
+            if ($staffProfile) {
+                $attendingNurseName = $attendingNurseName ?: $staffProfile->full_name;
+            } else {
+                $nurseAccount = \App\Models\User::where('role', 'nurse')->find($attendingNurseId);
+                abort_unless($nurseAccount !== null, 422, 'The attending nurse must be a valid clinic staff or nurse account.');
+                $resolvedNurseUserId = $nurseAccount->id;
+                $attendingNurseName = $attendingNurseName ?: trim($nurseAccount->first_name . ' ' . $nurseAccount->last_name);
+            }
+        }
+        if (!$attendingNurseName) {
+            $onDuty = \App\Models\ClinicStaffProfile::onDuty();
+            $attendingNurseName = $onDuty?->full_name;
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('consultations', 'attending_nurse_name')) {
+            $data['attending_nurse_name'] = $attendingNurseName;
+        }
+        $consultation = DB::transaction(function () use ($data, $request, $resolvedNurseUserId) {
             \App\Services\ClinicQueue::lock();
             $student = \App\Models\User::where('role', 'student')->findOrFail($data['user_id']);
             $appointment = Appointment::findOrFail($data['appointment_id']);
@@ -115,7 +169,7 @@ class ConsultationController extends Controller
             DB::table('consultation_drafts')->where('checkin_id', $checkin->id)->delete();
             \App\Services\NurseVisitClaim::acquire($request, $checkin->id);
             abort_unless($appointment->status === 'approved' && in_array($checkin->status, ['called', 'serving']), 422, 'Call this patient before recording the consultation.');
-            $consultation = Consultation::create(array_merge($data, ['nurse_id' => $attendingNurseId ?: auth()->id(), 'status' => 'completed']));
+            $consultation = Consultation::create(array_merge($data, ['nurse_id' => $resolvedNurseUserId, 'status' => 'completed']));
             $appointment->update(['status' => 'completed']);
             $checkin->update(['status' => 'completed']);
             DB::table('nurse_visit_claims')->where('checkin_id', $checkin->id)->delete();

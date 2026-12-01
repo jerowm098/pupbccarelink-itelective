@@ -262,9 +262,8 @@ const NurseAppointments = () => {
     );
   };
 
-  // Row buttons: compact on desktop so Approve, Decline, and Reschedule all fit cleanly without scrolling.
+  // Row buttons: compact on desktop so Approve and Decline fit cleanly without scrolling.
   const primaryBtn = `${BTN} ${BTN_PRIMARY} px-2.5 py-1.5 text-xs`;
-  const secondaryBtn = `${BTN} ${BTN_SECONDARY} px-2.5 py-1.5 text-xs`;
   const declineBtn = `${BTN} ${BTN_DANGER} px-2.5 py-1.5 text-xs`;
   const actionBtn = (className, Icon, label, onClick, disabled = false) => (
     <button type="button" onClick={onClick} disabled={disabled} className={className} title={label} aria-label={label}>
@@ -275,8 +274,8 @@ const NurseAppointments = () => {
   const canReschedule = app => !app.deleted_at && ['pending', 'approved'].includes(app.status) && !app.checked_in_at && !app.no_show;
 
   /*
-   * Shared by the list cards and the table rows. Pending requests show Approve / Decline / Reschedule;
-   * approved (not yet checked-in) appointments show Reschedule.
+   * Shared by the list cards and the table rows. Pending requests show Approve / Decline only;
+   * Reschedule is inside the details popup modal when clicking a row.
    */
   const rowActions = app => {
     if (app.deleted_at) return null;
@@ -285,14 +284,6 @@ const NurseAppointments = () => {
         <div className="flex flex-wrap items-center gap-1.5" onClick={e => e.stopPropagation()}>
           {actionBtn(primaryBtn, CheckCircle, 'Approve', () => handleApprove(app.id))}
           {actionBtn(declineBtn, X, 'Decline', () => setRejectModal(app.id))}
-          {actionBtn(secondaryBtn, CalendarClock, 'Reschedule', () => openReschedule(app))}
-        </div>
-      );
-    }
-    if (canReschedule(app)) {
-      return (
-        <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
-          {actionBtn(secondaryBtn, CalendarClock, 'Reschedule', () => openReschedule(app))}
         </div>
       );
     }

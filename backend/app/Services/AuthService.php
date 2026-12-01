@@ -633,12 +633,23 @@ class AuthService
 
     public function getAuthenticatedUser()
     {
-        return auth()
-            ->user()
-            ->load(
-                'profile',
-                'qrCode'
-            );
+        $user = auth()->user();
+        if ($user && $user->role === 'nurse') {
+            $onDuty = \App\Models\ClinicStaffProfile::onDuty();
+            if ($onDuty && trim((string) $onDuty->full_name) !== '') {
+                $parts = preg_split('/\s+/', trim($onDuty->full_name)) ?: [];
+                $lastName = count($parts) > 1 ? array_pop($parts) : '';
+                $firstName = implode(' ', $parts) ?: $onDuty->full_name;
+                if ($user->first_name !== $firstName || $user->last_name !== $lastName) {
+                    $user->forceFill(['first_name' => $firstName, 'last_name' => $lastName])->save();
+                }
+            }
+        }
+
+        return $user->load(
+            'profile',
+            'qrCode'
+        );
     }
 
     protected function verifyPassword(

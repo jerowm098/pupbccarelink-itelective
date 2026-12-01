@@ -16,11 +16,14 @@ use Illuminate\Http\Request;
 
 class StudentController extends Controller
 {
-    public function index(Request $request)
+    /**
+     * Shared filter query for directory listing and filter-wide bulk actions.
+     */
+    private function buildFilteredQuery(array $filters, bool $includeTrashed = false)
     {
-        $query = User::query()->with('studentProfile')->where('role', 'student');
+        $query = User::query()->where('role', 'student');
 
-        $tokens = array_slice(preg_split('/[\s,]+/u', (string) $request->input('search', ''), -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, 8);
+        $tokens = array_slice(preg_split('/[\s,]+/u', (string) ($filters['search'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, 8);
         foreach ($tokens as $token) {
             $query->where(function ($q) use ($token) {
                 $pattern = "%{$token}%";
@@ -32,18 +35,20 @@ class StudentController extends Controller
             });
         }
 
-        if ($request->course) {
-            $query->whereHas('studentProfile', fn($q) => $q->where('course', $request->course));
+        if (!empty($filters['course'])) {
+            $course = $filters['course'];
+            $query->whereHas('studentProfile', fn($q) => $q->where('course', $course));
         }
 
         foreach (['year', 'section'] as $field) {
-            if ($request->filled($field)) {
-                $query->whereHas('studentProfile', fn($q) => $q->where($field, $request->input($field)));
+            if (isset($filters[$field]) && $filters[$field] !== '' && $filters[$field] !== null) {
+                $value = $filters[$field];
+                $query->whereHas('studentProfile', fn($q) => $q->where($field, $value));
             }
         }
 
-        if ($request->filled('status')) {
-            $status = $request->input('status');
+        $status = $filters['status'] ?? null;
+        if ($status !== null && $status !== '') {
             if ($status === 'active') {
                 $query->where(fn($q) => $q->whereNull('status')->orWhere('status', 'pending'));
             } else {
@@ -54,17 +59,57 @@ class StudentController extends Controller
             }
         }
 
+        if ($includeTrashed) {
+            $query->withTrashed();
+        }
+
+        if (!empty($filters['date_from'])) {
+            $query->where('created_at', '>=', Carbon::parse($filters['date_from'], 'Asia/Manila')->startOfDay());
+        }
+        if (!empty($filters['date_to'])) {
+            $query->where('created_at', '<=', Carbon::parse($filters['date_to'], 'Asia/Manila')->endOfDay());
+        }
+
+        return $query;
+    }
+
+    /**
+     * Resolve target student IDs for bulk operations (either explicit IDs or all matching a filter).
+     */
+    private function resolveBulkTargetIds(Request $request, bool $includeTrashed = false): array
+    {
+        $selectAll = $request->boolean('select_all_matching');
+        if ($selectAll) {
+            $filters = is_array($request->input('filters')) ? $request->input('filters') : [];
+            $excluded = array_values(array_filter((array) $request->input('excluded_ids', []), 'is_string'));
+            $query = $this->buildFilteredQuery($filters, $includeTrashed);
+            if (!empty($excluded)) {
+                $query->whereNotIn('id', $excluded);
+            }
+            return $query->orderBy('last_name')->pluck('id')->all();
+        }
+
+        $ids = array_values(array_unique(array_filter((array) $request->input('student_ids', []), 'is_string')));
+        return $ids;
+    }
+
+    public function index(Request $request)
+    {
         // Registered between the From / To dates (inclusive, clinic time).
         $dates = $request->validate([
             'date_from' => 'nullable|date_format:Y-m-d',
             'date_to' => 'nullable|date_format:Y-m-d|after_or_equal:date_from',
         ]);
-        if (!empty($dates['date_from'])) {
-            $query->where('created_at', '>=', Carbon::parse($dates['date_from'], 'Asia/Manila')->startOfDay());
-        }
-        if (!empty($dates['date_to'])) {
-            $query->where('created_at', '<=', Carbon::parse($dates['date_to'], 'Asia/Manila')->endOfDay());
-        }
+
+        $query = $this->buildFilteredQuery([
+            'search' => $request->input('search', ''),
+            'course' => $request->input('course'),
+            'year' => $request->input('year'),
+            'section' => $request->input('section'),
+            'status' => $request->input('status'),
+            'date_from' => $dates['date_from'] ?? null,
+            'date_to' => $dates['date_to'] ?? null,
+        ])->with('studentProfile');
 
         $students = $query->orderBy('last_name')->paginate(20);
 
@@ -212,6 +257,298 @@ class StudentController extends Controller
         return response()->json(['success' => true, 'message' => "Deleted {$deleted} and all their records."]);
     }
 
+    /**
+     * Archive a batch of students (either explicit IDs or all matching the active filter).
+     */
+    public function bulkArchive(Request $request)
+    {
+        $data = $request->validate([
+            'reason' => 'required|string|max:500',
+            'student_ids' => 'nullable|array',
+            'student_ids.*' => 'string',
+            'select_all_matching' => 'nullable|boolean',
+            'filters' => 'nullable|array',
+            'excluded_ids' => 'nullable|array',
+            'excluded_ids.*' => 'string',
+        ]);
+
+        $result = DB::transaction(function () use ($request, $data) {
+            ClinicQueue::lock();
+            $targetIds = $this->resolveBulkTargetIds($request, false);
+            if (empty($targetIds)) {
+                return ['archived_count' => 0, 'skipped_count' => 0, 'skipped' => []];
+            }
+
+            $students = User::where('role', 'student')
+                ->whereIn('id', $targetIds)
+                ->lockForUpdate()
+                ->get();
+
+            $ids = $students->pluck('id')->all();
+            $upcomingApptIds = Appointment::whereIn('user_id', $ids)
+                ->whereIn('status', ['pending', 'approved'])
+                ->whereDate('appointment_date', '>=', today('Asia/Manila')->toDateString())
+                ->pluck('user_id')
+                ->flip();
+
+            $activeQueueIds = ClinicQueue::ordered()
+                ->whereIn('appointment_checkins.user_id', $ids)
+                ->whereIn('appointment_checkins.status', ['waiting', 'called', 'serving', 'skipped', 'on_hold'])
+                ->pluck('appointment_checkins.user_id')
+                ->flip();
+
+            $archivedCount = 0;
+            $skipped = [];
+            $now = now();
+            $actorId = auth()->id();
+            $reason = trim($data['reason']);
+
+            foreach ($students as $student) {
+                $label = trim("{$student->first_name} {$student->last_name}") . ($student->student_id ? " ({$student->student_id})" : '');
+                if ($student->status === 'archived' || $student->trashed()) {
+                    $skipped[] = "{$label} — already archived";
+                    continue;
+                }
+                if ($upcomingApptIds->has($student->id)) {
+                    $skipped[] = "{$label} — has an upcoming appointment";
+                    continue;
+                }
+                if ($activeQueueIds->has($student->id)) {
+                    $skipped[] = "{$label} — currently in clinic queue";
+                    continue;
+                }
+
+                $student->update([
+                    'status' => 'archived',
+                    'archive_reason' => $reason,
+                    'archived_by' => $actorId,
+                    'archived_at' => $now,
+                ]);
+                Notification::create([
+                    'user_id' => $student->id,
+                    'type' => 'student_archived',
+                    'title' => 'Student Account Archived',
+                    'message' => 'Your student account was archived: ' . $reason,
+                    'data' => ['reason' => $reason],
+                ]);
+                $student->delete();
+                $archivedCount++;
+            }
+
+            if ($archivedCount > 0) {
+                AuditLog::create([
+                    'user_id' => $actorId,
+                    'action' => 'student_bulk_archived',
+                    'description' => "Bulk archived {$archivedCount} student(s). Reason: {$reason}",
+                    'ip_address' => request()->ip(),
+                ]);
+            }
+
+            return [
+                'archived_count' => $archivedCount,
+                'skipped_count' => count($skipped),
+                'skipped' => array_slice($skipped, 0, 10),
+            ];
+        }, 3);
+
+        \Illuminate\Support\Facades\Cache::forget('nurse_dashboard_stats');
+
+        if ($result['archived_count'] === 0) {
+            $msg = $result['skipped_count'] > 0
+                ? "No students were archived ({$result['skipped_count']} skipped due to upcoming appointments, active queue, or already archived)."
+                : 'No eligible active students found to archive.';
+            return response()->json(['success' => false, 'message' => $msg, 'data' => $result], 422);
+        }
+
+        $unit = $result['archived_count'] === 1 ? 'student' : 'students';
+        $message = "Archived {$result['archived_count']} {$unit}.";
+        if ($result['skipped_count'] > 0) {
+            $message .= " {$result['skipped_count']} skipped (active appointment or queue).";
+        }
+
+        return response()->json(['success' => true, 'message' => $message, 'data' => $result]);
+    }
+
+    /**
+     * Restore a batch of archived students.
+     */
+    public function bulkRestore(Request $request)
+    {
+        $request->validate([
+            'student_ids' => 'nullable|array',
+            'student_ids.*' => 'string',
+            'select_all_matching' => 'nullable|boolean',
+            'filters' => 'nullable|array',
+            'excluded_ids' => 'nullable|array',
+            'excluded_ids.*' => 'string',
+        ]);
+
+        $result = DB::transaction(function () use ($request) {
+            $targetIds = $this->resolveBulkTargetIds($request, true);
+            if (empty($targetIds)) {
+                return ['restored_count' => 0, 'skipped_count' => 0];
+            }
+
+            $students = User::withTrashed()
+                ->where('role', 'student')
+                ->whereIn('id', $targetIds)
+                ->lockForUpdate()
+                ->get();
+
+            $restoredCount = 0;
+            $skippedCount = 0;
+
+            foreach ($students as $student) {
+                if ($student->status !== 'archived' && !$student->trashed()) {
+                    $skippedCount++;
+                    continue;
+                }
+                if ($student->trashed()) {
+                    $student->restore();
+                }
+                $student->update([
+                    'status' => null,
+                    'archive_reason' => null,
+                    'archived_by' => null,
+                    'archived_at' => null,
+                ]);
+                $restoredCount++;
+            }
+
+            if ($restoredCount > 0) {
+                AuditLog::create([
+                    'user_id' => auth()->id(),
+                    'action' => 'student_bulk_restored',
+                    'description' => "Bulk restored {$restoredCount} archived student(s).",
+                    'ip_address' => request()->ip(),
+                ]);
+            }
+
+            return ['restored_count' => $restoredCount, 'skipped_count' => $skippedCount];
+        }, 3);
+
+        \Illuminate\Support\Facades\Cache::forget('nurse_dashboard_stats');
+
+        if ($result['restored_count'] === 0) {
+            return response()->json(['success' => false, 'message' => 'No archived students found to restore.', 'data' => $result], 422);
+        }
+
+        $unit = $result['restored_count'] === 1 ? 'student' : 'students';
+        return response()->json(['success' => true, 'message' => "Restored {$result['restored_count']} {$unit}.", 'data' => $result]);
+    }
+
+    /**
+     * Permanently delete a batch of students (requires admin password).
+     */
+    public function bulkDelete(Request $request)
+    {
+        $data = $request->validate([
+            'password' => 'required|string|max:255',
+            'student_ids' => 'nullable|array',
+            'student_ids.*' => 'string',
+            'select_all_matching' => 'nullable|boolean',
+            'filters' => 'nullable|array',
+            'excluded_ids' => 'nullable|array',
+            'excluded_ids.*' => 'string',
+        ], [
+            'password.required' => 'Enter the admin password.',
+        ]);
+
+        $adminPassword = (string) config('dev_tools.password');
+        if ($adminPassword === '' || !hash_equals($adminPassword, (string) $data['password'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Incorrect admin password.',
+                'errors' => ['password' => ['Incorrect admin password.']],
+            ], 422);
+        }
+
+        $filesToDelete = [];
+        $result = DB::transaction(function () use ($request, &$filesToDelete) {
+            ClinicQueue::lock();
+            $targetIds = $this->resolveBulkTargetIds($request, true);
+            if (empty($targetIds)) {
+                return ['deleted_count' => 0, 'skipped_count' => 0, 'skipped' => []];
+            }
+
+            $students = User::withTrashed()
+                ->where('role', 'student')
+                ->whereIn('id', $targetIds)
+                ->lockForUpdate()
+                ->get();
+
+            $ids = $students->pluck('id')->all();
+            $inQueueIds = ClinicQueue::ordered()
+                ->whereIn('appointment_checkins.user_id', $ids)
+                ->whereIn('appointment_checkins.status', ['waiting', 'called', 'serving'])
+                ->pluck('appointment_checkins.user_id')
+                ->flip();
+
+            $eligibleIds = [];
+            $labels = [];
+            $skipped = [];
+
+            foreach ($students as $student) {
+                $label = trim("{$student->first_name} {$student->last_name}") . ($student->student_id ? " ({$student->student_id})" : '');
+                if ($inQueueIds->has($student->id)) {
+                    $skipped[] = "{$label} — currently in clinic queue";
+                    continue;
+                }
+                $eligibleIds[] = $student->id;
+                $labels[] = $label;
+            }
+
+            if (!empty($eligibleIds)) {
+                $filesToDelete = DB::table('student_attachments')->whereIn('user_id', $eligibleIds)->pluck('path')->filter()->all();
+                $checkinIds = DB::table('appointment_checkins')->whereIn('user_id', $eligibleIds)->pluck('id');
+                if ($checkinIds->isNotEmpty()) {
+                    DB::table('nurse_visit_claims')->whereIn('checkin_id', $checkinIds)->delete();
+                }
+                \App\Models\Consultation::withTrashed()->whereIn('user_id', $eligibleIds)->forceDelete();
+                Appointment::withTrashed()->whereIn('user_id', $eligibleIds)->forceDelete();
+                DB::table('appointment_checkins')->whereIn('user_id', $eligibleIds)->delete();
+                User::withTrashed()->whereIn('id', $eligibleIds)->forceDelete();
+
+                $sample = implode(', ', array_slice($labels, 0, 5));
+                if (count($labels) > 5) {
+                    $sample .= ' and ' . (count($labels) - 5) . ' more';
+                }
+                AuditLog::create([
+                    'user_id' => auth()->id(),
+                    'action' => 'student_bulk_deleted',
+                    'description' => 'Bulk deleted ' . count($eligibleIds) . " student(s) with all records: {$sample}",
+                    'ip_address' => request()->ip(),
+                ]);
+            }
+
+            return [
+                'deleted_count' => count($eligibleIds),
+                'skipped_count' => count($skipped),
+                'skipped' => array_slice($skipped, 0, 10),
+            ];
+        }, 3);
+
+        if (!empty($filesToDelete)) {
+            \Illuminate\Support\Facades\Storage::disk('local')->delete($filesToDelete);
+        }
+        \Illuminate\Support\Facades\Cache::forget('nurse_dashboard_stats');
+
+        if ($result['deleted_count'] === 0) {
+            $msg = $result['skipped_count'] > 0
+                ? "No students were deleted ({$result['skipped_count']} skipped because they are currently in the clinic queue)."
+                : 'No students found to delete.';
+            return response()->json(['success' => false, 'message' => $msg, 'data' => $result], 422);
+        }
+
+        $unit = $result['deleted_count'] === 1 ? 'student' : 'students';
+        $message = "Deleted {$result['deleted_count']} {$unit} and all their records.";
+        if ($result['skipped_count'] > 0) {
+            $message .= " {$result['skipped_count']} skipped (currently in clinic queue).";
+        }
+
+        return response()->json(['success' => true, 'message' => $message, 'data' => $result]);
+    }
+
     public function healthProfile($id)
     {
         $student = User::withTrashed()->where('role', 'student')->with('healthProfile')->findOrFail($id);
@@ -278,6 +615,63 @@ class StudentController extends Controller
         return response()->json([
             'success' => true,
             'data' => app(\App\Services\ClinicHistory::class)->forStudent($id, false, $request->boolean('include_archived')),
+        ]);
+    }
+
+    /**
+     * Batch-released clinic documents (e.g. Medical Clearances) that include this student.
+     */
+    public function issuedDocuments($id)
+    {
+        $student = User::withTrashed()->where('role', 'student')->findOrFail($id);
+
+        $normalize = static fn (string $v): string => preg_replace('/\s+/', ' ', strtolower(trim($v))) ?? '';
+        $studentId = strtoupper(trim((string) $student->student_id));
+        $firstLast = $normalize(trim($student->first_name . ' ' . $student->last_name));
+        $fullWithMiddle = $normalize(trim(implode(' ', array_filter([$student->first_name, $student->middle_name, $student->last_name]))));
+        $lastFirst = $normalize(trim($student->last_name . ', ' . $student->first_name));
+
+        $batchDocs = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('batch_documents')) {
+            $batchDocs = \App\Models\BatchDocument::with('issuer:id,first_name,last_name')
+                ->orderByDesc('issued_date')
+                ->orderByDesc('created_at')
+                ->get()
+                ->filter(function ($doc) use ($studentId, $firstLast, $fullWithMiddle, $lastFirst, $normalize) {
+                    $entries = is_array($doc->students) ? $doc->students : [];
+                    foreach ($entries as $entry) {
+                        if (is_array($entry)) {
+                            $entryId = strtoupper(trim((string) ($entry['student_id'] ?? '')));
+                            $entryName = $normalize((string) ($entry['name'] ?? ''));
+                            if ($studentId !== '' && $entryId === $studentId) return true;
+                            if ($entryName !== '' && ($entryName === $firstLast || $entryName === $fullWithMiddle || $entryName === $lastFirst)) return true;
+                        } elseif (is_string($entry)) {
+                            $entryName = $normalize($entry);
+                            if ($entryName === $firstLast || $entryName === $fullWithMiddle || $entryName === $lastFirst) return true;
+                            if ($studentId !== '' && str_contains(strtoupper($entry), $studentId)) return true;
+                        }
+                    }
+                    return false;
+                })
+                ->map(fn ($doc) => [
+                    'id' => $doc->id,
+                    'type' => $doc->type,
+                    'title' => $doc->title ?: 'Batch Medical Clearance',
+                    'fields' => $doc->fields ?? [],
+                    'students' => $doc->students ?? [],
+                    'issued_date' => $doc->issued_date?->toDateString() ?? $doc->created_at?->toDateString(),
+                    'created_at' => $doc->created_at?->toIso8601String(),
+                    'issuer_name' => $doc->issuer ? trim($doc->issuer->first_name . ' ' . $doc->issuer->last_name) : 'Clinic Staff',
+                ])
+                ->values()
+                ->all();
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'batch_documents' => $batchDocs,
+            ],
         ]);
     }
 }
