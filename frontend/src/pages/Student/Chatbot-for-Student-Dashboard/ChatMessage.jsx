@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, Bot, ShieldCheck, User } from 'lucide-react';
+import { AlertCircle, Bot, User } from 'lucide-react';
 
 /**
  * The triage badge colours, mirroring chatbot.triage.levels on the backend.
@@ -154,7 +154,6 @@ export default function ChatMessage({
   mood,
   triage,
   recommendation,
-  remedy,
   animate = false,
   onTypingDone,
 }) {
@@ -281,22 +280,6 @@ export default function ChatMessage({
               </span>
             ))}
           </p>
-
-          {!isUser && remedy && showDetails && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-gray-200/80 pt-2 text-[11px] text-gray-600 dark:border-gray-700 dark:text-gray-300">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-maroon-700 dark:text-maroon-300" aria-hidden="true" />
-              <span className="font-semibold text-maroon-800 dark:text-maroon-300">
-                {remedy.name}
-              </span>
-              <span>·</span>
-              <span>{remedy.source}</span>
-              {Number.isFinite(remedy.confidence) && (
-                <span className="rounded-full bg-maroon-50 px-1.5 py-0.5 text-[10px] font-semibold text-maroon-800 dark:bg-maroon-950/50 dark:text-maroon-300">
-                  {Math.round(remedy.confidence * 100)}% match
-                </span>
-              )}
-            </div>
-          )}
 
           {degraded && (
             <p className="mt-2 flex items-start gap-1.5 border-t border-gray-300/60 pt-2 text-xs text-amber-700 dark:border-gray-700 dark:text-amber-400">

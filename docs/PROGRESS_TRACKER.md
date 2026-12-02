@@ -13,8 +13,8 @@
 All **67 tracked sub-features** across **11 modules (`MOD-01` – `MOD-11`)** were audited against the codebase, automated test suites, and Git branches (`develop` vs `main`). **All 66 in-scope tracker sub-features (100%) are implemented**, plus extensive **Nurse & Student Portal UX Refinements, On-Duty Staff Sync, Auto-Stored Issued Documents, and Batch Student Management** (`4fde732` & `a4d85e4`).
 
 - **In-Scope Sub-Features:** **66** (`MOD-08 #5` Walk-In Kiosk Check-In is **Out of Scope / Appointment-Only by Clinic Policy**, aligned with `MOD-07 #3`).
-- **Development Completion:** **66 / 66 in-scope (100.0%)** + **Hybrid ML AI Chatbot Prototype (94.90% Holdout Accuracy / 91.51% 5-Fold CV)** ready for testing.
-- **Panel Enhancement (`MOD-06` AI Chatbot Hybrid ML + Nurse-Verified Top 15 Remedies):** Built and testable locally! Includes labeled bilingual dataset (`512` samples, 16 classes), trained `TF-IDF + L2 Multinomial Logistic Regression` pure-PHP classifier, `clinic_symptom_remedies` DB table (Draft Top 15 remedies), **Nurse Portal → Settings → Chatbot AI** (Metrics Card, Live ML Tester, Remedy Editor & Nurse Verification), and Student chat Nurse Guide source badge — full documentation in [`docs/AI_CHATBOT_ML_REMEDIES_PLAN.md`](./AI_CHATBOT_ML_REMEDIES_PLAN.md).
+- **Development Completion:** **66 / 66 in-scope (100.0%)** + **Nurse-Managed AI Chatbot Remedies (`Settings → Chatbot Remedies`)** live on `develop`.
+- **Panel Enhancement (`MOD-06` Nurse-Managed AI Chatbot Remedies):** Connected the Student AI Chatbot directly to the `clinic_symptom_remedies` database (seeded with Draft Top 15 common clinic symptoms) with full Nurse CRUD (**Add / Edit / Verify / Delete**) in **Nurse Portal → Settings → Chatbot Remedies**. Mild symptoms follow nurse-approved guidance; unlisted or severe symptoms automatically refer students to the PUP Biñan Campus Clinic — see [`docs/CHATBOT_NURSE_REMEDIES.md`](./CHATBOT_NURSE_REMEDIES.md).
 
 | Metric | Original Tracker | Initial Audit (Before Fixes) | Current (`feat/complete-tracker-gaps`) |
 |---|---:|---:|---:|
@@ -69,8 +69,8 @@ All **67 tracked sub-features** across **11 modules (`MOD-01` – `MOD-11`)** we
   - **Academic Programs (`MOD-11 #1`), Reports (`MOD-05 #3–#5`), Announcements (`MOD-09`):** Renamed Courses → **Academic Programs**, moved forms into clean modals, streamlined navigation & readability.
   - **Settings & On-Duty Nurse Sync (`MOD-01 #6`):** Removed unused registration alerts; added DB-backed **Enrollment Period (Allow Year Level & Section Updates)** toggle; added **On-Duty Clinic Staff** CRUD (`clinic_staff_profiles`) that automatically syncs the active On-Duty nurse's name to the logged-in nurse profile (`/api/auth/me`), top-right avatar initials, greeting, consultation dropdown, and printed documents.
 
-### Upcoming Panel Enhancement (Draft Ready for Nurse Sign-Off)
-- **`MOD-06` AI Chatbot Hybrid ML + Nurse-Verified Top 15 Remedies:** Draft of Top 15 common clinic symptoms & nurse first-aid remedies + full Hybrid ML (`TF-IDF + Logistic Regression` + Gemini Nurse-Grounded RAG + Severe/Out-of-Scope Clinic Escalation) architecture and defense guide documented in [`docs/AI_CHATBOT_ML_REMEDIES_PLAN.md`](./AI_CHATBOT_ML_REMEDIES_PLAN.md). Ready for Campus Nurse review before dataset training & implementation.
+### Panel Enhancement Implemented (`MOD-06` Nurse-Managed Chatbot Remedies)
+- **`MOD-06` Nurse-Managed Clinic Remedies Knowledge Base:** Replaced generic comfort guidance with a live **Nurse-Managed Remedies Database** (`clinic_symptom_remedies`, seeded with Draft Top 15 common campus clinic symptoms) managed in **Nurse Portal → Settings → Chatbot Remedies** (`+ Add / Edit / Verify / Delete`). Active nurse remedies feed directly into the Student AI Chatbot; unlisted or severe symptoms automatically refer students to the PUP Biñan Campus Clinic ([`docs/CHATBOT_NURSE_REMEDIES.md`](./CHATBOT_NURSE_REMEDIES.md)).
 
 ### Scope Decisions Confirmed
 - **`MOD-01 #5` (Login Redirect):** Confirmed **Done as Designed** — Nurses land on `/nurse/dashboard`; Students intentionally land on `/student/appointments` (or `/student/health-profile` if incomplete) since the legacy Student Dashboard was retired.
@@ -191,8 +191,8 @@ Legend for **Deployed**:
 | No. | Sub-Feature | Development | Testing (QA) | Deployed | Notes |
 |---:|---|---|---|---|---|
 | 1 | Students ask AI chatbot common health-related questions | **Done** | Passed | Deployed | `POST /student/chatbot/message` (Ollama → Gemini fallback) + `ChatWidget.jsx` |
-| 2 | Provide self-care recommendations for non-urgent symptoms | **Done** | Passed | Deployed | Comfort measures + `SymptomTriage` (`LOW`/`MEDIUM`); **Upcoming Panel Upgrade:** Nurse-Verified Top 15 Remedies + Trained ML Classifier (draft ready in `docs/AI_CHATBOT_ML_REMEDIES_PLAN.md`) |
-| 3 | Advise in-person clinic or emergency care for urgent symptoms | **Done** | Passed | Deployed | Deterministic `HIGH` (`go_now`) red badge + prompt/fallback emergency guidance + 911/clinic guidance on `/student/help` + planned ML confidence threshold escalation |
+| 2 | Provide self-care recommendations for non-urgent symptoms | **Done** | Passed | Ready for Staging | Grounded directly in Nurse-Managed Clinic Remedies DB (`Settings → Chatbot Remedies`, Top 15 draft seeded) + `SymptomTriage` (`LOW`/`MEDIUM`) |
+| 3 | Advise in-person clinic or emergency care for urgent symptoms | **Done** | Passed | Ready for Staging | Deterministic `HIGH` (`go_now`) red badge + prompt/fallback emergency & unlisted-symptom clinic referral + 911/clinic guidance on `/student/help` |
 
 ---
 
