@@ -54,7 +54,7 @@ const SectionTitle = ({ icon: Icon, children }) => (
 const SETTINGS_TABS = [
   { id: 'general', icon: SlidersHorizontal, label: 'General' },
   { id: 'profile', icon: User, label: 'Profile' },
-  { id: 'chatbot', icon: Bot, label: 'Chatbot AI' },
+  { id: 'chatbot', icon: Bot, label: 'Chatbot Remedies' },
   { id: 'password', icon: Key, label: 'Password' },
   { id: 'developer', icon: Wrench, label: 'Developer Tools' },
   { id: 'system', icon: Building, label: 'System' },

@@ -41,22 +41,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Hybrid ML Symptom Classifier & Nurse-Verified Remedies
+    | Nurse-Managed Clinic Remedies Knowledge Base
     |--------------------------------------------------------------------------
     |
-    | Trained TF-IDF + L2 Multinomial Logistic Regression model exported from
-    | ml/train_symptom_classifier.py. When enabled, student symptom queries are
-    | classified before reaching the LLM: high-confidence matches against the
-    | Nurse-Verified Top 15 Remedies table ground the reply strictly in clinic
-    | guidance, while low-confidence or red-flag queries escalate to the clinic.
+    | Active symptom remedies managed by the Campus Nurse in Nurse Settings
+    | (clinic_symptom_remedies table) are injected directly into the assistant's
+    | reference data so self-care advice comes strictly from clinic-approved
+    | nurse guidance. Any symptom outside the list or showing severe signs is
+    | referred directly to the PUP Biñan Campus Clinic.
     |
     */
 
-    'ml_remedies' => [
-        'enabled' => (bool) env('CHATBOT_ML_REMEDIES_ENABLED', true),
-        'confidence_threshold' => (float) env('CHATBOT_ML_CONFIDENCE_THRESHOLD', 0.50),
-        'model_path' => resource_path('ml/symptom_classifier.json'),
-        'offline_fallback' => (bool) env('CHATBOT_ML_OFFLINE_FALLBACK', true),
+    'nurse_remedies' => [
+        'enabled' => (bool) env('CHATBOT_NURSE_REMEDIES_ENABLED', true),
     ],
 
     /*
@@ -493,15 +490,22 @@ Rules you must follow:
   If new information makes the concern sound more serious, raise the severity.
   If the student says previous advice did not help, acknowledge it and move
   forward — never repeat the advice they just told you failed.
-- You may offer general comfort measures only (rest, drinking fluids, a cool
-  cloth, avoiding screens and bright light). Never name a medicine, suggest a
-  dose, or give a medical diagnosis. For non-urgent health concerns, guide the
-  student to book a Consultation with the clinic nurse. For urgent or severe
-  red-flag symptoms (such as trouble breathing, severe chest pain, heavy
-  bleeding, fainting, seizure, or severe allergic reaction), clearly advise the
-  student to go directly to the PUP Biñan Campus Clinic immediately or seek
-  emergency medical care (call 911 or go to the nearest emergency room if the
-  clinic is closed).
+- You may offer self-care or first-aid guidance ONLY from the NURSE-APPROVED
+  CLINIC REMEDIES block in your reference data. When a student's mild or
+  moderate symptom matches one of the listed Nurse Remedies (even if phrased in
+  Tagalog, Taglish, or slightly different words), base your reply strictly on
+  that exact nurse remedy in the student's language, mention the key warning
+  sign on when to visit the clinic, and remind them they can book a
+  Consultation. If the symptom is NOT covered by the NURSE-APPROVED CLINIC
+  REMEDIES list, do NOT invent home remedies—kindly tell the student to visit
+  or book a Consultation at the PUP Biñan Campus Clinic so the campus nurse can
+  assess them properly. Never name a medicine, suggest a dose, or give a
+  medical diagnosis. For urgent or severe red-flag symptoms (such as trouble
+  breathing, severe chest pain, heavy bleeding, fainting, seizure, or severe
+  allergic reaction), do not give home remedies; clearly advise the student to
+  go directly to the PUP Biñan Campus Clinic immediately or seek emergency
+  medical care (call 911 or go to the nearest emergency room if the clinic is
+  closed).
 - When the student only wants to book, cancel, or change an appointment, or
   asks a clinic or portal question that mentions no symptom, help them directly.
   Do not force a symptom assessment onto the conversation: set "category" to

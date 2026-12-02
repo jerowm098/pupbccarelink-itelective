@@ -42,8 +42,6 @@ const chatbotService = {
       symptom: body?.data?.symptom ?? null,
       triage: body?.data?.triage ?? null,
       recommendation: body?.data?.recommendation ?? null,
-      remedy: body?.data?.remedy ?? null,
-      ml_match: body?.data?.ml_match ?? null,
     };
   },
 };

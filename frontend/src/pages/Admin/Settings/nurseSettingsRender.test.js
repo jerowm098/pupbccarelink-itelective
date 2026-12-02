@@ -33,8 +33,8 @@ test('ChatbotRemediesTab renders cleanly and NurseSettings renderPanel uses id c
     const chatbotHtml = renderToStaticMarkup(
       React.createElement(ChatbotRemediesTab, { showToast: () => {} })
     );
-    assert.match(chatbotHtml, /Test ML Symptom Classifier Live/);
-    assert.match(chatbotHtml, /AI Chatbot/);
+    assert.match(chatbotHtml, /Chatbot Clinic Remedies/);
+    assert.match(chatbotHtml, /Add Remedy/);
   } finally {
     await server.close();
   }

@@ -7,11 +7,11 @@ use App\Models\AuditLog;
 use App\Models\ClinicStaffProfile;
 use App\Models\ClinicSymptomRemedy;
 use App\Models\User;
-use App\Services\Chatbot\SymptomClassifier;
 use App\Support\ClinicSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class ClinicSettingsController extends Controller
 {
@@ -238,9 +238,9 @@ class ClinicSettingsController extends Controller
     }
 
     /**
-     * List the Top 15 Nurse-Managed Chatbot Remedies alongside the trained ML model metrics.
+     * List all Nurse-Managed Chatbot Symptom Remedies.
      */
-    public function chatbotRemediesIndex(SymptomClassifier $classifier): JsonResponse
+    public function chatbotRemediesIndex(): JsonResponse
     {
         ClinicSymptomRemedy::ensureDefaultsSeeded();
 
@@ -249,8 +249,58 @@ class ClinicSettingsController extends Controller
         return response()->json([
             'success' => true,
             'data' => $remedies,
-            'ml' => $classifier->metadata(),
         ]);
+    }
+
+    /**
+     * Add a new Nurse-Managed Symptom Remedy to the chatbot knowledge base.
+     */
+    public function chatbotRemediesStore(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:120',
+            'tagalog_name' => 'nullable|string|max:120',
+            'keywords' => 'nullable|string|max:1000',
+            'remedy' => 'required|string|max:3000',
+            'escalation_signs' => 'required|string|max:2000',
+            'is_active' => 'sometimes|boolean',
+            'is_nurse_verified' => 'sometimes|boolean',
+        ]);
+
+        $baseSlug = Str::slug($data['name'], '_') ?: 'symptom';
+        $slug = $baseSlug;
+        $suffix = 2;
+        while (ClinicSymptomRemedy::where('slug', $slug)->exists()) {
+            $slug = $baseSlug . '_' . $suffix++;
+        }
+
+        $nextOrder = ((int) ClinicSymptomRemedy::max('sort_order')) + 1;
+
+        $remedy = ClinicSymptomRemedy::create([
+            'slug' => $slug,
+            'name' => trim($data['name']),
+            'tagalog_name' => trim((string) ($data['tagalog_name'] ?? '')) ?: null,
+            'keywords' => trim((string) ($data['keywords'] ?? '')) ?: null,
+            'remedy' => trim($data['remedy']),
+            'escalation_signs' => trim($data['escalation_signs']),
+            'is_active' => array_key_exists('is_active', $data) ? (bool) $data['is_active'] : true,
+            'is_nurse_verified' => array_key_exists('is_nurse_verified', $data) ? (bool) $data['is_nurse_verified'] : true,
+            'sort_order' => $nextOrder,
+            'updated_by' => auth()->id(),
+        ]);
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'chatbot_remedy_created',
+            'description' => "Added chatbot remedy for {$remedy->name}",
+            'ip_address' => $request->ip(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => "{$remedy->name} added to Chatbot Remedies.",
+            'data' => $remedy,
+        ], 201);
     }
 
     /**
@@ -289,17 +339,24 @@ class ClinicSettingsController extends Controller
     }
 
     /**
-     * Live ML Classifier test bench for nurses & thesis panel evaluation.
+     * Delete a clinic symptom remedy.
      */
-    public function chatbotRemediesTest(Request $request, SymptomClassifier $classifier): JsonResponse
+    public function chatbotRemediesDestroy(Request $request, string $id): JsonResponse
     {
-        $data = $request->validate([
-            'message' => 'required|string|max:1000',
+        $remedy = ClinicSymptomRemedy::findOrFail($id);
+        $name = $remedy->name;
+        $remedy->delete();
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'chatbot_remedy_deleted',
+            'description' => "Deleted chatbot remedy for {$name}",
+            'ip_address' => $request->ip(),
         ]);
 
         return response()->json([
             'success' => true,
-            'data' => $classifier->classify($data['message']),
+            'message' => "{$name} removed from Chatbot Remedies.",
         ]);
     }
 }
