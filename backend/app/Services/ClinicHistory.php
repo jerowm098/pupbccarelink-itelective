@@ -75,6 +75,8 @@ class ClinicHistory
                     'chief_complaint' => $item->chief_complaint,
                     'vital_signs' => $item->vital_signs,
                     'general_remarks' => $item->general_remarks,
+                    'diagnosis' => trim((string) $item->general_remarks) !== '' ? $item->general_remarks : $item->nursing_assessment,
+                    'assessment' => $item->nursing_assessment ?: $item->general_remarks,
                     'medical_certificate' => $item->medical_certificate,
                     'medical_certificate_ref' => $item->medical_certificate_ref,
                     'liability_form' => $item->liability_form,
@@ -104,6 +106,7 @@ class ClinicHistory
                     $record['nursing_assessment'] = $item->nursing_assessment;
                     $record['nursing_interventions'] = $item->nursing_interventions;
                     $record['treatment_plan'] = $item->treatment_plan;
+                    $record['sync_version'] = $item->sync_version;
                     $record['archived_at'] = $item->deleted_at;
                     $record['student'] = $item->user ? $this->studentData($item->user) : null;
                 }

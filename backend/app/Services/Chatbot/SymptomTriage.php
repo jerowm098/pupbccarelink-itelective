@@ -2,6 +2,8 @@
 
 namespace App\Services\Chatbot;
 
+use Carbon\Carbon;
+
 /**
  * Labels the assistant's symptom report with a triage level.
  *
@@ -38,13 +40,41 @@ class SymptomTriage
 
         $level = $this->level($normalized['severity'], $normalized['red_flags']);
         $labels = (array) config('chatbot.triage.levels.' . $level, []);
+        $recommendation = (string) ($labels['recommendation'] ?? '');
+
+        // Never show the "Go to the clinic now" button during after-hours or
+        // closed days (e.g. Sundays / outside 08:00-17:00 Asia/Manila) when the
+        // campus clinic is closed — the reply itself directs to ER / 911 / crisis hotlines.
+        if ($level === 'HIGH' && $recommendation === 'go_now' && !$this->isClinicOpenNow()) {
+            $recommendation = null;
+        }
 
         return [
             'level' => $level,
             'color' => (string) ($labels['color'] ?? 'green'),
             'label' => (string) ($labels['label'] ?? ''),
-            'recommendation' => (string) ($labels['recommendation'] ?? ''),
+            'recommendation' => $recommendation === '' ? null : $recommendation,
         ];
+    }
+
+    /**
+     * Whether the campus clinic is currently open in clinic local time (Asia/Manila).
+     */
+    public function isClinicOpenNow(?Carbon $now = null): bool
+    {
+        $clinic = (array) config('chatbot.clinic', []);
+        $current = ($now ? $now->copy() : Carbon::now('Asia/Manila'))->setTimezone('Asia/Manila');
+
+        $closedDay = strtolower(trim((string) ($clinic['closed_days'] ?? 'Sunday')));
+        if ($closedDay !== '' && str_contains($closedDay, strtolower($current->englishDayOfWeek))) {
+            return false;
+        }
+
+        $openTime = (string) ($clinic['open_time'] ?? '08:00');
+        $closeTime = (string) ($clinic['close_time'] ?? '17:00');
+        $hhmm = $current->format('H:i');
+
+        return $hhmm >= $openTime && $hhmm < $closeTime;
     }
 
     /**

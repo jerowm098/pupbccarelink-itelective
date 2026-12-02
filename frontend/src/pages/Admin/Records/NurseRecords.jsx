@@ -56,7 +56,9 @@ export default function NurseRecords({ embedded = false }) {
     if (!window.confirm('Archive this consultation record? You can restore it later from the Archived tab.')) return;
     setArchivingId(record.id);
     try {
-      await api.patch(`/nurse/consultations/${record.id}/archive`);
+      await api.patch(`/nurse/consultations/${record.id}/archive`, {}, {
+        headers: record.sync_version ? { 'If-Match': record.sync_version } : undefined,
+      });
       if (selectedRecord?.id === record.id) setSelectedRecord(null);
       showToast('Consultation record archived.');
       setRefresh(v => v + 1);
@@ -71,7 +73,9 @@ export default function NurseRecords({ embedded = false }) {
     if (archivingId || record.record_type !== 'consultation') return;
     setArchivingId(record.id);
     try {
-      await api.patch(`/nurse/consultations/${record.id}/restore`);
+      await api.patch(`/nurse/consultations/${record.id}/restore`, {}, {
+        headers: record.sync_version ? { 'If-Match': record.sync_version } : undefined,
+      });
       showToast('Consultation record restored.');
       setRefresh(v => v + 1);
     } catch (err) {

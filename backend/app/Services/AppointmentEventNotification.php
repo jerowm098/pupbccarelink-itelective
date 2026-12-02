@@ -26,6 +26,8 @@ class AppointmentEventNotification
                 'appointment_date' => $appointment->appointment_date->toDateString(),
                 'time_slot' => $appointment->time_slot,
                 'status' => $appointment->status,
+                'queue_number' => $appointment->queue_number,
+                'call_timeout_seconds' => $mail->event === 'called' ? $mail->callTimeoutSeconds : null,
             ],
             'read' => false,
         ]);

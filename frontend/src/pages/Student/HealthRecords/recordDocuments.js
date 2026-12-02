@@ -204,11 +204,11 @@ const consultationData = (record) => {
  */
 const PROFILE_GROUPS = [
   ['Medical History & Allergies', [
-    ['medical_history', 'Known medical conditions', 'None'],
+    ['medical_history', 'Medical conditions', 'None'],
     ['other_medical_history', 'Other illness / condition', 'None'],
     ['allergy_details', 'Allergies', 'None'],
     ['medications', 'Current medications', 'None'],
-    ['family_history', 'Family medical history', 'None'],
+    ['family_history', 'Family history', 'None'],
   ]],
   ['Hospitalization, Surgery & COVID-19 History', [
     ['hospitalized', 'Hospitalized before', 'No'],
@@ -260,14 +260,19 @@ const profileValue = (key, value, fallback = null) => {
     return items.length ? items.join(', ') : fallback;
   }
   const text = String(value).trim();
-  if (!text) return fallback;
+  if (!text || text === '[]' || text === '{}') return fallback;
   if (key === 'completed_at' && !Number.isNaN(new Date(text).getTime())) return formatDateTime(text);
   const isDate = /(_date|_period)$/.test(key) && !Number.isNaN(new Date(text).getTime());
   return isDate ? formatDay(text) : text;
 };
 
 const healthSections = (health) => {
-  if (!health) return '<p class="statement">Health profile not yet submitted.</p>';
+  if (!health) {
+    const emptyCore = PROFILE_GROUPS[0][1]
+      .map(([, label, fallback]) => `<div class="field"><span class="label">${escapeHtml(label)}:</span><span class="value">${escapeHtml(fallback || 'None')}</span></div>`)
+      .join('');
+    return `<h2>Medical History &amp; Allergies</h2>${emptyCore}<p class="statement">Health profile has not yet been submitted by the student.</p>`;
+  }
   const sections = PROFILE_GROUPS.map(([title, fields]) => {
     const rows = fields
       .map(([key, label, fallback]) => [label, profileValue(key, health[key], fallback)])
@@ -278,13 +283,18 @@ const healthSections = (health) => {
   return sections || '<p class="statement">The health profile has no answers recorded yet.</p>';
 };
 
-const profileData = (record) => ({
-  document_title: 'Student Health Profile',
-  student_birthday: record.profile?.birthday ? formatDay(record.profile.birthday) : '',
-  student_sex: String(record.profile?.sex || '').replace(/^./, (c) => c.toUpperCase()),
-  student_email: record.profile?.email || '',
-  health_sections: healthSections(record.health),
-});
+const profileData = (record) => {
+  const entries = Array.isArray(record.history) ? record.history : [];
+  return {
+    document_title: 'Student Health Profile',
+    student_birthday: record.profile?.birthday ? formatDay(record.profile.birthday) : '',
+    student_sex: String(record.profile?.sex || '').replace(/^./, (c) => c.toUpperCase()),
+    student_email: record.profile?.email || '',
+    health_sections: healthSections(record.health),
+    history_count: String(entries.length),
+    history_sections: historySections(entries),
+  };
+};
 
 const issuedDocsSummaryFor = (item) => {
   const docs = [];
@@ -418,6 +428,7 @@ export const buildRecordDocument = async (kind, record, student = null) => {
     right_logo: doc.rightLogo ? new URL(doc.rightLogo, new URL(TEMPLATE_DIR, window.location.origin)).href : '',
     staff_name: record.staff,
     staff_role: record.staffRole,
+    staff_license: record.staffLicense || '',
     ...doc.data(record),
   };
   return fillTemplate(layout, { ...data, content: fillTemplate(body, data, doc.empty ?? NOT_RECORDED) });

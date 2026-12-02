@@ -17,6 +17,21 @@ class StudentAppointmentStatusMail extends Mailable
     public $reason;
     public $title;
     public $eventMessage;
+    public $callTimeoutSeconds;
+
+    public static function formatCallTimeout(int $seconds): string
+    {
+        if ($seconds < 60) {
+            return $seconds . ' ' . ($seconds === 1 ? 'second' : 'seconds');
+        }
+        $minutes = intdiv($seconds, 60);
+        $rem = $seconds % 60;
+        $minLabel = $minutes . ' ' . ($minutes === 1 ? 'minute' : 'minutes');
+        if ($rem === 0) {
+            return $minLabel;
+        }
+        return $minLabel . ' and ' . $rem . ' ' . ($rem === 1 ? 'second' : 'seconds');
+    }
 
     public function __construct(Appointment $appointment, ?string $event = null)
     {
@@ -24,7 +39,7 @@ class StudentAppointmentStatusMail extends Mailable
         $titles = [
             'pending' => 'Appointment request received',
             'approved' => 'Appointment approved',
-            'rejected' => 'Appointment rejected',
+            'rejected' => 'Appointment declined',
             'cancelled' => 'Appointment cancelled',
             'rescheduled' => 'Appointment rescheduled',
             'expired' => 'Appointment expired',
@@ -39,10 +54,12 @@ class StudentAppointmentStatusMail extends Mailable
         $this->title = $titles[$this->event];
         $this->reason = $this->event === 'rejected' ? $appointment->rejection_reason
             : ($this->event === 'cancelled' ? $appointment->cancellation_reason : null);
+        $this->callTimeoutSeconds = \App\Support\ClinicSettings::callTimeoutSeconds();
+        $timeoutLabel = self::formatCallTimeout($this->callTimeoutSeconds);
         $messages = [
             'pending' => 'Your appointment request is pending clinic approval. This email does not confirm approval.',
             'approved' => 'Your appointment has been approved by the clinic.',
-            'rejected' => 'Your appointment request has been rejected by the clinic.',
+            'rejected' => 'Your appointment request has been declined by the clinic.',
             'cancelled' => $appointment->cancelled_by
                 ? 'Your appointment has been cancelled by the clinic.'
                 : 'Your appointment has been cancelled at your request.',
@@ -52,10 +69,11 @@ class StudentAppointmentStatusMail extends Mailable
             'checked_in' => 'You have checked in at the clinic. '
                 . ($appointment->queue_number ? 'Your queue number is ' . $appointment->queue_number . '. ' : '')
                 . 'Please wait for your number to be called.',
-            // Sent when the nurse calls the student from the queue (KioskController::callNext).
+            // Sent when the nurse calls or recalls the student from the queue (KioskController).
             'called' => 'The clinic is calling '
                 . ($appointment->queue_number ? 'queue number ' . $appointment->queue_number : 'you')
-                . '. Please go to the clinic now.',
+                . '. Please proceed to the clinic within ' . $timeoutLabel
+                . ', or your queue number will be skipped.',
             'completed' => 'Your clinic consultation has been recorded. You can now view your visit summary and download any issued medical certificates in your Health Records.',
         ];
         $this->eventMessage = $messages[$this->event];

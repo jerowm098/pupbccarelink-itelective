@@ -903,6 +903,14 @@ Route::middleware([
 
                 // Unahin ang specific GET routes bago appointments/{id}.
                 Route::get(
+                    '/appointments/available-slots',
+                    [
+                        NurseAppointmentController::class,
+                        'availableSlots',
+                    ]
+                );
+
+                Route::get(
                     '/appointments/filter/{status}',
                     [
                         NurseAppointmentController::class,

@@ -74,7 +74,7 @@ function HistoryViewMenu({ value, onChange }) {
 }
 
 function StatusBadge({ status }) {
-  const labels = { approved: 'Confirmed', pending: 'Pending', completed: 'Completed', cancelled: 'Cancelled', rejected: 'Rejected', expired: 'Expired', called: 'Called', skipped: 'Skipped', on_hold: 'On hold', serving: 'Serving', no_show: 'No show' };
+  const labels = { approved: 'Approved', pending: 'Pending', completed: 'Completed', cancelled: 'Cancelled', rejected: 'Declined', expired: 'Expired', called: 'Called', skipped: 'Skipped', on_hold: 'On hold', serving: 'Serving', no_show: 'No show' };
   return <span className={`ap-status ap-status-${status || 'pending'}`}><span />{labels[status] || status || 'Pending'}</span>;
 }
 
@@ -420,7 +420,7 @@ export default function ApprovedAppointmentsView({ appointments, filteredAppoint
           <SearchField value={search} onChange={setSearch} placeholder="Search appointments..." label="Search appointment history" className="[&_input]:bg-[var(--sp-surface)]" />
         </div>
         {[
-          ['status', 'Status', filter, value => onFilter(value), [['all', 'All appointments'], ['pending', 'Pending requests'], ['approved', 'Approved appointments'], ['past', 'Past appointments'], ['completed', 'Completed'], ['cancelled', 'Cancelled'], ['rejected', 'Rejected']]],
+          ['status', 'Status', filter, value => onFilter(value), [['all', 'All appointments'], ['pending', 'Pending requests'], ['approved', 'Approved appointments'], ['past', 'Past appointments'], ['completed', 'Completed'], ['cancelled', 'Cancelled'], ['rejected', 'Declined']]],
           ['service', 'Service', historyFilters.service, value => setHistoryFilters(current => ({ ...current, service: value })), [['all', 'All services'], ...historyServices.map(service => [service, serviceTitle(service)])]],
         ].map(([key, label, value, change, options]) => <label key={key}>
           <span>{label}</span>

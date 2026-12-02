@@ -65,6 +65,7 @@ const EMPTY_STAFF_FORM = {
   role_title: 'Campus Nurse',
   clinic_name: 'Campus Clinic · Medical Clinic',
   room: 'Room 101',
+  license_number: '',
   is_on_duty: false,
 };
 
@@ -181,6 +182,7 @@ const NurseSettings = () => {
       role_title: profile.role_title || 'Campus Nurse',
       clinic_name: profile.clinic_name || 'Campus Clinic · Medical Clinic',
       room: profile.room || 'Room 101',
+      license_number: profile.license_number || '',
       is_on_duty: Boolean(profile.is_on_duty),
     });
     setStaffFormError('');
@@ -206,6 +208,7 @@ const NurseSettings = () => {
         role_title: staffForm.role_title.trim() || 'Campus Nurse',
         clinic_name: staffForm.clinic_name.trim() || 'Campus Clinic · Medical Clinic',
         room: staffForm.room.trim() || 'Room 101',
+        license_number: staffForm.license_number.trim() || null,
         is_on_duty: Boolean(staffForm.is_on_duty),
       };
       const response = staffModal?.mode === 'edit'
@@ -521,6 +524,7 @@ const NurseSettings = () => {
                           </div>
                           <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
                             {staff.role_title || 'Campus Nurse'}
+                            {staff.license_number ? ` · PRC Lic. No. ${staff.license_number}` : ''}
                           </p>
                           {locationLine && (
                             <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
@@ -899,16 +903,29 @@ const NurseSettings = () => {
                   required
                 />
               </div>
-              <div>
-                <label htmlFor="staff-role-title" className={labelClass}>Role / Title</label>
-                <input
-                  id="staff-role-title"
-                  className={inputClass}
-                  value={staffForm.role_title}
-                  onChange={(e) => setStaffForm(curr => ({ ...curr, role_title: e.target.value }))}
-                  placeholder="Campus Nurse"
-                  maxLength={100}
-                />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="staff-role-title" className={labelClass}>Role / Title</label>
+                  <input
+                    id="staff-role-title"
+                    className={inputClass}
+                    value={staffForm.role_title}
+                    onChange={(e) => setStaffForm(curr => ({ ...curr, role_title: e.target.value }))}
+                    placeholder="Campus Nurse"
+                    maxLength={100}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="staff-license-number" className={labelClass}>PRC / Nurse License No.</label>
+                  <input
+                    id="staff-license-number"
+                    className={inputClass}
+                    value={staffForm.license_number}
+                    onChange={(e) => setStaffForm(curr => ({ ...curr, license_number: e.target.value }))}
+                    placeholder="e.g. 0847291"
+                    maxLength={64}
+                  />
+                </div>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>

@@ -168,7 +168,8 @@ class DashboardController extends Controller
         $startAt = Carbon::parse($startStr, 'Asia/Manila')->startOfDay()->setTimezone($zone);
         $endAt = Carbon::parse($endStr, 'Asia/Manila')->endOfDay()->setTimezone($zone);
 
-        $consultations = Consultation::with(['user:id,student_id,first_name,last_name,course,year,section', 'user.profile:id,user_id,course,year,section', 'nurse:id,first_name,last_name'])
+        $consultations = Consultation::withTrashed()
+            ->with(['user:id,student_id,first_name,last_name,course,year,section', 'user.profile:id,user_id,course,year,section', 'nurse:id,first_name,last_name'])
             ->where('status', 'completed')
             ->whereBetween('created_at', [$startAt, $endAt])
             ->orderByDesc('created_at')
@@ -198,11 +199,32 @@ class DashboardController extends Controller
             $complaintCounts[$complaintKey]['count']++;
 
             $certs = [];
-            if ($item->medical_certificate) $certs[] = 'Medical Certificate';
-            if ($item->sick_certificate) $certs[] = 'Excuse Slip (Sick)';
-            if ($item->ojt_certificate) $certs[] = 'OJT Certificate';
-            if ($item->liability_form) $certs[] = 'Liability Form';
-            $certificatesIssued += count($certs);
+            $medCertCount = 0;
+            if ($item->medical_certificate) {
+                $ref = trim((string) $item->medical_certificate_ref);
+                $certs[] = $ref !== '' ? "Medical Certificate ({$ref})" : 'Medical Certificate';
+                $medCertCount++;
+            }
+            if ($item->sick_certificate) {
+                $ref = trim((string) $item->sick_certificate_ref);
+                $certs[] = $ref !== '' ? "Medical Certificate — Sick ({$ref})" : 'Medical Certificate (Sick)';
+                $medCertCount++;
+            }
+            if ($item->ojt_certificate) {
+                $ref = trim((string) $item->ojt_certificate_ref);
+                $certs[] = $ref !== '' ? "Medical Certificate — OJT ({$ref})" : 'Medical Certificate (OJT)';
+                $medCertCount++;
+            }
+            if ($item->liability_form) {
+                $certs[] = 'Medical Liability Form';
+            }
+            // Only actual Medical Certificates (not liability waivers) increment certificates_issued.
+            $certificatesIssued += $medCertCount;
+
+            $attendingName = trim((string) ($item->attending_nurse_name ?? ''));
+            if ($attendingName === '') {
+                $attendingName = trim(($item->nurse?->first_name ?? '') . ' ' . ($item->nurse?->last_name ?? ''));
+            }
 
             $records->push([
                 'id' => $item->id,
@@ -214,7 +236,7 @@ class DashboardController extends Controller
                 'chief_complaint' => $complaint,
                 'assessment' => $item->nursing_assessment ?: ($item->general_remarks ?: '—'),
                 'certificates' => $certs ? implode(', ', $certs) : 'None',
-                'nurse_name' => trim(($item->nurse?->first_name ?? '') . ' ' . ($item->nurse?->last_name ?? '')) ?: '—',
+                'nurse_name' => $attendingName ?: '—',
             ]);
         }
 

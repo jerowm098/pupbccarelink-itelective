@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { SquarePen, FilePenLine, Newspaper, ScrollText, Trash2, Edit2, Loader2, X, Send, Search, ChevronDown, Plus } from 'lucide-react';
+import { SquarePen, FilePenLine, Newspaper, ScrollText, Trash2, Edit2, Loader2, X, Send, Search, ChevronDown, Plus, AlertTriangle } from 'lucide-react';
 import api from '../../../services/api';
 import NursePageSkeleton from '../../../components/NursePageSkeleton';
 import NursePageTitle from '../../../components/NursePageTitle';
@@ -18,6 +18,7 @@ const NurseAnnouncements = () => {
   const [messageType, setMessageType] = useState('success');
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({ title: '', content: '', category: 'General' });
@@ -110,21 +111,23 @@ const NurseAnnouncements = () => {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (deletingId !== null) return;
-    if (!confirm('Delete this announcement?')) return;
+  const confirmDelete = async () => {
+    if (!deleteTarget || deletingId !== null) return;
+    const id = deleteTarget.id;
     setDeletingId(id);
     try {
       await api.delete(`/nurse/announcements/${id}`, {
-        headers: { 'If-Match': announcements.find(item => item.id === id)?.sync_version },
+        headers: { 'If-Match': deleteTarget.sync_version },
       });
       setAnnouncements((current) => current.filter((announcement) => announcement.id !== id));
+      setDeleteTarget(null);
       setMessage('Announcement deleted.');
       setMessageType('success');
       setTimeout(() => setMessage(''), 3000);
     } catch (err) {
       setMessageType('error');
       setMessage(err.response?.data?.message || 'Failed to delete.');
+      setDeleteTarget(null);
     } finally {
       setDeletingId(null);
     }
@@ -227,7 +230,7 @@ const NurseAnnouncements = () => {
                       className={`rounded-[10px] p-2 text-gray-400 hover:bg-gray-100 hover:text-maroon-700 dark:hover:bg-gray-700 dark:hover:text-maroon-400 ${focus}`}>
                       <Edit2 className="h-4 w-4" />
                     </button>
-                    <button type="button" onClick={() => handleDelete(ann.id)} disabled={deletingId === ann.id} aria-label="Delete announcement"
+                    <button type="button" onClick={() => setDeleteTarget(ann)} disabled={deletingId === ann.id} aria-label="Delete announcement"
                       className={`rounded-[10px] p-2 text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-900/20 ${focus}`}>
                       {deletingId === ann.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                     </button>
@@ -289,6 +292,33 @@ const NurseAnnouncements = () => {
               </button>
             </footer>
           </form>
+        </ModalShell>
+      )}
+
+      {deleteTarget && (
+        <ModalShell labelledBy="delete-announcement-title" onClose={() => { if (!deletingId) setDeleteTarget(null); }} busy={Boolean(deletingId)} width="max-w-md">
+          <header className="flex items-start gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-700 sm:px-6">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400">
+              <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 id="delete-announcement-title" className="font-bold text-gray-900 dark:text-white">Delete Announcement</h2>
+              <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">This action cannot be undone.</p>
+            </div>
+            <button type="button" onClick={() => setDeleteTarget(null)} disabled={Boolean(deletingId)} aria-label="Close" className={`rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50 dark:hover:bg-gray-700 ${focus}`}>
+              <X size={20} />
+            </button>
+          </header>
+          <div className="px-5 py-5 text-sm text-gray-600 dark:text-gray-300 sm:px-6">
+            Are you sure you want to permanently delete <span className="font-semibold text-gray-900 dark:text-white">&ldquo;{deleteTarget.title}&rdquo;</span>? Students will no longer see this post.
+          </div>
+          <footer className="flex justify-end gap-2 border-t border-gray-100 px-5 py-4 dark:border-gray-700 sm:px-6">
+            <button type="button" onClick={() => setDeleteTarget(null)} disabled={Boolean(deletingId)} className={cancelButton}>Cancel</button>
+            <button type="button" onClick={confirmDelete} disabled={Boolean(deletingId)} className={`inline-flex h-11 items-center gap-2 rounded-[10px] bg-red-600 px-5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60 ${focus}`}>
+              {deletingId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              <span>{deletingId ? 'Deleting...' : 'Delete Announcement'}</span>
+            </button>
+          </footer>
         </ModalShell>
       )}
     </div>

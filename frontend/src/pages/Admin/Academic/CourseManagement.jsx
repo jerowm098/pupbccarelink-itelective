@@ -280,7 +280,8 @@ export default function CourseManagement() {
                   <span className="sr-only">Search {title.toLowerCase()}</span>
                   <Search size={17} className="absolute left-3 top-3 text-gray-400" aria-hidden="true" />
                   <input
-                    type="search"
+                    type="text"
+                    role="searchbox"
                     value={search}
                     onChange={event => { setSearch(event.target.value); setPage(1); }}
                     placeholder={tab === 'course' ? 'Search program abbreviation or name…' : tab === 'section' ? 'Search program or section…' : 'Search academic year or semester…'}

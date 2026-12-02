@@ -85,9 +85,11 @@ class AppointmentController extends Controller
     {
         $validated = $request->validate([
             'date' => 'required|date_format:Y-m-d',
+            'exclude_appointment_id' => 'nullable|string|max:64',
         ]);
 
         $date = $validated['date'];
+        $excludeId = $validated['exclude_appointment_id'] ?? null;
 
         $this->ensureDateNotPast($date);
 
@@ -108,7 +110,7 @@ class AppointmentController extends Controller
             'data' => [
                 'date' => $date,
                 'closed' => false,
-                'slots' => AppointmentSlot::getAvailableSlots($date),
+                'slots' => AppointmentSlot::getAvailableSlots($date, $excludeId),
             ],
         ]);
     }
