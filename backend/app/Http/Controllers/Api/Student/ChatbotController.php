@@ -65,6 +65,8 @@ class ChatbotController extends Controller
                 'symptom' => $result['symptom'] ?? null,
                 'triage' => $result['triage'] ?? null,
                 'recommendation' => $result['recommendation'] ?? null,
+                'remedy' => $result['remedy'] ?? null,
+                'ml_match' => $result['ml_match'] ?? null,
             ],
         ]);
     }

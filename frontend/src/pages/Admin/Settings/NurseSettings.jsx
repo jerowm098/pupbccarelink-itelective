@@ -5,8 +5,9 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Key, Lock, Save, Loader2, Eye, EyeOff, User, Mail, Bell, Building,
   CheckCircle, Wrench, Clock, LogOut, Moon, SlidersHorizontal, ChevronDown,
-  CalendarCheck, GraduationCap, Plus, ShieldCheck, MapPin, Pencil, Trash2, X,
+  CalendarCheck, GraduationCap, Plus, ShieldCheck, MapPin, Pencil, Trash2, X, Bot,
 } from 'lucide-react';
+import ChatbotRemediesTab from './ChatbotRemediesTab';
 import api from '../../../services/api';
 import authService from '../../../services/authService';
 import { readDarkMode, saveDarkMode } from '../../../hooks/useAccountTheme';
@@ -53,6 +54,7 @@ const SectionTitle = ({ icon: Icon, children }) => (
 const SETTINGS_TABS = [
   { id: 'general', icon: SlidersHorizontal, label: 'General' },
   { id: 'profile', icon: User, label: 'Profile' },
+  { id: 'chatbot', icon: Bot, label: 'Chatbot AI' },
   { id: 'password', icon: Key, label: 'Password' },
   { id: 'developer', icon: Wrench, label: 'Developer Tools' },
   { id: 'system', icon: Building, label: 'System' },
@@ -751,6 +753,10 @@ const NurseSettings = () => {
           </div>
         </div>
       );
+    }
+
+    if (tabId === 'chatbot') {
+      return <ChatbotRemediesTab showToast={showToast} />;
     }
 
     return null;

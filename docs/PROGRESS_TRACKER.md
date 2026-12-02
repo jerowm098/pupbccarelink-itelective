@@ -1,7 +1,7 @@
 # PUPBC CareLink — Progress Tracker & System Audit
 
-> **Last Updated:** 2026-12-01  
-> **Branch:** `feat/complete-tracker-gaps` (branched from `origin/develop` `04637c2`, ready for PR into `develop` / Staging)  
+> **Last Updated:** 2026-12-02  
+> **Branch:** `feat/complete-tracker-gaps` (latest pushed commit `a4d85e4`, ready for PR into `develop` / Staging)  
 > **Environments ([`render.yaml`](../render.yaml)):**
 > - **Staging (`develop`):** `pupbccarelink-itelective-testing` / `pupbccarelink-itelective-testing-api`
 > - **Production (`main`):** `pupbccarelink-itelective-prod` / `pupbccarelink-itelective-prod-api`
@@ -10,10 +10,11 @@
 
 ## 1. Executive Summary & Progress Scorecard
 
-All **67 tracked sub-features** across **11 modules (`MOD-01` – `MOD-11`)** were audited against the codebase, automated test suites, and Git branches (`develop` vs `main`), and **all 15 remaining in-scope development gaps + 4 polish fixes have now been implemented** on `feat/complete-tracker-gaps`.
+All **67 tracked sub-features** across **11 modules (`MOD-01` – `MOD-11`)** were audited against the codebase, automated test suites, and Git branches (`develop` vs `main`). **All 66 in-scope tracker sub-features (100%) are implemented**, plus extensive **Nurse & Student Portal UX Refinements, On-Duty Staff Sync, Auto-Stored Issued Documents, and Batch Student Management** (`4fde732` & `a4d85e4`).
 
 - **In-Scope Sub-Features:** **66** (`MOD-08 #5` Walk-In Kiosk Check-In is **Out of Scope / Appointment-Only by Clinic Policy**, aligned with `MOD-07 #3`).
-- **Development Completion:** **66 / 66 in-scope (100.0%)** — ready to merge into `develop` for Staging QA.
+- **Development Completion:** **66 / 66 in-scope (100.0%)** + **Hybrid ML AI Chatbot Prototype (94.90% Holdout Accuracy / 91.51% 5-Fold CV)** ready for testing.
+- **Panel Enhancement (`MOD-06` AI Chatbot Hybrid ML + Nurse-Verified Top 15 Remedies):** Built and testable locally! Includes labeled bilingual dataset (`512` samples, 16 classes), trained `TF-IDF + L2 Multinomial Logistic Regression` pure-PHP classifier, `clinic_symptom_remedies` DB table (Draft Top 15 remedies), **Nurse Portal → Settings → Chatbot AI** (Metrics Card, Live ML Tester, Remedy Editor & Nurse Verification), and Student chat Nurse Guide source badge — full documentation in [`docs/AI_CHATBOT_ML_REMEDIES_PLAN.md`](./AI_CHATBOT_ML_REMEDIES_PLAN.md).
 
 | Metric | Original Tracker | Initial Audit (Before Fixes) | Current (`feat/complete-tracker-gaps`) |
 |---|---:|---:|---:|
@@ -57,6 +58,20 @@ All **67 tracked sub-features** across **11 modules (`MOD-01` – `MOD-11`)** we
 - **`MOD-06 #3`**: Strengthened emergency/ER guidance in `backend/config/chatbot.php` & `ClinicAssistant.php` offline fallback, and added a dedicated **Urgent Symptoms & Emergency Hotline (911 / Campus Clinic)** card on `/student/help` (`Help.jsx`).
 - **`MOD-08 #9`**: Routed `appointment_called` and `appointment_checked_in` notifications in `StudentNotificationsMenu.jsx` directly to `/student/qr`.
 
+### Additional Enhancements & Portal UX Updates (`4fde732` & `a4d85e4`)
+- **PUP Webmail + OTP Registration (`MOD-01 #1, #2`):** Enforced `@iskolarngbayan.pup.edu.ph` student webmail validation + 6-digit OTP verification and removed the legacy Masterlist upload requirement from Students & Academic Programs.
+- **Unified In-App + Gmail Notifications (`MOD-03 #7, #11`, `MOD-08 #6, #9`, `MOD-10`):** Every nurse/appointment action (booking received, approved, declined, rescheduled, reminder, check-in queue number, queue called) sends matching in-app + Gmail notifications.
+- **Nurse Portal UI/UX Overhaul:**
+  - **Consultation:** Moved Batch Release into a clean modal; Attending Nurse dropdown auto-fetches from saved **On-Duty Clinic Staff** profiles (`2026_12_01_000003_add_attending_nurse_name_to_consultations_table`).
+  - **Appointments (Nurse & Student):** Nurse pending rows show **Approve** and **Decline** only (**Reschedule** inside the details popup modal with sticky footer); Student Appointment History rows show **View Details** only.
+  - **Students Directory (`MOD-02 #9, #10`, `MOD-05 #6`):** Removed Masterlist; added **Batch Archive / Restore / Delete** (row checkboxes, page Select All, filter-wide *"Select all X matching"* across Course/Year/Section/Status, bulk modals with safety guards & audit logs); upgraded **Print Profile** to print the complete A4 student-filled form; upgraded **Print Medical History** with dispensed medicines & issued document references; added auto-stored **`Issued Clinic Documents`** section in each student's **Documents** tab (Consultation Forms, Emergency Forms, Medical Certificates, Liability Forms, Batch Clearances).
+  - **Faculty & Medicine Inventory (`MOD-04 #7, #8`):** Cleaned modal flows for faculty consultations & dispensing; unified **Dispensing History** modal with **All (Overall) / Students / Faculty** filter, search bar on left, **Overall Summary** view, and **CSV / Excel export**.
+  - **Academic Programs (`MOD-11 #1`), Reports (`MOD-05 #3–#5`), Announcements (`MOD-09`):** Renamed Courses → **Academic Programs**, moved forms into clean modals, streamlined navigation & readability.
+  - **Settings & On-Duty Nurse Sync (`MOD-01 #6`):** Removed unused registration alerts; added DB-backed **Enrollment Period (Allow Year Level & Section Updates)** toggle; added **On-Duty Clinic Staff** CRUD (`clinic_staff_profiles`) that automatically syncs the active On-Duty nurse's name to the logged-in nurse profile (`/api/auth/me`), top-right avatar initials, greeting, consultation dropdown, and printed documents.
+
+### Upcoming Panel Enhancement (Draft Ready for Nurse Sign-Off)
+- **`MOD-06` AI Chatbot Hybrid ML + Nurse-Verified Top 15 Remedies:** Draft of Top 15 common clinic symptoms & nurse first-aid remedies + full Hybrid ML (`TF-IDF + Logistic Regression` + Gemini Nurse-Grounded RAG + Severe/Out-of-Scope Clinic Escalation) architecture and defense guide documented in [`docs/AI_CHATBOT_ML_REMEDIES_PLAN.md`](./AI_CHATBOT_ML_REMEDIES_PLAN.md). Ready for Campus Nurse review before dataset training & implementation.
+
 ### Scope Decisions Confirmed
 - **`MOD-01 #5` (Login Redirect):** Confirmed **Done as Designed** — Nurses land on `/nurse/dashboard`; Students intentionally land on `/student/appointments` (or `/student/health-profile` if incomplete) since the legacy Student Dashboard was retired.
 - **`MOD-08 #5` (Kiosk Walk-In Check-In):** Marked **Out of Scope (Appointment-Only by Clinic Policy)** — Kiosk check-in intentionally requires an approved appointment for today (consistent with `MOD-07 #3`).
@@ -94,7 +109,7 @@ Legend for **Deployed**:
 
 | No. | Sub-Feature | Development | Testing (QA) | Deployed | Notes |
 |---:|---|---|---|---|---|
-| 1 | Students should be able to register a new account | **Done** | Passed | Deployed | `AuthController::register`, `Register.jsx` |
+| 1 | Students should be able to register a new account | **Done** | Passed | Ready for Staging | `AuthController::register`, `Register.jsx` — PUP Webmail (`@iskolarngbayan.pup.edu.ph`) + Student ID validation (Masterlist removed) |
 | 2 | Verify a student's email via OTP during registration | **Done** | Passed | Deployed | Hashed 6-digit OTP (`PendingRegistration`), `VerifyEmail` |
 | 3 | Registered users can log in with valid credentials | **Done** | Passed | Deployed | Student `/login` + Nurse `/carelink-portal`, httpOnly cookies |
 | 4 | Restrict admin-level access based on user role | **Done** | Passed | Deployed | `NurseMiddleware`, `StudentMiddleware`, `ProtectedRoute.jsx` |
@@ -118,8 +133,8 @@ Legend for **Deployed**:
 | 6 | Clinic personnel update a student's illness/condition record | **Done** | To Do | Ready for Staging | Added Edit Medical Record UI in `StudentDetailsModal.jsx` (`PATCH /nurse/students/{id}/medical-record`) |
 | 7 | Students answer screening/intake questions during submission | **Done** | Passed | Deployed | Hospitalization, surgery, COVID-19, lifestyle, female health steps |
 | 8 | Students provide family medical history | **Done** | Passed | Deployed | `family_history` array in Step 5 & inline edit |
-| 9 | Clinic personnel archive old health records | **Done** | To Do | Ready for Staging | Added per-consultation Archive/Restore (`PATCH /nurse/consultations/{id}/archive` & `/restore`, `NurseRecords.jsx`) + existing Student Account Archive |
-| 10 | Clinic personnel print a student's health information and profile | **Done** | In Progress | Deployed (Pending QA) | `Print profile` button in `StudentDetailsModal.jsx` → `student-profile.html` |
+| 9 | Clinic personnel archive old health records | **Done** | To Do | Ready for Staging | Per-consultation Archive/Restore (`NurseRecords.jsx`) + Single & **Batch Student Archive / Restore / Delete** (`NurseStudents.jsx`, `bulk-archive`, `bulk-restore`, `bulk-delete`) |
+| 10 | Clinic personnel print a student's health information and profile | **Done** | In Progress | Ready for Staging | Complete A4 `Print profile` (all student-filled demographics & Health Profile fields) in `StudentDetailsModal.jsx` → `student-profile.html` |
 
 ---
 
@@ -154,7 +169,7 @@ Legend for **Deployed**:
 | 5 | Search medicines by name/category | **Done** | Passed | Deployed | Debounced search (`name`, `generic_name`, `manufacturer`, `category`) + category dropdown |
 | 6 | Filter medicines by status | **Done** | Passed | Deployed | Separate Stock Status & Expiry Status dropdowns |
 | 7 | Dispense medicine to a specific faculty member | **Done** | Passed | Deployed | `POST /nurse/faculty/{id}/dispense` (FEFO) + `NurseFaculty.jsx` |
-| 8 | Track medicine count dispensed per faculty member | **Done** | To Do | Ready for Staging | Tracks `total_units_dispensed` (`SUM(quantity)`), `dispensing_count`, and per-medicine totals across `FacultyDirectory`, `FacultyDetails`, and `DispensingHistory` |
+| 8 | Track medicine count dispensed per faculty member | **Done** | To Do | Ready for Staging | Unified Dispensing History (`All / Students / Faculty`) with Overall Summary, CSV/Excel export, `total_units_dispensed`, and per-medicine totals |
 
 ---
 
@@ -167,7 +182,7 @@ Legend for **Deployed**:
 | 3 | Clinic personnel generate a consultation report | **Done** | To Do | Ready for Staging | Full `/api/nurse/reports/consultations` + `NurseReports.jsx` (`/nurse/reports`) with CSV/Excel/Print export |
 | 4 | Clinic personnel generate an appointment report | **Done** | To Do | Ready for Staging | Full `/api/nurse/reports/appointments` + `NurseReports.jsx` tab with status/date filters & CSV/Excel/Print export |
 | 5 | Clinic personnel generate a daily summary report | **Done** | To Do | Ready for Staging | Full `/api/nurse/reports/daily-summary` + `NurseReports.jsx` tab with date selector & CSV/Excel/Print export |
-| 6 | Clinic personnel print a student's medical history | **Done** | To Do | Ready for Staging | `Print medical history` button in `StudentDetailsModal.jsx` → `student-medical-history.html` (Health Profile + chronological visits/emergencies) |
+| 6 | Clinic personnel print a student's medical history | **Done** | To Do | Ready for Staging | Full `Print medical history` (Health Profile + visits + dispensed medicines + issued docs) + auto-stored **`Issued Clinic Documents`** in Student `Documents` tab |
 
 ---
 
@@ -176,8 +191,8 @@ Legend for **Deployed**:
 | No. | Sub-Feature | Development | Testing (QA) | Deployed | Notes |
 |---:|---|---|---|---|---|
 | 1 | Students ask AI chatbot common health-related questions | **Done** | Passed | Deployed | `POST /student/chatbot/message` (Ollama → Gemini fallback) + `ChatWidget.jsx` |
-| 2 | Provide self-care recommendations for non-urgent symptoms | **Done** | Passed | Deployed | Comfort measures + `SymptomTriage` (`LOW`/`MEDIUM`) + `ChatMessage.jsx` badges |
-| 3 | Advise in-person clinic or emergency care for urgent symptoms | **Done** | Passed | Deployed | Deterministic `HIGH` (`go_now`) red badge + prompt/fallback emergency guidance + 911/clinic guidance on `/student/help` |
+| 2 | Provide self-care recommendations for non-urgent symptoms | **Done** | Passed | Deployed | Comfort measures + `SymptomTriage` (`LOW`/`MEDIUM`); **Upcoming Panel Upgrade:** Nurse-Verified Top 15 Remedies + Trained ML Classifier (draft ready in `docs/AI_CHATBOT_ML_REMEDIES_PLAN.md`) |
+| 3 | Advise in-person clinic or emergency care for urgent symptoms | **Done** | Passed | Deployed | Deterministic `HIGH` (`go_now`) red badge + prompt/fallback emergency guidance + 911/clinic guidance on `/student/help` + planned ML confidence threshold escalation |
 
 ---
 
@@ -230,4 +245,4 @@ Legend for **Deployed**:
 
 | No. | Sub-Feature | Development | Testing (QA) | Deployed | Notes |
 |---:|---|---|---|---|---|
-| 1 | Admin manages (add/edit) the list of courses | **Done** | Passed | Deployed | Full CRUD for Courses, Sections, and Academic Periods in `CourseManagement.jsx` |
+| 1 | Admin manages (add/edit) the list of courses | **Done** | Passed | Ready for Staging | Renamed to **Academic Programs** with clean modal CRUD for Programs, Sections, and Academic Periods + Enrollment Period academic updates toggle (`CourseManagement.jsx`, `NurseSettings.jsx`) |

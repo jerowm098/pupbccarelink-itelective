@@ -772,6 +772,11 @@ Route::middleware([
                 Route::patch('/staff-profiles/{id}/on-duty', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'staffSetOnDuty']);
                 Route::delete('/staff-profiles/{id}', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'staffDestroy']);
 
+                // Nurse Settings: Chatbot Top 15 Nurse Remedies + Live ML Classifier Tester.
+                Route::get('/chatbot-remedies', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'chatbotRemediesIndex']);
+                Route::put('/chatbot-remedies/{id}', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'chatbotRemediesUpdate']);
+                Route::post('/chatbot-remedies/test', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'chatbotRemediesTest']);
+
                 Route::post(
                     '/change-password',
                     [AuthController::class, 'changePassword']

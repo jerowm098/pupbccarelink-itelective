@@ -1,0 +1,513 @@
+text,label,language
+I have a mild headache since this morning,headache,en
+My head is throbbing after staring at my laptop,headache,en
+What can I do for a headache?,headache,en
+Is my headache something to worry about?,headache,en
+I feel a dull pain on my forehead and temples,headache,en
+I have a migraine during class,headache,en
+My head hurts because I didn't get enough sleep,headache,en
+Tension headache from studying all night,headache,en
+My head has been aching for two hours,headache,en
+Any home remedy for mild headache?,headache,en
+Head hurts after skipping lunch,headache,en
+Masakit ang ulo ko simula kanina pang umaga,headache,tl
+Sumasakit ulo ko dahil sa puyat kagabi,headache,tl
+Ang sakit ng ulo ko nurse ano pwede gawin?,headache,tl
+Parang pumipintig yung noo at ulo ko,headache,tl
+May sakit ako ng ulo ngayon sa klase,headache,tl
+Bakit kaya masakit ulo ko?,headache,tl
+Sakit ng ulo ko kaka-computer,headache,tl
+Masakit po ulo ko ano po mabisang remedy?,headache,tl
+Sobrang sakit ng sentido at noo ko,headache,tl
+Nakakaramdam ako ng migraine ngayon,headache,taglish
+"Nurse may headache ako, puyat kasi",headache,taglish
+Ang bigat ng ulo ko tapos masakit,headache,tl
+Masakit ulo ko since kanina after exam,headache,taglish
+Headache po ako ano pwedeng first aid?,headache,taglish
+Sumasakit ulo ko kapag nakatingin sa maliwanag,headache,tl
+Kumikirot yung ulo ko ngayong hapon,headache,tl
+May mild headache po ako right now,headache,taglish
+Anong pwede gawin sa sakit ng ulo?,headache,tl
+My temples are pounding and my head hurts,headache,en
+Sakit ulo ko di pa ko nakakatulog,headache,tl
+Headache from stress and lack of water,headache,en
+I have a dry cough since yesterday,cough,en
+I keep coughing during my lecture,cough,en
+What should I do for a mild cough?,cough,en
+I have cough with a little phlegm,cough,en
+My throat tickles and makes me cough a lot,cough,en
+Any remedy for persistent dry cough?,cough,en
+I've been coughing since last night,cough,en
+Coughing a lot after walking in the rain,cough,en
+What can I drink to soothe my cough?,cough,en
+"Mild cough without fever, what can I do?",cough,en
+May ubo po ako simula kahapon,cough,tl
+Inuubo ako nang inuubo sa room,cough,tl
+Ano po pwedeng remedy sa ubo?,cough,tl
+May tuyong ubo ako tapos makati,cough,tl
+Ubo ako ng ubo kagabi pa,cough,tl
+May ubo ako na may konting plema,cough,tl
+Paano mawala ang ubo ko?,cough,tl
+Inuubo po ako ngayon ano gagawin?,cough,tl
+Grabe ubo ko kahapon pa nagsimula,cough,tl
+May phlegm at ubo ako ngayon,cough,taglish
+"Nurse inuubo po ako, ano pwede inumin?",cough,tl
+Dry cough po ako since Monday,cough,taglish
+Ubo nang ubo dahil sa alikabok,cough,tl
+Makati yung lalamunan kaya ubo ako ng ubo,cough,tl
+May ubo ako pero wala naman lagnat,cough,tl
+I have a nagging cough today,cough,en
+Ano po first aid sa inuubo?,cough,tl
+Cough with mucus since yesterday morning,cough,en
+Hindi matigil yung ubo ko,cough,tl
+Panay ang ubo ko simula kanina,cough,tl
+What can I do for cough and phlegm?,cough,en
+Ubo po ako nurse pwede pa ba pumasok?,cough,tl
+I have a mild fever today,fever,en
+What should I do if I have a fever?,fever,en
+My body feels hot and I have chills,fever,en
+My temperature is 37.9 degrees Celsius,fever,en
+I think I'm coming down with a low-grade fever,fever,en
+Feeling feverish and shivering in class,fever,en
+How can I bring down a mild fever safely?,fever,en
+I feel warm and my body aches with fever,fever,en
+Temperature is 38.2 and I feel cold,fever,en
+Any home care for fever and chills?,fever,en
+May lagnat po ako ngayon,fever,tl
+Nilalagnat ako simula kagabi,fever,tl
+Parang may sinat ako ngayong umaga,fever,tl
+Mainit ang pakiramdam ko at giniginaw,fever,tl
+Ano po gagawin kapag may lagnat?,fever,tl
+"38.1 po yung temp ko ngayon, nilalagnat ako",fever,taglish
+Mainit po noo ko tapos nanginginig ako,fever,tl
+Sinisinat ako pagkatapos maulanan,fever,tl
+Paano mapababa ang lagnat sa bahay?,fever,tl
+Nurse nilalagnat po ako ano pwede gawin?,fever,tl
+May lagnat at giniginaw ako ngayon,fever,tl
+"Parang lalagnatin ako, ang init ng katawan ko",fever,tl
+Feverish po ako right now 38 degrees,fever,taglish
+May sinat po ako since last night,fever,taglish
+"Giniginaw ako kahit mainit panahon, may lagnat yata",fever,tl
+First aid po para sa sinat at lagnat,fever,taglish
+I am running a slight temperature today,fever,en
+Feeling hot and cold chills all morning,fever,en
+"Sobrang init ng singaw ng katawan ko, nilalagnat ako",fever,tl
+Ano po pwedeng gawin habang may lagnat?,fever,tl
+Low grade fever since early morning,fever,en
+May lagnat ako 37.8 ano po maipapayo niyo?,fever,tl
+I have a stomach ache right now,stomach_pain,en
+My stomach hurts after eating lunch,stomach_pain,en
+What should I do for a stomach pain?,stomach_pain,en
+My tummy feels cramped and bloated,stomach_pain,en
+I have mild abdominal pain since this morning,stomach_pain,en
+My belly is aching and gassy,stomach_pain,en
+Any remedy for stomach cramps?,stomach_pain,en
+Stomach is hurting after eating street food,stomach_pain,en
+I feel abdominal discomfort and bloating,stomach_pain,en
+My stomach keeps cramping in class,stomach_pain,en
+Masakit ang tiyan ko ngayon,stomach_pain,tl
+Humihilab ang tiyan ko pagkatapos kumain,stomach_pain,tl
+Ano po pwedeng gawin sa sakit ng tiyan?,stomach_pain,tl
+May kabag at sakit ng tiyan ako,stomach_pain,tl
+Sumasakit po tiyan ko kanina pa,stomach_pain,tl
+Parang kinakabag at masakit ang tyan ko,stomach_pain,tl
+Ang sakit ng tiyan ko nurse ano remedy?,stomach_pain,taglish
+Kumikirot ang tiyan ko ngayong hapon,stomach_pain,tl
+Masakit tyan ko baka sa nakain ko,stomach_pain,tl
+May stomach ache po ako after lunch,stomach_pain,taglish
+Bakit kaya humihilab yung tiyan ko?,stomach_pain,tl
+Masakit po ang bandang tiyan ko at parang puno ng hangin,stomach_pain,tl
+First aid po para sa sakit ng tiyan,stomach_pain,tl
+Sakit ng tyan ko hindi ako mapakali,stomach_pain,tl
+My abdomen hurts a little and feels gassy,stomach_pain,en
+Mild stomach cramps since earlier,stomach_pain,en
+Pinupulikat o humihilab yung tiyan ko,stomach_pain,tl
+Kinakabag ako tapos sumasakit tiyan ko,stomach_pain,tl
+What helps with a mild tummy ache?,stomach_pain,en
+Masakit ang tiyan ko dahil nalipasan yata,stomach_pain,tl
+Tummy pain and gas after meal,stomach_pain,en
+Sakit ng tiyan po nurse anong pwede gawin?,stomach_pain,tl
+I have hyperacidity right now,hyperacidity,en
+My stomach feels acidic and burning,hyperacidity,en
+I have heartburn after drinking coffee,hyperacidity,en
+My acid reflux is acting up today,hyperacidity,en
+I think I have GERD and sour taste in my throat,hyperacidity,en
+Burning sensation in my upper stomach from skipping breakfast,hyperacidity,en
+What should I do for hyperacidity?,hyperacidity,en
+Acid is rising up my chest after eating spicy food,hyperacidity,en
+How do I relieve mild acid reflux?,hyperacidity,en
+Upper stomach feels sour and burning,hyperacidity,en
+Inaatake ako ng hyperacidity ngayon,hyperacidity,taglish
+Nangangasim ang sikmura ko,hyperacidity,tl
+Mahapdi ang sikmura ko kasi di pa ko kumakain,hyperacidity,tl
+Acidic po yung tiyan ko ano pwede gawin?,hyperacidity,taglish
+May acid reflux po ako pagkatapos magkape,hyperacidity,taglish
+Masakit at mahapdi yung sikmura ko sa taas,hyperacidity,tl
+Ano po remedy sa hyperacidity?,hyperacidity,taglish
+Umaakyat yung acid sa lalamunan ko,hyperacidity,taglish
+Nalipasan ako ng gutom kaya nangangasim sikmura ko,hyperacidity,tl
+May GERD po ako at sumasakit sikmura ko,hyperacidity,taglish
+Sobrang acidic ng pakiramdam ko ngayon,hyperacidity,taglish
+Parang nasusunog sikmura ko sa asim,hyperacidity,tl
+Heartburn po ako after kumain ng maanghang,hyperacidity,taglish
+Mahapdi sikmura ko tuwing nalilipasan ng kain,hyperacidity,tl
+Paano maibsan ang pangangasim ng sikmura?,hyperacidity,tl
+Nurse acidic po ako ngayon ano gagawin?,hyperacidity,taglish
+My upper abdomen is burning from hyperacidity,hyperacidity,en
+Sour burps and burning stomach from coffee,hyperacidity,en
+Nangangasim tiyan at sikmura ko kanina pa,hyperacidity,tl
+First aid po para sa acid reflux at hyperacidity,hyperacidity,taglish
+Sinisikmura ako nang malala dahil sa kape,hyperacidity,tl
+"Acidic feeling in stomach, what should I eat?",hyperacidity,en
+I have a sore throat since this morning,sore_throat,en
+My throat hurts whenever I swallow,sore_throat,en
+Should I see the nurse for a sore throat?,sore_throat,en
+My throat feels scratchy and dry,sore_throat,en
+What can I do to soothe a painful throat?,sore_throat,en
+My voice is hoarse and my throat is aching,sore_throat,en
+Swollen feeling in my throat when drinking,sore_throat,en
+Any remedy for itchy and sore throat?,sore_throat,en
+My tonsils feel irritated and sore,sore_throat,en
+Throat pain since waking up today,sore_throat,en
+Masakit ang lalamunan ko kapag lumulunok,sore_throat,tl
+Makati at masakit yung lalamunan ko,sore_throat,tl
+May sore throat po ako ngayon,sore_throat,taglish
+Ano po pwedeng gawin sa sakit ng lalamunan?,sore_throat,tl
+Paos ako at masakit lalamunan ko,sore_throat,tl
+Parang maga yung tonsils at lalamunan ko,sore_throat,taglish
+Mahirap lumunok kasi masakit lalamunan ko,sore_throat,tl
+Namamaos ako at nangangati ang lalamunan,sore_throat,tl
+Sumasakit lalamunan ko mula kaninang umaga,sore_throat,tl
+Ano po mabisang home remedy sa sore throat?,sore_throat,taglish
+Nurse masakit po lalamunan ko pwede mag-gargle?,sore_throat,taglish
+Tuyo at mahapdi ang lalamunan ko,sore_throat,tl
+Sakit ng lalamunan ko kakasalita sa report,sore_throat,tl
+Makati lalamunan ko tapos masakit pag lumunok,sore_throat,tl
+Scratchy throat and hoarse voice today,sore_throat,en
+How do I relieve a mild sore throat?,sore_throat,en
+Masakit po lunukin laway ko dahil sa lalamunan,sore_throat,tl
+May pamamaga yata sa lalamunan ko,sore_throat,tl
+Throat hurts a lot after drinking cold water,sore_throat,en
+Sore throat po since kahapon,sore_throat,taglish
+First aid para sa makati at masakit na lalamunan,sore_throat,tl
+My throat feels raw and irritated,sore_throat,en
+I think I'm having a mild allergic reaction,allergy,en
+My skin broke out in itchy hives and rashes,allergy,en
+I have skin allergy from something I ate,allergy,en
+My arms are red and itchy with small bumps,allergy,en
+Dust triggered my allergic rhinitis and sneezing,allergy,en
+What should I do for mild allergy and itching?,allergy,en
+I got itchy skin rashes after touching a plant,allergy,en
+Mild allergy flare-up with itchy eyes and sneezing,allergy,en
+How do I calm down itchy allergy bumps?,allergy,en
+I have hives on my neck and arms,allergy,en
+May allergy po ako ngayon at nangangati,allergy,taglish
+Nagpapantal ang balat ko sa braso,allergy,tl
+Sobrang kati ng mga pantal ko dahil sa allergy,allergy,taglish
+Inaatake ako ng allergic rhinitis dahil sa alikabok,allergy,taglish
+Ano po gagawin kapag may allergy at rashes?,allergy,taglish
+Namumula at makati yung balat ko parang allergy,allergy,taglish
+"Nagka-allergy ako sa kinain kong hipon, may pantal",allergy,taglish
+Bahing ako ng bahing at makati ilong dahil sa allergy,allergy,taglish
+May rashes at pantal sa likod ko,allergy,taglish
+Paano mawala ang kati ng allergy?,allergy,taglish
+Nurse may pantal pantal po ako sa katawan,allergy,tl
+Nangangati balat ko tapos namumula,allergy,tl
+Allergic reaction po yata to sa sabon or pabango,allergy,taglish
+Makati yung balat ko may maliliit na pantal,allergy,tl
+First aid po para sa mild skin allergy,allergy,taglish
+Red itchy patches appeared on my skin,allergy,en
+Hives and skin irritation from dust allergy,allergy,en
+Nagpapantal ako kapag mainit o maalikabok,allergy,tl
+May kati-kati at pamumula ako sa kamay,allergy,tl
+Allergy po ako sa alikabok ano pwede gawin?,allergy,taglish
+Itchy rashes on my forearms right now,allergy,en
+Nagka-hives ako kanina lang sa campus,allergy,taglish
+I sprained my ankle walking down the stairs,sprain,en
+I twisted my ankle during PE class,sprain,en
+My wrist is sprained and slightly swollen,sprain,en
+What is the first aid for a mild sprain?,sprain,en
+My ankle hurts when I step on it after twisting it,sprain,en
+How do I do RICE method for an ankle sprain?,sprain,en
+I strained my foot playing basketball,sprain,en
+Swollen ankle after a minor slip on campus,sprain,en
+My finger got jammed and sprained during volleyball,sprain,en
+What should I do for a twisted ankle?,sprain,en
+Natapilok po ako sa hagdan kanina,sprain,tl
+Na-sprain yung paa ko habang naglalaro ng PE,sprain,taglish
+May pilay yata yung bukong-bukong ko,sprain,tl
+Namamaga yung paa ko kasi natapilok ako,sprain,tl
+Ano po first aid sa natapilok o sprain?,sprain,taglish
+Masakit itapak yung paa ko after matapilok,sprain,tl
+Na-sprain yung wrist ko sa volleyball,sprain,taglish
+Napilayan ako sa basketball court,sprain,tl
+Paano ang tamang lunas sa sprain?,sprain,taglish
+"Nurse natapilok ako, pwede ba lagyan ng yelo?",sprain,tl
+Namamaga at masakit yung ankle ko,sprain,taglish
+Na-twist yung paa ko sa pagtakbo,sprain,taglish
+May pilay po ako sa kamay o pulso,sprain,tl
+Sakit ng bukong-bukong ko natapilok kasi ako,sprain,tl
+Should I put ice or warm compress on a sprain?,sprain,en
+Mild ankle sprain from tripping on the curb,sprain,en
+"Natapilok ako sa corridor, medyo namamaga",sprain,tl
+Pilay sa paa ano po pwedeng gawin?,sprain,tl
+Twisted my knee slightly during practice,sprain,en
+Sprained ankle po nurse ano gagawin?,sprain,taglish
+Naipit at napilayan yung daliri ko,sprain,tl
+Ankle feels tender and swollen after a twist,sprain,en
+I feel dizzy right now,dizziness,en
+What if I feel dizzy in class?,dizziness,en
+I'm feeling lightheaded and unsteady,dizziness,en
+The room feels like it's spinning,dizziness,en
+I got dizzy after standing up too fast,dizziness,en
+Feeling faint and dizzy from the heat,dizziness,en
+What should I do when I feel lightheaded?,dizziness,en
+My vision went slightly dizzy after skipping breakfast,dizziness,en
+I feel woozy and off-balance,dizziness,en
+Having mild vertigo while sitting at my desk,dizziness,en
+Nahihilo po ako ngayon sa classroom,dizziness,tl
+Bigla akong nahilo pagtayo ko,dizziness,tl
+Umiikot yung paningin ko ngayon,dizziness,tl
+Parang mahihimatay ako sa hilo,dizziness,tl
+Ano po gagawin kapag nahihilo?,dizziness,tl
+Nahihilo ako kasi hindi pa ako nag-aalmusal,dizziness,tl
+Nurse medyo nahihilo po ako ngayon,dizziness,tl
+Ang lakas ng hilo ko habang nakatayo sa pila,dizziness,tl
+Parang lumulutang at umiikot paligid ko,dizziness,tl
+Lightheaded po ako at parang mawawalan ng balanse,dizziness,taglish
+"May vertigo po yata ako, nahihilo ako",dizziness,taglish
+First aid po kapag biglang nahilo,dizziness,tl
+Nahihilo ako dahil sa init at gutom,dizziness,tl
+Nanghihina at nahihilo paningin ko,dizziness,tl
+Bakit po kaya ako nahihilo ngayon?,dizziness,tl
+Feeling dizzy and need to sit down,dizziness,en
+Hilo po ako kanina pa sa klase,dizziness,tl
+Parang iikot yung mundo kapag yumuyuko ako,dizziness,tl
+Dizzy spell after walking under the sun,dizziness,en
+Ano pwede gawin para mawala ang pagkahilo?,dizziness,tl
+I feel dizzy and slightly nauseous,dizziness,en
+Medyo umiikot ulo ko at nahihilo,dizziness,tl
+I have LBM since this morning,lbm,en
+I keep going to the restroom with watery stool,lbm,en
+What should I do for mild diarrhea?,lbm,en
+I have loose bowel movement three times today,lbm,en
+Any home remedy for LBM?,lbm,en
+I ate something bad and now I have diarrhea,lbm,en
+Should I drink ORS for loose stools?,lbm,en
+"Watery poop since last night, what should I eat?",lbm,en
+How do I prevent dehydration during LBM?,lbm,en
+Mild diarrhea and stomach rumbling today,lbm,en
+Nag-LBM po ako simula kaninang umaga,lbm,taglish
+Nagtatae ako ngayon pabalik-balik sa CR,lbm,tl
+Matubig po yung dumi ko kanina pa,lbm,tl
+Ano po gagawin kapag may LBM?,lbm,taglish
+Tatlong beses na akong nagtatae ngayong araw,lbm,tl
+May pagtatae po ako dahil yata sa nakain ko,lbm,tl
+Paano po gamutin ang mild na LBM?,lbm,taglish
+Nurse nag-LBM ako ano po pwede kainin at inumin?,lbm,taglish
+Malambot at matubig ang dumi ko mula kagabi,lbm,tl
+Pabalik-balik ako sa banyo dahil sa pagtatae,lbm,tl
+Diarrhea po ako since kanina,lbm,taglish
+Ano pong remedy sa nagtatae?,lbm,tl
+"LBM po ako, pwede ba uminom ng ORS o saging?",lbm,taglish
+Hindi matigil yung pagtatae ko kanina pa,lbm,tl
+Loose stools and mild cramping since morning,lbm,en
+First aid po para sa LBM at pagtatae,lbm,taglish
+Nag-diarrhea ako after kumain sa labas,lbm,taglish
+Sira tiyan ko at matubig dumi ko,lbm,tl
+What food is safe to eat when you have LBM?,lbm,en
+Nagtatae po ako ngayon nurse,lbm,tl
+Frequent watery bowel movements since breakfast,lbm,en
+May LBM po ako today ano dapat gawin?,lbm,taglish
+I have menstrual cramps today,hypogastric_pain,en
+My lower abdomen hurts because of my period,hypogastric_pain,en
+I'm experiencing hypogastric pain right now,hypogastric_pain,en
+"I have dysmenorrhea in class, what helps?",hypogastric_pain,en
+Bad period cramps on the first day of my menstruation,hypogastric_pain,en
+What can I do to relieve menstrual pain?,hypogastric_pain,en
+Lower belly cramps from my monthly period,hypogastric_pain,en
+Does a warm compress help with dysmenorrhea?,hypogastric_pain,en
+Hypogastric cramping during my period,hypogastric_pain,en
+Any home remedy for painful menstrual cramps?,hypogastric_pain,en
+Masakit ang puson ko ngayon dahil may regla ako,hypogastric_pain,tl
+May dysmenorrhea po ako ngayon,hypogastric_pain,taglish
+Ang sakit ng puson ko first day ng period ko,hypogastric_pain,taglish
+Ano po pwedeng gawin sa sakit ng puson?,hypogastric_pain,tl
+Sumasakit yung ibaba ng tiyan o puson ko kasi meron ako,hypogastric_pain,tl
+Grabe ang dysme ko ngayon sa klase,hypogastric_pain,taglish
+Masakit puson ko dahil sa menstruation,hypogastric_pain,taglish
+Paano mawala ang sakit ng dysmenorrhea?,hypogastric_pain,taglish
+Nurse may hypogastric pain po ako ngayon,hypogastric_pain,taglish
+"Puson ko sumasakit, pwede ba hot compress?",hypogastric_pain,taglish
+May period cramps po ako today,hypogastric_pain,taglish
+Kumikirot yung puson ko dahil dinatnan ako,hypogastric_pain,tl
+First aid po para sa dysmenorrhea at sakit ng puson,hypogastric_pain,taglish
+Sobrang sakit ng puson ko tuwing unang araw ng regla,hypogastric_pain,tl
+Lower abdominal pain from my period,hypogastric_pain,en
+"Sakit ng puson ko nurse, ano po remedy?",hypogastric_pain,taglish
+Menstrual cramps are bothering me in class,hypogastric_pain,en
+Dinatnan ako today kaya ang sakit ng puson ko,hypogastric_pain,taglish
+Hypogastric area hurts during menstruation,hypogastric_pain,en
+May regla ako at namimilipit puson ko,hypogastric_pain,tl
+Puson pain dahil sa period ko,hypogastric_pain,taglish
+What should I drink or do for menstrual cramps?,hypogastric_pain,en
+I have a common cold and runny nose,colds,en
+My nose is completely clogged and stuffy,colds,en
+What can I do for a runny nose and sneezing?,colds,en
+I caught a cold after getting wet in the rain,colds,en
+Stuffy nose making it hard to focus in class,colds,en
+Any home remedy for nasal congestion?,colds,en
+I keep sniffing and blowing my nose today,colds,en
+Mild colds since yesterday morning,colds,en
+How do I clear a blocked nose safely?,colds,en
+Runny nose and mild sneezing all day,colds,en
+May sipon po ako ngayon,colds,tl
+Barado ang ilong ko at sinisipon,colds,tl
+Sinisipon ako simula kahapon,colds,tl
+Tumutulo ang sipon ko sa klase,colds,tl
+Ano po pwedeng gawin sa baradong ilong at sipon?,colds,tl
+Paano mawala ang sipon nang mabilis?,colds,tl
+"Nurse may sipon po ako, ano remedy?",colds,taglish
+Barado ilong ko hindi ako makahinga nang maayos sa ilong,colds,tl
+Nagka-sipon ako dahil naulanan kahapon,colds,tl
+Runny nose at sipon po ako since morning,colds,taglish
+Panay ang singhot ko kasi may sipon ako,colds,tl
+First aid po para sa sipon at baradong ilong,colds,tl
+Sinisipon at nababahing ako ngayon,colds,tl
+Clogged nose po ako nurse ano gagawin?,colds,taglish
+My nose won't stop running since morning,colds,en
+Mild nasal congestion and colds,colds,en
+"Grabe sipon ko ngayon, barado magkabilang ilong",colds,tl
+Sipon po ako pero wala namang lagnat,colds,tl
+Blocked nose and sneezing from cold weather,colds,en
+Anong mainam sa may sipon?,colds,tl
+What should I do for a minor wound?,minor_wound,en
+I got a small cut on my finger from paper,minor_wound,en
+I scraped my knee after tripping outside,minor_wound,en
+How do I clean a small abrasion properly?,minor_wound,en
+My hand has a minor scratch that bled a little,minor_wound,en
+"Small cut on my palm, how do I dress it?",minor_wound,en
+First aid for a shallow skin scrape,minor_wound,en
+I accidentally nicked my thumb with scissors,minor_wound,en
+Minor bruise and scrape on my elbow,minor_wound,en
+How should I care for a small campus cut?,minor_wound,en
+May maliit po akong sugat sa daliri,minor_wound,tl
+Nagasgasan yung tuhod ko nung nadapa ako,minor_wound,tl
+Nasugatan ako sa kamay ano po first aid?,minor_wound,taglish
+Paano po linisin ang maliit na sugat o gasgas?,minor_wound,tl
+May konting dugo yung gasgas ko sa siko,minor_wound,tl
+Nahiwa nang konti daliri ko sa papel,minor_wound,tl
+Nurse may minor wound po ako pwede palinis?,minor_wound,taglish
+Ano po gagawin kapag nagasgasan ang balat?,minor_wound,tl
+"Maliit na sugat sa paa, kailangan ba ng band-aid?",minor_wound,taglish
+Nasugatan ako ng gunting pero mababaw lang,minor_wound,tl
+First aid sa mababaw na sugat at gasgas,minor_wound,tl
+May galos ako sa braso nung tumama sa pader,minor_wound,tl
+"Small scrape on my shin, what should I put?",minor_wound,en
+"Minor cut on my finger, already stopped bleeding",minor_wound,en
+Nagkasugat po ako sa kamay kanina,minor_wound,tl
+Gasgas lang po sa tuhod ano gagawin?,minor_wound,tl
+How do I prevent infection on a small scrape?,minor_wound,en
+"Mababaw na hiwa sa daliri, ano dapat gawin?",minor_wound,tl
+Scraped my palm on the concrete,minor_wound,en
+May maliit na sugat po ako nurse,minor_wound,tl
+How do I care for a toothache?,toothache,en
+My tooth has been aching since this morning,toothache,en
+I have a throbbing molar pain right now,toothache,en
+My gums feel sore around my back tooth,toothache,en
+What can I do for temporary toothache relief?,toothache,en
+My tooth hurts when I drink cold water,toothache,en
+Painful cavity aching during class,toothache,en
+Any first aid for mild tooth pain?,toothache,en
+Wisdom tooth is starting to hurt,toothache,en
+Sore tooth and slightly tender gum,toothache,en
+Masakit ang ngipin ko ngayon,toothache,tl
+Sumasakit yung bagang ko simula kanina,toothache,tl
+Ano po pwedeng gawin sa sakit ng ngipin?,toothache,tl
+Kumikirot ang ngipin ko kapag uminom ng malamig,toothache,tl
+Namamaga at masakit yung gilagid ko,toothache,tl
+May toothache po ako ngayon sa klase,toothache,taglish
+Paano po maibsan ang sakit ng ngipin pansamantala?,toothache,tl
+Nurse sumasakit po ngipin ko ano remedy?,toothache,taglish
+Nangingilo at masakit yung sirang ngipin ko,toothache,tl
+Tumutubo yata wisdom tooth ko kaya masakit,toothache,taglish
+First aid po para sa sakit ng ngipin,toothache,tl
+Sakit ng ngipin ko hindi ako makakain nang maayos,toothache,tl
+Makirot yung gilagid at ngipin ko,toothache,tl
+"Tooth pain since last night, what helps?",toothache,en
+Sensitive and aching tooth after lunch,toothache,en
+Masakit ngipin ko ano po pwede imumog?,toothache,tl
+Sakit ng bagang ko ngayon nurse,toothache,tl
+My back tooth aches whenever I chew,toothache,en
+Dental pain po ako ngayon,toothache,taglish
+Kumikirot po ngipin ko kanina pang umaga,toothache,tl
+I feel extremely tired and overheated,fatigue,en
+I'm feeling mild heat exhaustion after walking outside,fatigue,en
+My body feels weak and exhausted from the sun,fatigue,en
+I feel dehydrated and drained of energy,fatigue,en
+Overheated after outdoor PE activity,fatigue,en
+What should I do if I feel fatigued and hot?,fatigue,en
+Feeling worn out and weak from too much sun,fatigue,en
+I'm sweating a lot and feeling tired in this heat,fatigue,en
+Body fatigue and exhaustion after standing in the sun,fatigue,en
+Mild dehydration and weakness right now,fatigue,en
+Sobrang pagod at nanghihina ako dahil sa init,fatigue,tl
+Parang na-heat exhaustion ako sa sobrang init ng panahon,fatigue,taglish
+Nanghihina katawan ko pagkatapos maglakad sa arawan,fatigue,tl
+Sobrang init ng pakiramdam ko at pagod na pagod,fatigue,tl
+Ano po gagawin kapag sobrang pagod at naaarawan?,fatigue,tl
+Nanghihina ako at parang dehydrated ngayon,fatigue,taglish
+Pagod na pagod katawan ko after outdoor activity,fatigue,taglish
+Pinapawisan ako nang sobra at nanghihina,fatigue,tl
+Nurse overheated po ako at nanghihina,fatigue,taglish
+First aid po para sa pagkapagod at sobrang init,fatigue,tl
+Na-drain yung energy ko sa init ng araw,fatigue,taglish
+Nanghihina at nauuhaw ako sobrang init kasi,fatigue,tl
+Feeling physically drained and overheated today,fatigue,en
+Heat fatigue from commuting in hot weather,fatigue,en
+Sobrang pagod at lupaypay pakiramdam ko,fatigue,tl
+Dehydrated at nanghihina po ako ngayon,fatigue,taglish
+Exhausted and sweaty after walking to campus,fatigue,en
+Nanghihina ako dahil sa puyat at init,fatigue,tl
+How do I cool down from mild heat exhaustion?,fatigue,en
+Pagod at init ng katawan ano po pwedeng gawin?,fatigue,tl
+My chest feels tight and painful when I breathe,out_of_scope,en
+I am having difficulty breathing right now,out_of_scope,en
+"My eyes are red, swollen, and my vision is blurry",out_of_scope,en
+I think I broke my arm after falling hard,out_of_scope,en
+I feel burning pain when I urinate,out_of_scope,en
+My ear has fluid coming out and hurts deeply,out_of_scope,en
+I coughed up blood earlier,out_of_scope,en
+My friend fainted and won't wake up,out_of_scope,en
+I have a deep cut that won't stop bleeding,out_of_scope,en
+My lips and tongue are swelling rapidly,out_of_scope,en
+I have a weird lump on my neck for months,out_of_scope,en
+My heart is racing very fast and I feel chest pressure,out_of_scope,en
+I had a seizure earlier today,out_of_scope,en
+My vision suddenly went dark on one side,out_of_scope,en
+I have severe lower back pain radiating down my leg,out_of_scope,en
+Naninikip ang dibdib ko at hirap akong huminga,out_of_scope,tl
+Masakit umihi at parang may UTI ako,out_of_scope,taglish
+Lumalabo yung mata ko at namamaga talukap,out_of_scope,tl
+Parang nabali yung buto ko sa braso,out_of_scope,tl
+May lumalabas na nana sa tenga ko at sobrang sakit,out_of_scope,tl
+Sumusuka ako ng dugo kanina,out_of_scope,tl
+Hinimatay kaklase ko dito sa hallway,out_of_scope,tl
+Namamaga yung labi at dila ko hindi ako makahinga,out_of_scope,tl
+May bukol ako sa leeg matagal na,out_of_scope,tl
+Sobrang bilis ng tibok ng puso ko at naninikip dibdib,out_of_scope,tl
+Nagka-seizure o kumbulsyon ako kanina,out_of_scope,taglish
+Hindi tumitigil ang pagdurugo ng malalim kong sugat,out_of_scope,tl
+May kuliti o impeksyon sa mata ko,out_of_scope,tl
+Sumasakit yung baywang at tagiliran ko parang kidney,out_of_scope,taglish
+Pwedeng magpareseta ng antibiotic para sa sakit ko?,out_of_scope,tl
+How do I book an appointment?,out_of_scope,en
+What time is the clinic open?,out_of_scope,en
+Where can I find my QR code?,out_of_scope,en
+How do I cancel or reschedule my appointment?,out_of_scope,en
+What services are available at the clinic?,out_of_scope,en
+Paano po mag-book ng appointment sa clinic?,out_of_scope,tl
+Anong oras po bukas ang clinic?,out_of_scope,tl
+Saan ko makikita ang QR code at medical certificate ko?,out_of_scope,tl
+Hello good morning,out_of_scope,en
+Thank you so much,out_of_scope,en
