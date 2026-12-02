@@ -41,6 +41,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Hybrid ML Symptom Classifier & Nurse-Verified Remedies
+    |--------------------------------------------------------------------------
+    |
+    | Trained TF-IDF + L2 Multinomial Logistic Regression model exported from
+    | ml/train_symptom_classifier.py. When enabled, student symptom queries are
+    | classified before reaching the LLM: high-confidence matches against the
+    | Nurse-Verified Top 15 Remedies table ground the reply strictly in clinic
+    | guidance, while low-confidence or red-flag queries escalate to the clinic.
+    |
+    */
+
+    'ml_remedies' => [
+        'enabled' => (bool) env('CHATBOT_ML_REMEDIES_ENABLED', true),
+        'confidence_threshold' => (float) env('CHATBOT_ML_CONFIDENCE_THRESHOLD', 0.50),
+        'model_path' => resource_path('ml/symptom_classifier.json'),
+        'offline_fallback' => (bool) env('CHATBOT_ML_OFFLINE_FALLBACK', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Circuit breaker
     |--------------------------------------------------------------------------
     |

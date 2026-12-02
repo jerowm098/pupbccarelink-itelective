@@ -303,6 +303,7 @@ export default function ChatWidget() {
           symptom,
           triage,
           recommendation,
+          remedy,
         } = await chatbotService.sendMessage(text, history);
 
         // Keep guiding the student: use the assistant's own follow-ups plus the
@@ -323,6 +324,7 @@ export default function ChatWidget() {
             symptom,
             triage,
             recommendation,
+            remedy,
           },
         ]);
 
@@ -479,6 +481,9 @@ const lastAssistantIndex = messages.reduce(
                     message.role === 'assistant'
                       ? message.recommendation
                       : undefined
+                  }
+                  remedy={
+                    message.role === 'assistant' ? message.remedy : undefined
                   }
                   animate={
                     message.role === 'assistant' &&

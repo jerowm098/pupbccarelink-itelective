@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Api\Nurse;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\ClinicStaffProfile;
+use App\Models\ClinicSymptomRemedy;
 use App\Models\User;
+use App\Services\Chatbot\SymptomClassifier;
 use App\Support\ClinicSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -231,6 +234,72 @@ class ClinicSettingsController extends Controller
             'message' => 'Nurse profile removed.',
             'profiles' => ClinicStaffProfile::orderBy('created_at')->get(),
             'user' => $syncedUser,
+        ]);
+    }
+
+    /**
+     * List the Top 15 Nurse-Managed Chatbot Remedies alongside the trained ML model metrics.
+     */
+    public function chatbotRemediesIndex(SymptomClassifier $classifier): JsonResponse
+    {
+        ClinicSymptomRemedy::ensureDefaultsSeeded();
+
+        $remedies = ClinicSymptomRemedy::orderBy('sort_order')->orderBy('name')->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => $remedies,
+            'ml' => $classifier->metadata(),
+        ]);
+    }
+
+    /**
+     * Update a clinic symptom remedy and optionally mark it Nurse-Verified.
+     */
+    public function chatbotRemediesUpdate(Request $request, string $id): JsonResponse
+    {
+        $remedy = ClinicSymptomRemedy::findOrFail($id);
+
+        $data = $request->validate([
+            'name' => 'sometimes|required|string|max:120',
+            'tagalog_name' => 'nullable|string|max:120',
+            'keywords' => 'nullable|string|max:1000',
+            'remedy' => 'sometimes|required|string|max:3000',
+            'escalation_signs' => 'sometimes|required|string|max:2000',
+            'is_active' => 'sometimes|boolean',
+            'is_nurse_verified' => 'sometimes|boolean',
+        ]);
+
+        $remedy->fill($data);
+        $remedy->updated_by = auth()->id();
+        $remedy->save();
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'chatbot_remedy_updated',
+            'description' => "Updated chatbot remedy for {$remedy->name} (verified=" . ($remedy->is_nurse_verified ? 'yes' : 'no') . ')',
+            'ip_address' => $request->ip(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => "{$remedy->name} remedy saved.",
+            'data' => $remedy->fresh(),
+        ]);
+    }
+
+    /**
+     * Live ML Classifier test bench for nurses & thesis panel evaluation.
+     */
+    public function chatbotRemediesTest(Request $request, SymptomClassifier $classifier): JsonResponse
+    {
+        $data = $request->validate([
+            'message' => 'required|string|max:1000',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'data' => $classifier->classify($data['message']),
         ]);
     }
 }
