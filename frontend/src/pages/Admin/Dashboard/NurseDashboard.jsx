@@ -139,7 +139,7 @@ const NurseDashboard = () => {
   };
 
   const summaryCards = [
-    { icon: Calendar, title: "Today's Appointments", value: stats.todayAppointments, sub: `${stats.confirmedAppointments} confirmed`, color: 'bg-maroon-50 dark:bg-maroon-900/30', iconColor: 'text-maroon-700 dark:text-maroon-300' },
+    { icon: Calendar, title: "Today's Appointments", value: stats.todayAppointments, sub: `${stats.confirmedAppointments} approved`, color: 'bg-maroon-50 dark:bg-maroon-900/30', iconColor: 'text-maroon-700 dark:text-maroon-300' },
     { icon: Users, title: 'Total Students', value: stats.totalStudents, sub: 'Registered students', color: 'bg-maroon-50 dark:bg-maroon-900/30', iconColor: 'text-maroon-700 dark:text-maroon-300' },
     { icon: Clock, title: 'Pending Approvals', value: stats.pendingApprovals, sub: 'Needs attention', color: 'bg-maroon-50 dark:bg-maroon-900/30', iconColor: 'text-maroon-700 dark:text-maroon-300' },
     { icon: ClipboardList, title: 'Consultations', value: stats.todayConsultations, sub: `${stats.completedConsultations} completed today`, color: 'bg-maroon-50 dark:bg-maroon-900/30', iconColor: 'text-maroon-700 dark:text-maroon-300' },
@@ -200,8 +200,12 @@ const NurseDashboard = () => {
                       <p className="truncate text-xs text-gray-400">{item.concern}</p>
                     </div>
                     <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
-                      item.status === 'confirmed' ? 'bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-400' : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-400'
-                    }`}>{item.status}</span>
+                      ['approved', 'confirmed'].includes(item.status)
+                        ? 'bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-400'
+                        : ['rejected', 'cancelled'].includes(item.status)
+                          ? 'bg-red-100 text-red-700 dark:bg-red-900/20 dark:text-red-400'
+                          : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-400'
+                    }`}>{item.status === 'confirmed' ? 'Approved' : item.status === 'rejected' ? 'Declined' : item.status}</span>
                   </li>
                 ))}
               </ul>

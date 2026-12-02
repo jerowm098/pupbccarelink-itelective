@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Calendar, Clock, CheckCircle, XCircle, Search, User, X, FileText, Stethoscope, ListChecks, Inbox, List, Table2, CalendarClock } from 'lucide-react';
+import { Calendar, Clock, CheckCircle, XCircle, Search, User, X, FileText, Stethoscope, ListChecks, Inbox, List, Table2, CalendarClock, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import api from '../../../services/api';
 import NursePageSkeleton from '../../../components/NursePageSkeleton';
 import NurseListCard, { CountChip } from '../../../components/NurseListCard';
 import useNurseSync from '../../../hooks/useNurseSync';
 import useDebouncedValue from '../../../hooks/useDebouncedValue';
 import { clinicDate, formatAppointmentDate, isClinicSunday } from '../../../utils/appointmentDate';
+import { useNurseTimeGuardBypass } from '../../../services/devTools';
 import NursePageTitle from '../../../components/NursePageTitle';
 import { Pagination } from '../Students/StudentDirectory';
 import { NurseToast } from '../../../components/NurseFeedback';
@@ -60,7 +61,104 @@ const STAGE_LABELS = {
 };
 const badgeLabel = stage => STAGE_LABELS[stage] || stage;
 
+function nextValidClinicDate(raw) {
+  const today = clinicDate();
+  const base = raw && raw >= today ? raw : today;
+  if (!isClinicSunday(base)) return base;
+  const [y, m, d] = base.split('-').map(Number);
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
+  return next.toISOString().slice(0, 10);
+}
+
+function RescheduleCalendar({ value, onChange, disabled, bypass }) {
+  const today = clinicDate();
+  const [month, setMonth] = useState(() => (value || today).slice(0, 7));
+  useEffect(() => {
+    if (value) setMonth(value.slice(0, 7));
+  }, [value]);
+
+  const [year, monthNumber] = month.split('-').map(Number);
+  const first = new Date(Date.UTC(year, monthNumber - 1, 1));
+  const offset = (first.getUTCDay() + 6) % 7;
+  const count = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  const monthLabel = new Intl.DateTimeFormat('en-PH', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(first);
+
+  const shift = (direction) => {
+    const d = new Date(Date.UTC(year, monthNumber - 1 + direction, 1));
+    setMonth(d.toISOString().slice(0, 7));
+  };
+
+  return (
+    <div className="rounded-[10px] border border-gray-200 bg-gray-50/70 p-3 dark:border-gray-600 dark:bg-gray-900/40">
+      <div className="mb-2 flex items-center justify-between">
+        <strong className="text-xs font-bold text-gray-800 dark:text-gray-100">{monthLabel}</strong>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label="Previous month"
+            disabled={disabled || (!bypass && month <= today.slice(0, 7))}
+            onClick={() => shift(-1)}
+            className="rounded-md p-1 text-gray-600 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-40 dark:text-gray-300 dark:hover:bg-gray-700"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next month"
+            disabled={disabled}
+            onClick={() => shift(1)}
+            className="rounded-md p-1 text-gray-600 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-40 dark:text-gray-300 dark:hover:bg-gray-700"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+      <div className="grid grid-cols-7 gap-1 text-center" role="group" aria-label="Choose new appointment date">
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => (
+          <span key={day} className={`py-1 text-[11px] font-semibold ${day === 'Sun' ? 'text-red-400 dark:text-red-400/70' : 'text-gray-400 dark:text-gray-500'}`}>
+            {day}
+          </span>
+        ))}
+        {Array.from({ length: offset }, (_, i) => <span key={`empty-${i}`} />)}
+        {Array.from({ length: count }, (_, i) => {
+          const dateStr = `${month}-${String(i + 1).padStart(2, '0')}`;
+          const sunday = isClinicSunday(dateStr);
+          const unavailable = !bypass && (dateStr < today || sunday);
+          const selected = value === dateStr;
+          const isToday = dateStr === today;
+          return (
+            <button
+              key={dateStr}
+              type="button"
+              disabled={disabled || unavailable}
+              aria-pressed={selected}
+              aria-label={sunday && !bypass ? `${formatAppointmentDate(dateStr, { month: 'long', weekday: 'long' })} (Closed on Sundays)` : formatAppointmentDate(dateStr, { month: 'long', weekday: 'long' })}
+              title={sunday && !bypass ? 'Clinic is closed on Sundays' : undefined}
+              onClick={() => onChange(dateStr)}
+              className={`h-8 rounded-lg text-xs font-semibold transition-colors ${
+                selected
+                  ? 'bg-maroon-800 text-white shadow-sm'
+                  : unavailable
+                    ? 'cursor-not-allowed text-gray-300 line-through dark:text-gray-600'
+                    : isToday
+                      ? 'border border-maroon-400 bg-maroon-50 text-maroon-800 hover:bg-maroon-100 dark:border-maroon-500 dark:bg-maroon-900/30 dark:text-maroon-200'
+                      : 'text-gray-700 hover:bg-gray-200/80 dark:text-gray-200 dark:hover:bg-gray-700'
+              }`}
+            >
+              {i + 1}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-[11px] text-gray-500 dark:text-gray-400">
+        {bypass ? 'Time guard off (Developer Tools) · Asia/Manila' : 'Closed on Sundays · Asia/Manila'}
+      </p>
+    </div>
+  );
+}
+
 const NurseAppointments = () => {
+  const nurseTimeGuardBypassed = useNurseTimeGuardBypass();
   const [appointments, setAppointments] = useState([]);
   const [page, setPage] = useState(1);
   // Table view every time the page opens; List is a switch for this visit only.
@@ -82,8 +180,11 @@ const NurseAppointments = () => {
   const [cancelModal, setCancelModal] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
   const [rescheduleModal, setRescheduleModal] = useState(null);
-  const [rescheduleForm, setRescheduleForm] = useState({ appointment_date: '', time_slot: '8:00 AM' });
+  const [rescheduleForm, setRescheduleForm] = useState({ appointment_date: '', time_slot: '' });
+  const [rescheduleSlots, setRescheduleSlots] = useState([]);
+  const [rescheduleSlotsLoading, setRescheduleSlotsLoading] = useState(false);
   const [rescheduling, setRescheduling] = useState(false);
+  const rescheduleSlotsReqRef = useRef(0);
   const actionLoadingRef = useRef(0);
   const requestId = useRef(0);
 
@@ -156,7 +257,7 @@ const NurseAppointments = () => {
       fetchAppointments();
     } catch (err) {
       if (loadingId !== actionLoadingRef.current) return;
-      showMessage(err.response?.data?.message || 'Failed to reject', 'error');
+      showMessage(err.response?.data?.message || 'Failed to decline', 'error');
     }
   };
 
@@ -177,25 +278,94 @@ const NurseAppointments = () => {
     }
   };
 
+  const fetchRescheduleSlots = useCallback(async (targetDate, excludeId, signal, silent = false) => {
+    if (!targetDate || (!nurseTimeGuardBypassed && isClinicSunday(targetDate))) {
+      setRescheduleSlots([]);
+      setRescheduleSlotsLoading(false);
+      return;
+    }
+    const req = ++rescheduleSlotsReqRef.current;
+    if (!silent) setRescheduleSlotsLoading(true);
+    try {
+      const res = await api.get('/nurse/appointments/available-slots', {
+        signal,
+        params: {
+          date: targetDate,
+          exclude_appointment_id: excludeId || undefined,
+        },
+      });
+      if (req !== rescheduleSlotsReqRef.current) return;
+      setRescheduleSlots(res.data?.data?.slots || []);
+    } catch (err) {
+      if (err.code === 'ERR_CANCELED' || err.name === 'CanceledError') return;
+      if (req === rescheduleSlotsReqRef.current) setRescheduleSlots([]);
+    } finally {
+      if (!silent && req === rescheduleSlotsReqRef.current) setRescheduleSlotsLoading(false);
+    }
+  }, [nurseTimeGuardBypassed]);
+
+  useEffect(() => {
+    if (!rescheduleModal || !rescheduleForm.appointment_date) return;
+    const controller = new AbortController();
+    fetchRescheduleSlots(rescheduleForm.appointment_date, rescheduleModal.id, controller.signal, false);
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchRescheduleSlots(rescheduleForm.appointment_date, rescheduleModal.id, undefined, true);
+      }
+    }, 15000);
+    return () => {
+      controller.abort();
+      clearInterval(interval);
+    };
+  }, [rescheduleModal, rescheduleForm.appointment_date, fetchRescheduleSlots]);
+
   const openReschedule = (app) => {
     const rawDate = String(app.appointment_date || '').slice(0, 10);
+    const initialDate = nurseTimeGuardBypassed ? (rawDate || clinicDate()) : nextValidClinicDate(rawDate);
+    setRescheduleSlots([]);
     setRescheduleForm({
-      appointment_date: rawDate || clinicDate(),
-      time_slot: TIME_SLOTS.includes(app.time_slot) ? app.time_slot : TIME_SLOTS[0],
+      appointment_date: initialDate,
+      time_slot: TIME_SLOTS.includes(app.time_slot) ? app.time_slot : '',
     });
     setRescheduleModal(app);
   };
 
+  const handleRescheduleDateChange = (nextDate) => {
+    setRescheduleForm(prev => ({
+      ...prev,
+      appointment_date: nextDate,
+      time_slot: prev.appointment_date === nextDate ? prev.time_slot : '',
+    }));
+  };
+
+  const selectedRescheduleSlot = rescheduleSlots.find(s => s.time === rescheduleForm.time_slot);
+  const rescheduleSlotValid = Boolean(
+    rescheduleForm.appointment_date
+    && rescheduleForm.time_slot
+    && selectedRescheduleSlot
+    && !selectedRescheduleSlot.isFull
+    && (nurseTimeGuardBypassed || !selectedRescheduleSlot.is_past)
+    && !rescheduleSlotsLoading
+  );
+
   const handleReschedule = async (e) => {
     e.preventDefault();
     if (!rescheduleModal || !rescheduleForm.appointment_date || !rescheduleForm.time_slot || rescheduling) return;
-    if (isClinicSunday(rescheduleForm.appointment_date)) {
+    if (!nurseTimeGuardBypassed && isClinicSunday(rescheduleForm.appointment_date)) {
       showMessage('The clinic is closed on Sundays. Please select Monday to Saturday.', 'error');
+      return;
+    }
+    if (!rescheduleSlotValid) {
+      showMessage('Please choose an available time slot.', 'error');
       return;
     }
     setRescheduling(true);
     try {
-      await api.patch(`/nurse/appointments/${rescheduleModal.id}/reschedule`, rescheduleForm);
+      await api.patch(
+        `/nurse/appointments/${rescheduleModal.id}/reschedule`,
+        rescheduleForm,
+        rescheduleModal.sync_version ? { headers: { 'If-Match': rescheduleModal.sync_version } } : undefined
+      );
       showMessage('Appointment rescheduled and student notified.', 'success');
       setRescheduleModal(null);
       setSelectedAppointment(null);
@@ -605,12 +775,12 @@ const NurseAppointments = () => {
                 <XCircle className="w-6 h-6 text-red-500" />
               </div>
               <h3 className="text-base font-bold text-gray-900 dark:text-white text-center">Decline Appointment</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400 text-center mt-1">Please provide a reason for rejection.</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400 text-center mt-1">Please provide a reason for declining.</p>
 
               <textarea
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="Enter reason for rejection..."
+                placeholder="Enter reason for declining..."
                 rows={3}
                 className="w-full mt-4 border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-[10px] px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 resize-none"
               />
@@ -643,48 +813,100 @@ const NurseAppointments = () => {
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
               transition={{ duration: 0.2 }}
-              className="bg-white dark:bg-gray-800 rounded-[10px] w-full max-w-sm shadow-2xl p-6"
+              className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[10px] bg-white shadow-2xl dark:bg-gray-800"
               onClick={e => e.stopPropagation()}>
-              <div className="w-12 h-12 bg-maroon-50 dark:bg-maroon-900/20 rounded-[10px] flex items-center justify-center mx-auto mb-4">
-                <CalendarClock className="w-6 h-6 text-maroon-800 dark:text-maroon-400" />
+              <div className="shrink-0 border-b border-gray-100 px-6 pt-5 pb-4 dark:border-gray-700">
+                <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-[10px] bg-maroon-50 dark:bg-maroon-900/20">
+                  <CalendarClock className="h-5 w-5 text-maroon-800 dark:text-maroon-400" />
+                </div>
+                <h3 className="text-center text-base font-bold text-gray-900 dark:text-white">Reschedule Appointment</h3>
+                <p className="mt-1 text-center text-xs text-gray-500 dark:text-gray-400">
+                  {rescheduleModal.user?.first_name} {rescheduleModal.user?.last_name} · {rescheduleModal.reference_number}
+                </p>
               </div>
-              <h3 className="text-base font-bold text-gray-900 dark:text-white text-center">Reschedule Appointment</h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400 text-center mt-1">
-                {rescheduleModal.user?.first_name} {rescheduleModal.user?.last_name} · {rescheduleModal.reference_number}
-              </p>
 
-              <form onSubmit={handleReschedule} className="mt-4 space-y-3">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-gray-600 dark:text-gray-300">New Date (Mon–Sat)</label>
-                  <input
-                    type="date"
-                    min={clinicDate()}
-                    required
-                    value={rescheduleForm.appointment_date}
-                    onChange={e => setRescheduleForm(prev => ({ ...prev, appointment_date: e.target.value }))}
-                    className={`${fieldClass} px-3`}
-                  />
-                  {rescheduleForm.appointment_date && isClinicSunday(rescheduleForm.appointment_date) && (
-                    <p className="mt-1 text-xs text-red-600 dark:text-red-400">The clinic is closed on Sundays.</p>
-                  )}
+              <form onSubmit={handleReschedule} className="flex min-h-0 flex-1 flex-col">
+                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <label className="text-xs font-semibold text-gray-600 dark:text-gray-300">New Date (Mon–Sat)</label>
+                      {rescheduleForm.appointment_date && (
+                        <span className="text-xs font-semibold text-maroon-700 dark:text-maroon-300">
+                          {formatAppointmentDate(rescheduleForm.appointment_date, { weekday: 'short' })}
+                        </span>
+                      )}
+                    </div>
+                    <RescheduleCalendar
+                      value={rescheduleForm.appointment_date}
+                      onChange={handleRescheduleDateChange}
+                      disabled={rescheduling}
+                      bypass={nurseTimeGuardBypassed}
+                    />
+                  </div>
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <label className="text-xs font-semibold text-gray-600 dark:text-gray-300">Available Time Slots</label>
+                      <span className="text-[11px] text-gray-400">Live slot availability</span>
+                    </div>
+                    {rescheduleSlotsLoading ? (
+                      <div className="flex items-center justify-center gap-2 rounded-[10px] border border-gray-200 py-6 text-xs text-gray-500 dark:border-gray-600 dark:text-gray-400">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Loading slot availability…
+                      </div>
+                    ) : rescheduleSlots.length === 0 ? (
+                      <div className="rounded-[10px] border border-dashed border-gray-200 px-3 py-5 text-center text-xs text-gray-500 dark:border-gray-600 dark:text-gray-400">
+                        No slots available for this date.{' '}
+                        <button
+                          type="button"
+                          onClick={() => fetchRescheduleSlots(rescheduleForm.appointment_date, rescheduleModal.id)}
+                          className="font-semibold text-maroon-700 underline dark:text-maroon-300"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Choose new time slot">
+                        {TIME_SLOTS.map((time) => {
+                          const slot = rescheduleSlots.find(s => s.time === time);
+                          const isPast = !nurseTimeGuardBypassed && Boolean(slot?.is_past);
+                          const isFull = Boolean(slot?.isFull) && !isPast;
+                          const unavailable = !slot || isPast || isFull;
+                          const selected = rescheduleForm.time_slot === time;
+                          const capacity = slot ? (slot.max || (slot.available + (slot.booked || 0)) || 10) : 10;
+                          const statusText = !slot ? 'Unavailable' : isPast ? 'Past' : isFull ? 'Full' : `${slot.available}/${capacity} slots`;
+                          return (
+                            <button
+                              key={time}
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              disabled={rescheduling || unavailable}
+                              onClick={() => setRescheduleForm(prev => ({ ...prev, time_slot: time }))}
+                              className={`flex flex-col items-center justify-center rounded-[10px] border px-2 py-2 text-center transition-colors ${
+                                selected
+                                  ? 'border-maroon-800 bg-maroon-800 text-white shadow-sm'
+                                  : unavailable
+                                    ? 'cursor-not-allowed border-gray-200 bg-gray-100 text-gray-400 dark:border-gray-700 dark:bg-gray-900/50 dark:text-gray-500'
+                                    : 'border-gray-200 bg-white text-gray-800 hover:border-maroon-400 hover:bg-maroon-50/40 dark:border-gray-600 dark:bg-gray-700/50 dark:text-gray-100 dark:hover:border-maroon-400'
+                              }`}
+                            >
+                              <span className="text-xs font-bold">{time}</span>
+                              <span className={`mt-0.5 text-[10px] font-medium ${selected ? 'text-white/85' : isFull ? 'text-red-500 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>
+                                {statusText}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-gray-600 dark:text-gray-300">New Time Slot</label>
-                  <select
-                    required
-                    value={rescheduleForm.time_slot}
-                    onChange={e => setRescheduleForm(prev => ({ ...prev, time_slot: e.target.value }))}
-                    className={`${fieldClass} px-3`}
-                  >
-                    {TIME_SLOTS.map(slot => <option key={slot} value={slot}>{slot}</option>)}
-                  </select>
-                </div>
-                <div className="flex gap-3 pt-2">
+                <div className="flex shrink-0 gap-3 border-t border-gray-100 px-6 py-4 dark:border-gray-700">
                   <button type="button" disabled={rescheduling} onClick={() => setRescheduleModal(null)}
                     className={`${BTN} ${BTN_SECONDARY} flex-1 py-2.5`}>
                     Cancel
                   </button>
-                  <button type="submit" disabled={rescheduling || !rescheduleForm.appointment_date || isClinicSunday(rescheduleForm.appointment_date)}
+                  <button type="submit" disabled={rescheduling || !rescheduleSlotValid}
                     className={`${BTN} ${BTN_PRIMARY} flex-1 py-2.5`}>
                     {rescheduling ? 'Saving…' : 'Save Schedule'}
                   </button>

@@ -41,7 +41,13 @@ class ClinicSettingsController extends Controller
             ])->save();
         }
 
-        return $user->fresh();
+        $fresh = $user->fresh();
+        if ($fresh) {
+            $fresh->setAttribute('license_number', $onDuty->license_number ?: null);
+            $fresh->setAttribute('role_title', $onDuty->role_title ?: 'Campus Nurse');
+        }
+
+        return $fresh;
     }
 
     public function general(): JsonResponse
@@ -110,6 +116,7 @@ class ClinicSettingsController extends Controller
             'role_title' => ['nullable', 'string', 'max:100'],
             'clinic_name' => ['nullable', 'string', 'max:150'],
             'room' => ['nullable', 'string', 'max:60'],
+            'license_number' => ['nullable', 'string', 'max:64'],
             'is_on_duty' => ['sometimes', 'boolean'],
         ], [
             'full_name.required' => 'Nurse name is required.',
@@ -129,6 +136,7 @@ class ClinicSettingsController extends Controller
                 'role_title' => trim((string) ($data['role_title'] ?? '')) ?: 'Campus Nurse',
                 'clinic_name' => trim((string) ($data['clinic_name'] ?? '')) ?: 'Campus Clinic · Medical Clinic',
                 'room' => trim((string) ($data['room'] ?? '')) ?: 'Room 101',
+                'license_number' => trim((string) ($data['license_number'] ?? '')) ?: null,
                 'is_on_duty' => $makeOnDuty,
             ]);
         });
@@ -153,6 +161,7 @@ class ClinicSettingsController extends Controller
             'role_title' => ['nullable', 'string', 'max:100'],
             'clinic_name' => ['nullable', 'string', 'max:150'],
             'room' => ['nullable', 'string', 'max:60'],
+            'license_number' => ['nullable', 'string', 'max:64'],
             'is_on_duty' => ['sometimes', 'boolean'],
         ], [
             'full_name.required' => 'Nurse name is required.',
@@ -169,6 +178,7 @@ class ClinicSettingsController extends Controller
                 'role_title' => trim((string) ($data['role_title'] ?? '')) ?: 'Campus Nurse',
                 'clinic_name' => trim((string) ($data['clinic_name'] ?? '')) ?: 'Campus Clinic · Medical Clinic',
                 'room' => trim((string) ($data['room'] ?? '')) ?: 'Room 101',
+                'license_number' => array_key_exists('license_number', $data) ? (trim((string) $data['license_number']) ?: null) : $profile->license_number,
                 'is_on_duty' => array_key_exists('is_on_duty', $data) ? (bool) $data['is_on_duty'] : $profile->is_on_duty,
             ]);
         });

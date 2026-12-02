@@ -231,7 +231,8 @@ function buildStudentPrintPayload(student, history = []) {
   const record = {
     id: student.student_id,
     staff: `Nurse ${[nurse.first_name, nurse.last_name].filter(Boolean).join(' ')}`.trim(),
-    staffRole: 'Clinic Nurse',
+    staffRole: nurse.role_title || 'Campus Nurse',
+    staffLicense: nurse.license_number || '',
     profile: { birthday, sex: profile.gender || student.gender, email: student.email },
     health: student.health_profile,
     history,
@@ -240,8 +241,8 @@ function buildStudentPrintPayload(student, history = []) {
 }
 
 // The Student Health Profile, printed with the clinic's own template (public/templates/print/student-profile.html).
-function printProfile(student) {
-  const { record, details } = buildStudentPrintPayload(student);
+function printProfile(student, history = []) {
+  const { record, details } = buildStudentPrintPayload(student, history);
   return openRecordDocument('profile', record, 'print', details);
 }
 
@@ -264,7 +265,7 @@ export function StudentDetailsModal({ student, loading, error, appointments, his
         {tab === 'Appointments' && (appointments.length ? <div className="space-y-4">{appointments.map(visit => <article key={visit.id} className="rounded-[10px] border border-gray-200 p-4 dark:border-gray-700"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{visit.service || 'Appointment'}</h3><StatusBadge status={visit.status} /></div><DetailGrid data={{ appointment_date: visit.appointment_date?.slice(0, 10), time_slot: visit.time_slot, concern: visit.concern }} /></article>)}</div> : <p className="py-8 text-center text-sm text-gray-500">No appointments.</p>)}
         {tab === 'Documents' && <StudentDocuments key={student.id} student={student} history={history} />}
         {['Clinic History', 'Emergencies'].includes(tab) && <ClinicRecordList key={tab} records={history.filter(record => tab === 'Clinic History' || record.record_type === 'emergency')} emptyText={tab === 'Emergencies' ? 'No emergency encounters recorded.' : 'No completed consultations or emergency encounters yet.'} />}
-      </div><footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-gray-200 bg-gray-50 px-5 py-4 dark:border-gray-700 dark:bg-gray-900/30"><p role={printNote ? 'alert' : undefined} className={`text-xs ${printNote ? 'text-red-700 dark:text-red-300' : 'text-gray-500'}`}>{printNote || 'Clinic records and encounter history'}</p><div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => setPrintNote(printProfile(student) ? '' : 'Allow pop-ups to print the profile.')} className={secondary}><Printer size={16} aria-hidden="true" />Print profile</button><button type="button" onClick={() => setPrintNote(printMedicalHistory(student, history) ? '' : 'Allow pop-ups to print the medical history.')} className={secondary}><Printer size={16} aria-hidden="true" />Print medical history</button><button onClick={onEmergency} className={primary}><Plus size={16} />Add Emergency Encounter</button>{student.status === 'archived' ? <button onClick={onRestore} disabled={statusSaving} className={secondary}>{statusSaving ? 'Restoring…' : 'Restore Student'}</button> : <button onClick={onArchive} disabled={statusSaving} className={secondary}>{statusSaving ? 'Archiving…' : 'Archive Student'}</button>}</div></footer>
+      </div><footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-gray-200 bg-gray-50 px-5 py-4 dark:border-gray-700 dark:bg-gray-900/30"><p role={printNote ? 'alert' : undefined} className={`text-xs ${printNote ? 'text-red-700 dark:text-red-300' : 'text-gray-500'}`}>{printNote || 'Clinic records and encounter history'}</p><div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => setPrintNote(printProfile(student, history) ? '' : 'Allow pop-ups to print the profile.')} className={secondary}><Printer size={16} aria-hidden="true" />Print profile</button><button type="button" onClick={() => setPrintNote(printMedicalHistory(student, history) ? '' : 'Allow pop-ups to print the medical history.')} className={secondary}><Printer size={16} aria-hidden="true" />Print medical history</button><button onClick={onEmergency} className={primary}><Plus size={16} />Add Emergency Encounter</button>{student.status === 'archived' ? <button onClick={onRestore} disabled={statusSaving} className={secondary}>{statusSaving ? 'Restoring…' : 'Restore Student'}</button> : <button onClick={onArchive} disabled={statusSaving} className={secondary}>{statusSaving ? 'Archiving…' : 'Archive Student'}</button>}</div></footer>
     </>}
   </Modal>;
 }

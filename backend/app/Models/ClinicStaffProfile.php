@@ -19,6 +19,7 @@ class ClinicStaffProfile extends Model
         'role_title',
         'clinic_name',
         'room',
+        'license_number',
         'is_on_duty',
     ];
 
@@ -63,6 +64,7 @@ class ClinicStaffProfile extends Model
             'role_title' => 'Campus Nurse',
             'clinic_name' => 'Campus Clinic · Medical Clinic',
             'room' => 'Room 101',
+            'license_number' => '0847291',
             'is_on_duty' => true,
         ]);
     }

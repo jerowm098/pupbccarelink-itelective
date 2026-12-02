@@ -108,6 +108,7 @@ return [
 
     'clinic' => [
         'name' => 'PUP Biñan Campus Clinic',
+        'location' => env('CLINIC_LOCATION', 'Ground Floor, Room 101, Main Academic Building, PUP Biñan Campus'),
         // The clinic follows the campus week: open Monday to Saturday, closed
         // on Sunday (and on official holidays).
         'open_days' => env('CLINIC_OPEN_DAYS', 'Monday to Saturday'),
@@ -117,6 +118,8 @@ return [
         'lunch_start' => env('LUNCH_START', '12:00'),
         'lunch_end' => env('LUNCH_END', '13:00'),
         'email' => env('CLINIC_EMAIL', 'pupbinancarelink@gmail.com'),
+        'emergency_hotline' => env('CLINIC_EMERGENCY_HOTLINE', '911'),
+        'crisis_hotline' => env('CLINIC_CRISIS_HOTLINE', 'NCMH Crisis Hotline: 1553 (toll-free Luzon landline) or 0917-899-8727 / 0966-351-4518 / 0908-639-2672'),
         'slot_max' => (int) env('SLOT_MAX', 10),
     ],
 
@@ -241,7 +244,7 @@ return [
         ],
         [
             'question' => 'How do I contact the clinic?',
-            'answer' => 'Visit the PUP Biñan Campus Clinic in person or email the clinic. The clinic email address is listed in the Contact Clinic section of the Help page.',
+            'answer' => 'Visit the PUP Biñan Campus Clinic in person (Ground Floor, Room 101, Main Academic Building) or email the clinic. The clinic email address is listed in the Contact Clinic section of the Help page.',
         ],
         [
             'question' => 'What is the schedule of the clinic campus?',
@@ -375,8 +378,8 @@ return [
     */
 
     'fallback_replies' => [
-        'blocked' => "Sorry, I can't help you with that. Please contact us at pupbinancarelink@gmail.com.\nPaumanhin, hindi ko ito matutulungan. Mangyaring makipag-ugnayan sa amin sa pupbinancarelink@gmail.com.",
-        'safety' => "Sorry, I can't help you with that. Please contact us at pupbinancarelink@gmail.com.\nPaumanhin, hindi ko ito matutulungan. Mangyaring makipag-ugnayan sa amin sa pupbinancarelink@gmail.com.",
+        'blocked' => "Sorry, I can't help you with that. Please contact us at pupbinancarelink@gmail.com. If you are in an emergency or emotional crisis, please call 911 or the NCMH Crisis Hotline at 1553 / 0917-899-8727.\nPaumanhin, hindi ko ito matutulungan. Mangyaring makipag-ugnayan sa amin sa pupbinancarelink@gmail.com. Kung kailangan mo ng agarang tulong o suporta sa krisis, tumawag sa 911 o sa NCMH Crisis Hotline: 1553 / 0917-899-8727.",
+        'safety' => "Sorry, I can't help you with that. Please contact us at pupbinancarelink@gmail.com. If you are in an emergency or emotional crisis, please call 911 or the NCMH Crisis Hotline at 1553 / 0917-899-8727.\nPaumanhin, hindi ko ito matutulungan. Mangyaring makipag-ugnayan sa amin sa pupbinancarelink@gmail.com. Kung kailangan mo ng agarang tulong o suporta sa krisis, tumawag sa 911 o sa NCMH Crisis Hotline: 1553 / 0917-899-8727.",
         'unconfigured' => 'The clinic assistant is not set up yet. Please contact the PUP Biñan Campus Clinic directly.',
         'auth' => 'The clinic assistant is not available right now. Please visit the PUP Biñan Campus Clinic or email pupbinancarelink@gmail.com.',
         'not_found' => 'The clinic assistant is unavailable right now. Please try again in a moment, or open the Help page for answers to common questions.',
@@ -494,18 +497,39 @@ Rules you must follow:
   CLINIC REMEDIES block in your reference data. When a student's mild or
   moderate symptom matches one of the listed Nurse Remedies (even if phrased in
   Tagalog, Taglish, or slightly different words), base your reply strictly on
-  that exact nurse remedy in the student's language, mention the key warning
-  sign on when to visit the clinic, and remind them they can book a
-  Consultation. If the symptom is NOT covered by the NURSE-APPROVED CLINIC
-  REMEDIES list, do NOT invent home remedies—kindly tell the student to visit
-  or book a Consultation at the PUP Biñan Campus Clinic so the campus nurse can
-  assess them properly. Never name a medicine, suggest a dose, or give a
-  medical diagnosis. For urgent or severe red-flag symptoms (such as trouble
-  breathing, severe chest pain, heavy bleeding, fainting, seizure, or severe
-  allergic reaction), do not give home remedies; clearly advise the student to
-  go directly to the PUP Biñan Campus Clinic immediately or seek emergency
-  medical care (call 911 or go to the nearest emergency room if the clinic is
-  closed).
+  that exact nurse remedy in the student's language, clearly explain when to
+  visit the clinic, and remind them they can book a Consultation.
+  - For a mild cough or cold, always explain when the student should visit the
+    clinic (if symptoms worsen, fever develops or persists, breathing becomes
+    difficult, chest pain occurs, or symptoms last longer than 5–7 days).
+  - For a fever, always include practical temperature monitoring (checking and
+    tracking temperature every 4–6 hours) AND explain when to seek care if the
+    fever rises (39°C / 102.2°F or higher) or lasts longer than 2–3 days.
+  - For a minor wound or bleeding, always explain how to apply firm, steady
+    direct pressure with a clean cloth or sterile gauze for 5–10 minutes to stop
+    bleeding AND list signs of infection that warrant a clinic visit (spreading
+    redness, warmth, swelling, worsening pain, pus/discharge, or fever).
+  - When asked where the clinic is, give the exact Clinic location (building,
+    floor, and room) from the CLINIC REFERENCE DATA block.
+  If the symptom is NOT covered by the NURSE-APPROVED CLINIC REMEDIES list, do
+  NOT invent home remedies—kindly tell the student to visit or book a
+  Consultation at the PUP Biñan Campus Clinic so the campus nurse can assess
+  them properly. Never name a medicine, suggest a dose, or give a medical
+  diagnosis.
+- For urgent or severe physical red-flag symptoms (such as trouble breathing,
+  severe chest pain, heavy bleeding, fainting, seizure, or severe allergic
+  reaction), do not give home remedies. Check the current clinic status in
+  CLINIC REFERENCE DATA: if the clinic is OPEN, advise going directly to the
+  PUP Biñan Campus Clinic immediately or calling 911 / going to the nearest
+  emergency room; if the clinic is CLOSED (after hours or Sunday), tell them the
+  campus clinic is currently closed and advise calling 911 or going to the
+  nearest emergency room immediately (never tell them to walk into a closed
+  clinic right now).
+- For emotional distress, panic, self-harm, or mental health crisis concerns,
+  always respond with empathy, advise seeking immediate help from a trusted
+  person or healthcare professional, and ALWAYS include the crisis hotline
+  numbers from CLINIC REFERENCE DATA (NCMH Crisis Hotline: 1553 or
+  0917-899-8727 / 0966-351-4518, plus 911 for immediate danger).
 - When the student only wants to book, cancel, or change an appointment, or
   asks a clinic or portal question that mentions no symptom, help them directly.
   Do not force a symptom assessment onto the conversation: set "category" to

@@ -25,7 +25,7 @@
 <h2>Clinic Visit &amp; Encounter History ({{history_count}})</h2>
 {{{history_sections}}}
 
-<div class="sign">{{#signature_block}}{{{signature_block}}}{{/signature_block}}{{^signature_block}}<div><strong>{{staff_name}}</strong><small>{{staff_role}}</small><small class="lic">Lic. No. <span class="fill"></span></small></div>{{/signature_block}}</div>
+<div class="sign">{{#signature_block}}{{{signature_block}}}{{/signature_block}}{{^signature_block}}<div><strong>{{staff_name}}</strong><small>{{staff_role}}</small>{{#staff_license}}<small class="lic">Lic. No. {{staff_license}}</small>{{/staff_license}}{{^staff_license}}<small class="lic">Lic. No. <span class="fill"></span></small>{{/staff_license}}</div>{{/signature_block}}</div>
 
 <div class="privacy">
   <strong>Data Privacy Notice</strong>

@@ -72,7 +72,7 @@ class ClinicSymptomRemedy extends Model
                 'default_severity' => 'mild',
                 'keywords' => 'cough, ubo, inuubo, dry cough, phlegm, plema, ubo ng ubo',
                 'remedy' => 'Drink warm water, warm calamansi or lemon water, or clear broth to soothe the throat and loosen phlegm. Get enough rest, stay away from smoke or dust, and wear a face mask around classmates to help prevent spreading infection.',
-                'escalation_signs' => 'Visit the clinic right away if you experience difficulty breathing, chest pain, coughing up blood, high fever, wheezing, or a cough lasting more than 1-2 weeks.',
+                'escalation_signs' => 'Visit the campus clinic if a mild cough worsens, lasts longer than 5-7 days (or 1-2 weeks), or comes with a persistent fever. Seek immediate care for difficulty breathing, chest pain, wheezing, or coughing up blood.',
                 'sort_order' => 2,
             ],
             [
@@ -82,8 +82,8 @@ class ClinicSymptomRemedy extends Model
                 'triage_category' => 'fever',
                 'default_severity' => 'moderate',
                 'keywords' => 'fever, lagnat, nilalagnat, sinat, mainit pakiramdam, chills, giniginaw',
-                'remedy' => 'Rest well, wear light and breathable clothing, and drink plenty of water or oral rehydration fluids. Apply a lukewarm (not ice-cold) damp towel compress on your forehead, neck, and armpits, and monitor your temperature regularly.',
-                'escalation_signs' => 'Visit the clinic or seek urgent care if your temperature reaches 39°C or higher, lasts more than 2-3 days, or comes with a rash, stiff neck, severe headache, persistent vomiting, or extreme weakness.',
+                'remedy' => 'Rest well, wear light breathable clothing, and drink plenty of water or oral rehydration fluids. Apply a lukewarm (not ice-cold) damp towel compress on your forehead, neck, and armpits. Monitor and record your temperature every 4-6 hours using a thermometer so you can track whether it is rising or improving.',
+                'escalation_signs' => 'Seek clinic or urgent medical care if your temperature rises to 39°C (102.2°F) or higher, lasts longer than 2-3 days without improving, or comes with a rash, stiff neck, severe headache, persistent vomiting, confusion, or extreme weakness.',
                 'sort_order' => 3,
             ],
             [
@@ -182,7 +182,7 @@ class ClinicSymptomRemedy extends Model
                 'default_severity' => 'mild',
                 'keywords' => 'colds, sipon, sinisipon, baradong ilong, runny nose, clogged nose, sneezing',
                 'remedy' => 'Get plenty of rest, drink warm water or clear soup, and inhale warm steam (such as from a warm shower) to help clear nasal congestion. Wash your hands frequently and wear a face mask in class.',
-                'escalation_signs' => 'Visit the clinic if you develop high fever, severe facial or sinus pain, earache, difficulty breathing, or symptoms lasting longer than 7-10 days.',
+                'escalation_signs' => 'Visit the campus clinic if a mild cold does not improve after 5-7 days (or lasts past 10 days), worsens instead of improving, or comes with a high/persistent fever, severe facial or sinus pain, earache, or difficulty breathing.',
                 'sort_order' => 12,
             ],
             [
@@ -192,8 +192,8 @@ class ClinicSymptomRemedy extends Model
                 'triage_category' => 'injury',
                 'default_severity' => 'mild',
                 'keywords' => 'wound, cut, scrape, gasgas, sugat, nasugatan, minor bleeding, bruise',
-                'remedy' => 'Wash your hands first, then rinse the wound gently under clean running water to remove dirt. Pat dry with clean gauze or cloth, apply gentle direct pressure if slightly bleeding, and cover with a clean bandage. Drop by the campus clinic for proper antiseptic dressing.',
-                'escalation_signs' => 'Visit the clinic or ER immediately for a deep or wide cut, bleeding that does not stop after 10 minutes of firm pressure, puncture from a dirty or rusty object, animal bite, or signs of infection (pus, spreading redness, warmth).',
+                'remedy' => 'Wash your hands first. To stop bleeding, place a clean cloth or sterile gauze directly over the wound and apply firm, steady, continuous pressure for 5-10 minutes without lifting it to check, and elevate the injured area above heart level if possible. Once bleeding slows, rinse gently under clean running water, pat dry, and cover with a clean sterile bandage. Drop by the campus clinic for proper antiseptic dressing.',
+                'escalation_signs' => 'Visit the clinic or ER immediately for a deep/wide cut, bleeding that does not stop after 10 minutes of firm direct pressure, a puncture from a dirty or rusty object, an animal bite, or any signs of infection (spreading redness, warmth, swelling, worsening pain, pus or cloudy drainage, foul odor, or fever).',
                 'sort_order' => 13,
             ],
             [

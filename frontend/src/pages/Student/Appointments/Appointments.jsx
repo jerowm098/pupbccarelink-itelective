@@ -150,7 +150,7 @@ const Appointments = () => {
   } = useStudentHealthProfileStatus();
 
   // Re-render when Developer Tools turns the time guard on or off.
-  useTimeGuardBypass();
+  const timeGuardBypassed = useTimeGuardBypass();
 
   /* Fresh-reload default: no date picked, so every booking step starts
      unchecked until the student picks one. */
@@ -258,23 +258,35 @@ const Appointments = () => {
       }
     }, []);
 
+  const slotRequestIdRef = useRef(0);
+
   const fetchAvailableSlots =
     useCallback(
       // `silent` is for the background re-check: update the slots without the loading placeholder
       async (date, signal, silent = false) => {
-        if (!date || isSunday(date)) {
+        if (!date || (!timeGuardBypassed && isClinicSunday(date))) {
           setAvailableSlots([]);
+          setSlotsLoading(false);
           return;
         }
 
+        const requestId = ++slotRequestIdRef.current;
         if (!silent) setSlotsLoading(true);
 
         try {
           const response =
             await api.get(
-              `/student/available-slots?date=${date}`,
-              { signal }
+              '/student/available-slots',
+              {
+                signal,
+                params: {
+                  date,
+                  exclude_appointment_id: editingId || undefined,
+                },
+              }
             );
+
+          if (requestId !== slotRequestIdRef.current) return;
 
           if (
             response.data.success
@@ -285,19 +297,32 @@ const Appointments = () => {
             );
           }
         } catch (err) {
-          if (err.name === 'CanceledError') return;
+          if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
           console.log(
             'Fetch slots error:',
             err
           );
         } finally {
-          if (!silent) setSlotsLoading(false);
+          if (!silent && requestId === slotRequestIdRef.current) {
+            setSlotsLoading(false);
+          }
         }
       },
-      []
+      [editingId, timeGuardBypassed]
     );
 
   useVisiblePolling(fetchAppointments, 30000);
+
+  const pollAvailableSlots = useCallback(
+    (signal) => {
+      if (!showForm || !form.date || (!timeGuardBypassed && isClinicSunday(form.date))) return;
+      return fetchAvailableSlots(form.date, signal, true);
+    },
+    [showForm, form.date, timeGuardBypassed, fetchAvailableSlots]
+  );
+
+  // Automatically refresh slot counts every 15s and immediately on tab focus / reconnect.
+  useVisiblePolling(pollAvailableSlots, 15000);
 
   /* Demo timer: keeps the loading phase on screen long enough to see it. */
   useEffect(() => {
@@ -305,30 +330,18 @@ const Appointments = () => {
     return () => clearTimeout(timer);
   }, []);
 
-  const slotPollingRef = useRef(null);
   useEffect(() => {
-    if (
-      showForm &&
-      form.date &&
-      !isSunday(form.date)
-    ) {
-      fetchAvailableSlots(form.date);
-
-      slotPollingRef.current = setInterval(
-        () =>
-          fetchAvailableSlots(form.date, undefined, true),
-        30000
-      );
+    const controller = new AbortController();
+    if (showForm && form.date && (timeGuardBypassed || !isClinicSunday(form.date))) {
+      fetchAvailableSlots(form.date, controller.signal, false);
+    } else {
+      setAvailableSlots([]);
     }
-
-    return () => {
-      if (slotPollingRef.current) {
-        clearInterval(slotPollingRef.current);
-      }
-    };
+    return () => controller.abort();
   }, [
     showForm,
     form.date,
+    timeGuardBypassed,
     fetchAvailableSlots,
   ]);
 
@@ -387,10 +400,7 @@ const Appointments = () => {
       value,
     } = e.target;
 
-    if (name === 'date' && value && isSunday(value)) {
-      // UI-only: Sunday dates stay selectable (no toast, no rejection), but the
-      // clinic returns no slot data for them — clear stale availability so the
-      // placeholder slots show instead of the previous day's real numbers.
+    if (name === 'date' && (!value || isSunday(value))) {
       setAvailableSlots([]);
     }
 
@@ -401,15 +411,6 @@ const Appointments = () => {
         ? { time: '' }
         : {}),
     }));
-
-    if (
-      name === 'date' &&
-      value
-    ) {
-      fetchAvailableSlots(
-        value
-      );
-    }
   };
 
   const getSlotInfo = (time) => {
@@ -714,6 +715,9 @@ const Appointments = () => {
         setConfirmCancel(null);
         setSelectedAppointment(null);
         fetchAppointments();
+        if (form.date && (timeGuardBypassed || !isClinicSunday(form.date))) {
+          fetchAvailableSlots(form.date, undefined, true);
+        }
       };
 
       setCancelling(true);
@@ -886,7 +890,7 @@ const Appointments = () => {
                           </p>
 
                           <p className="text-xs text-green-600 dark:text-green-500 mt-1">
-                            Your appointment has been confirmed! Here's what to do on the day of your visit:
+                            Your appointment has been approved! Here's what to do on the day of your visit:
                           </p>
                         </div>
                       </div>
@@ -990,11 +994,11 @@ const Appointments = () => {
                     <div className="flex items-start gap-2">
                       <div>
                         <p className="text-sm font-semibold text-red-800 dark:text-red-400">
-                          Appointment Rejected
+                          Appointment Declined
                         </p>
 
                         <p className="text-xs text-red-600 dark:text-red-500 mt-1">
-                          Unfortunately, your appointment was rejected. Please contact the clinic or try booking a different time.
+                          Unfortunately, your appointment was declined. Please contact the clinic or try booking a different time.
                         </p>
                       </div>
                     </div>

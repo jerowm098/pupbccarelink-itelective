@@ -1,7 +1,7 @@
 import api from '../../services/api';
-import { fetchKioskDevTools } from '../../services/devTools';
+import { fetchKioskDevTools, useKioskTimeGuardBypass } from '../../services/devTools';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import KioskWelcome from './KioskWelcome';
+import KioskWelcome, { isClinicOpenManila } from './KioskWelcome';
 import KioskTerms from './KioskTerms';
 import KioskOptions from './KioskOptions';
 const KioskScan = lazy(() => import('./KioskScan'));
@@ -25,7 +25,11 @@ const KioskPage = () => {
   const [checkinData, setCheckinData] = useState(null);
   const [scanMethod, setScanMethod] = useState(null);
 
-  const handleStart = () => setStep('terms');
+  const kioskBypassed = useKioskTimeGuardBypass();
+  const handleStart = () => {
+    if (!kioskBypassed && !isClinicOpenManila()) return;
+    setStep('terms');
+  };
   const handleAgree = () => setStep('options');
   const handleDecline = () => setStep('welcome');
   

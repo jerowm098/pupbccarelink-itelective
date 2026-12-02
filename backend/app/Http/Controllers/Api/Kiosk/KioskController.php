@@ -20,15 +20,51 @@ class KioskController extends Controller
         $request->validate(['date' => 'required|date']);
         return response()->json(['success' => true, 'data' => ['date' => $request->date, 'slots' => AppointmentSlot::getAvailableSlots($request->date)]]);
     }
+    private function clinicClosedResponse()
+    {
+        if (TimeGuard::kioskBypassed()) {
+            return null;
+        }
+
+        $tz = config('chatbot.clinic.timezone', 'Asia/Manila');
+        $now = now($tz);
+        $openTime = (string) config('chatbot.clinic.open_time', '08:00');
+        $closeTime = (string) config('chatbot.clinic.close_time', '17:00');
+        $currentHm = $now->format('H:i');
+
+        $isOpen = $now->dayOfWeek !== \Carbon\Carbon::SUNDAY
+            && $currentHm >= $openTime
+            && $currentHm < $closeTime;
+
+        if ($isOpen) {
+            return null;
+        }
+
+        return response()->json([
+            'success' => false,
+            'clinic_closed' => true,
+            'message' => 'The PUP Biñan Campus Clinic is currently closed. Clinic check-in is open Monday to Saturday, 8:00 AM – 5:00 PM (closed on Sundays).',
+        ], 422);
+    }
+
     public function lookup(Request $request)
     {
+        if ($closed = $this->clinicClosedResponse()) {
+            return $closed;
+        }
+
         $student = KioskIdentity::student($request);
         $appointment = KioskIdentity::appointment($student);
         $checkin = AppointmentCheckin::where('appointment_id', $appointment->id)->where('is_walk_in', false)->first();
         $expiryService = app(AppointmentExpiry::class);
+        $healthProfile = $student->healthProfile;
 
         return response()->json(['success' => true, 'data' => [
-            'user' => $student->only(['student_id', 'first_name', 'last_name']),
+            'user' => array_merge($student->only(['student_id', 'first_name', 'last_name']), [
+                'has_disability' => (bool) optional($healthProfile)->has_disability
+                    || trim((string) optional($healthProfile)->disability_details) !== '',
+                'is_pregnant' => $this->containsPregnancyKeyword($this->healthProfileText($healthProfile)),
+            ]),
             'appointment' => [
                 'service' => $appointment->service,
                 // The reason typed in the portal: shown on the confirm screen and starts the symptoms field.
@@ -59,6 +95,10 @@ class KioskController extends Controller
 
     public function checkin(Request $request)
     {
+        if ($closed = $this->clinicClosedResponse()) {
+            return $closed;
+        }
+
         // Only General Consultation is triaged; the other services are checked in from what the
         // student already wrote in the portal, so these fields are checked once the service is known.
         $request->validate([
@@ -67,7 +107,7 @@ class KioskController extends Controller
             'severity' => 'nullable|in:mild,moderate,severe,critical',
             'pain_level' => 'nullable|integer|between:1,10',
             'red_flags' => 'nullable|array',
-            'red_flags.*' => 'string|in:difficulty_breathing,severe_chest_pain,heavy_uncontrolled_bleeding,fainting,severe_allergic_reaction,seizure,sudden_weakness_confusion,none',
+            'red_flags.*' => 'string|in:difficulty_breathing,severe_chest_pain,heavy_uncontrolled_bleeding,fainting,severe_allergic_reaction,seizure,sudden_weakness_confusion,pwd,pregnant,none',
             'notes' => 'nullable|string|max:1000',
         ]);
         $student = KioskIdentity::student($request);
@@ -94,15 +134,19 @@ class KioskController extends Controller
                     'severity' => self::painSeverity((int) $request->pain_level), 'pain_level' => (int) $request->pain_level,
                     'red_flags' => $request->input('red_flags'), 'notes' => $request->notes,
                 ];
-                $priority = $this->triagePriority($student, $triage['severity'], $triage['red_flags'], $triage['chief_complaint']);
+                $priority = $this->triagePriority($student, $triage['severity'], $triage['red_flags'], $triage['chief_complaint'], $triage['notes']);
             } else {
-                // Med cert, follow-up, vaccination and other: no triage, regular queue, the
-                // portal reason becomes the chief complaint.
+                // Med cert, follow-up, vaccination and other: no symptom triage, but PWD and pregnant
+                // students still receive Priority queue assignment.
+                $incomingFlags = array_values(array_intersect((array) $request->input('red_flags', []), ['pwd', 'pregnant']));
+                $complaint = trim((string) $appointment->concern) ?: $appointment->service;
+                $isPriority = $this->isPriorityStudent($student, $incomingFlags, $complaint, $request->notes);
                 $triage = [
-                    'chief_complaint' => trim((string) $appointment->concern) ?: $appointment->service, 'symptom_duration' => null,
-                    'severity' => 'mild', 'pain_level' => null, 'red_flags' => ['none'], 'notes' => null,
+                    'chief_complaint' => $complaint, 'symptom_duration' => null,
+                    'severity' => 'mild', 'pain_level' => null,
+                    'red_flags' => $incomingFlags ?: ['none'], 'notes' => $request->notes,
                 ];
-                $priority = 'LOW';
+                $priority = $isPriority ? 'HIGH' : 'LOW';
             }
             $type = $priority === 'HIGH' ? 'priority' : 'regular';
             $number = ClinicQueue::allocate($type);
@@ -257,6 +301,9 @@ class KioskController extends Controller
                     'status' => 'called', 'called_at' => now(), 'called_by' => auth()->id(),
                     'returned_at' => now(), 'returned_by' => auth()->id(),
                 ]);
+                if (!in_array($checkin->user_id, \App\Support\DemoQueue::userIds(), true)) {
+                    app(\App\Services\AppointmentEventNotification::class)->send($appointment, 'called');
+                }
                 return $checkin;
             }
 
@@ -265,6 +312,10 @@ class KioskController extends Controller
                 'called_at' => now(),
                 'called_by' => auth()->id(),
             ]);
+            $appointment = $checkin->appointment_id ? Appointment::find($checkin->appointment_id) : null;
+            if ($appointment && !in_array($checkin->user_id, \App\Support\DemoQueue::userIds(), true)) {
+                app(\App\Services\AppointmentEventNotification::class)->send($appointment, 'called');
+            }
             return $checkin;
         }, 3);
         return response()->json(['success' => true, 'data' => $checkin, 'message' => 'Patient recalled.']);
@@ -323,9 +374,69 @@ class KioskController extends Controller
             ->where('session_hash', NurseVisitClaim::session($request))->delete();
         return response()->json(['success' => true]);
     }
-    private function triagePriority($user, $severity, array $redFlags, $complaint)
+    private function healthProfileText($profile): string
     {
-        if (count(array_diff($redFlags, ['none'])) > 0 || in_array($severity, ['severe', 'critical'], true)) {
+        if (!$profile) {
+            return '';
+        }
+        $history = is_array($profile->medical_history)
+            ? $profile->medical_history
+            : (json_decode((string) $profile->medical_history, true) ?: []);
+
+        return strtolower(implode(' ', array_filter(array_merge(
+            array_map('strval', $history),
+            [
+                (string) $profile->other_medical_history,
+                (string) $profile->medications,
+                (string) $profile->disability_details,
+            ]
+        ))));
+    }
+
+    private function containsPregnancyKeyword(string $text): bool
+    {
+        if (trim($text) === '') {
+            return false;
+        }
+        return (bool) preg_match('/\b(pregnan\w*|buntis|expecting|gestat\w*|matern\w*|trimester|prenatal)\b/i', $text);
+    }
+
+    private function containsPwdKeyword(string $text): bool
+    {
+        if (trim($text) === '') {
+            return false;
+        }
+        return (bool) preg_match('/\b(pwd|person with disability|disabilit\w*|wheelchair|mobility impaired|visually impaired|hearing impaired)\b/i', $text);
+    }
+
+    private function isPriorityStudent($user, array $redFlags, $complaint, $notes = null): bool
+    {
+        if (in_array('pwd', $redFlags, true) || in_array('pregnant', $redFlags, true)) {
+            return true;
+        }
+
+        $profile = $user->healthProfile;
+        if ($profile) {
+            if ((bool) $profile->has_disability || trim((string) $profile->disability_details) !== '') {
+                return true;
+            }
+            $profileText = $this->healthProfileText($profile);
+            if ($this->containsPregnancyKeyword($profileText) || $this->containsPwdKeyword($profileText)) {
+                return true;
+            }
+        }
+
+        $intakeText = strtolower(trim((string) $complaint . ' ' . (string) $notes));
+        return $this->containsPregnancyKeyword($intakeText) || $this->containsPwdKeyword($intakeText);
+    }
+
+    private function triagePriority($user, $severity, array $redFlags, $complaint, $notes = null)
+    {
+        if (
+            count(array_diff($redFlags, ['none'])) > 0
+            || in_array($severity, ['severe', 'critical'], true)
+            || $this->isPriorityStudent($user, $redFlags, $complaint, $notes)
+        ) {
             return 'HIGH';
         }
 
@@ -335,13 +446,7 @@ class KioskController extends Controller
         if (!$profile) return 'LOW';
 
         $complaint = strtolower((string) $complaint);
-        $history = is_array($profile->medical_history)
-            ? $profile->medical_history
-            : (json_decode($profile->medical_history, true) ?: []);
-        $context = strtolower(implode(' ', array_merge(
-            array_map('strval', $history),
-            [$profile->other_medical_history, $profile->medications]
-        )));
+        $context = $this->healthProfileText($profile);
 
         $relatedPairs = [
             ['asthma', ['breathing', 'wheezing', 'shortness of breath']],

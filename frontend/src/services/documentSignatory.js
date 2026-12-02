@@ -43,7 +43,13 @@ if (typeof window !== 'undefined') {
 
 const selfSignatory = (user) => {
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim();
-  return { id: SELF_ID, name: name ? `Nurse ${name}` : 'Nurse', role: 'Campus Nurse', license: '', note: 'You' };
+  return {
+    id: SELF_ID,
+    name: name ? `Nurse ${name}` : 'Nurse',
+    role: user?.role_title || 'Campus Nurse',
+    license: clean(user?.license_number || '', 40),
+    note: 'You',
+  };
 };
 
 // Everyone the nurse can pick, in menu order. `custom: true` entries were added in this browser and can be removed.

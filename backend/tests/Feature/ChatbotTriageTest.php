@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -31,10 +32,19 @@ class ChatbotTriageTest extends TestCase
         parent::setUp();
 
         config([
+            'services.ollama.key' => '',
             'services.gemini.key' => 'test-gemini-key',
+            'services.gemini.model' => 'gemini-test',
+            'services.gemini.fallback_models' => [],
             'chatbot.enabled' => true,
             'chatbot.triage.enabled' => true,
         ]);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
     }
 
     private function student(): User
@@ -58,21 +68,20 @@ class ChatbotTriageTest extends TestCase
     {
         Http::fake([
             'generativelanguage.googleapis.com/*' => Http::response([
-                'candidates' => [
+                'choices' => [
                     [
-                        'content' => [
-                            'parts' => [[
-                                'text' => json_encode([
-                                    'reply' => $reply,
-                                    'symptom' => $symptom,
-                                    'suggestions' => [
-                                        'May lagnat ka ba?',
-                                        'Ilang araw na ito?',
-                                        'Ano ang oras ng clinic?',
-                                    ],
-                                ]),
-                            ]],
+                        'message' => [
+                            'content' => json_encode([
+                                'reply' => $reply,
+                                'symptom' => $symptom,
+                                'suggestions' => [
+                                    'May lagnat ka ba?',
+                                    'Ilang araw na ito?',
+                                    'Ano ang oras ng clinic?',
+                                ],
+                            ]),
                         ],
+                        'finish_reason' => 'stop',
                     ],
                 ],
             ]),
@@ -159,6 +168,9 @@ class ChatbotTriageTest extends TestCase
 
     public function test_emergency_red_flag_is_flagged_high_and_go_now(): void
     {
+        // Freeze time inside clinic hours (Wednesday 10:00 AM Asia/Manila).
+        Carbon::setTestNow(Carbon::parse('2026-12-02 10:00:00', 'Asia/Manila'));
+
         $this->fakeGeminiReply([
             'category' => 'headache',
             'severity' => 'severe',
@@ -178,8 +190,35 @@ class ChatbotTriageTest extends TestCase
             ]);
     }
 
+    public function test_after_hours_emergency_omits_go_now_recommendation(): void
+    {
+        // After clinic hours (Wednesday 8:00 PM Asia/Manila): HIGH badge stays, go_now button omitted.
+        Carbon::setTestNow(Carbon::parse('2026-12-02 20:00:00', 'Asia/Manila'));
+
+        $this->fakeGeminiReply([
+            'category' => 'headache',
+            'severity' => 'severe',
+            'red_flags' => ['sudden_severe_headache'],
+        ]);
+
+        $this->actingAs($this->student(), 'api')
+            ->postJson(self::ENDPOINT, [
+                'message' => 'Bigla akong nakaramdam ng pinakamatinding headache sa buhay ko.',
+            ])
+            ->assertStatus(200)
+            ->assertJson([
+                'data' => [
+                    'triage' => ['level' => 'HIGH', 'color' => 'red'],
+                    'recommendation' => null,
+                ],
+            ]);
+    }
+
     public function test_severe_severity_alone_is_high(): void
     {
+        // Freeze time inside clinic hours (Wednesday 10:00 AM Asia/Manila).
+        Carbon::setTestNow(Carbon::parse('2026-12-02 10:00:00', 'Asia/Manila'));
+
         // Mirrors the kiosk: severe/critical severity is HIGH even without a
         // discrete red flag.
         $this->fakeGeminiReply([
