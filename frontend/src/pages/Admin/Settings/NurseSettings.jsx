@@ -755,7 +755,7 @@ const NurseSettings = () => {
       );
     }
 
-    if (tabId === 'chatbot') {
+    if (id === 'chatbot') {
       return <ChatbotRemediesTab showToast={showToast} />;
     }
 
@@ -834,20 +834,24 @@ const NurseSettings = () => {
 
           {/* Desktop panel */}
           <div className="hidden min-w-0 md:block md:border-l md:border-gray-200 md:pl-6 dark:border-gray-700">
-            <div className="grid">
-              {tabs.map((tab) => {
-                const shown = (activeTab || 'general') === tab.id;
-                return (
-                  <div
-                    key={tab.id}
-                    aria-hidden={!shown}
-                    className={`[grid-area:1/1] min-w-0 ${shown ? '' : 'invisible pointer-events-none'}`}
-                  >
-                    {renderPanel(tab.id)}
-                  </div>
-                );
-              })}
-            </div>
+            {(activeTab || 'general') === 'chatbot' ? (
+              renderPanel('chatbot')
+            ) : (
+              <div className="grid">
+                {tabs.filter((t) => t.id !== 'chatbot').map((tab) => {
+                  const shown = (activeTab || 'general') === tab.id;
+                  return (
+                    <div
+                      key={tab.id}
+                      aria-hidden={!shown}
+                      className={`[grid-area:1/1] min-w-0 ${shown ? '' : 'invisible pointer-events-none'}`}
+                    >
+                      {renderPanel(tab.id)}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </div>
