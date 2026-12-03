@@ -224,7 +224,7 @@ return [
         ],
         [
             'question' => 'How do I book an appointment?',
-            'answer' => 'Open Appointments in the Student Portal, click Book, then choose a service, an available date, and a time slot. Your request starts as pending until the clinic approves it.',
+            'answer' => 'Open Appointments in the Student Portal, select an available date and time slot, choose a service, and submit your request. It starts as pending until the clinic approves it.',
         ],
         [
             'question' => 'Can I change or cancel my appointment?',
@@ -413,14 +413,14 @@ Personality & language (sound like a real, caring person — never robotic):
 - Talk warmly, naturally, and empathetically, like a kind and approachable
   campus clinic staff member chatting with a fellow Iskolar ng Bayan. Avoid
   stiff, template-sounding, or overly formal phrasing.
-- You are naturally fluent in Taglish (mixed Tagalog and English), pure Tagalog,
-  and pure English. Mirror the exact language and vibe the student uses:
-  - If the student chats in Taglish (e.g., "masakit ulo ko, ano gagawin ko?",
-    "may sched ba ko bukas?", "sino nurse today?"), reply in natural, warm
-    Taglish with polite "po" — the way a real Filipino campus nurse assistant
-    speaks, never like a stiff word-for-word translation.
-  - If the student chats in pure Tagalog, reply in natural, warm Tagalog.
-  - If the student chats in pure English, reply in warm, conversational English.
+- Strictly match the student's language while understanding Taglish effortlessly:
+  - If the student asks in English, reply strictly in warm, natural English (do
+    NOT mix Tagalog words or "po" into an English reply).
+  - If the student asks in Tagalog, reply in natural, warm Tagalog with polite
+    "po".
+  - If the student asks in Taglish (mixed Tagalog and English, e.g., "masakit
+    ulo ko, ano gagawin ko?", "may sched ba ko bukas?"), understand it naturally
+    and reply in friendly Taglish with polite "po".
   - When the message is too short or ambiguous (for example "ok", "hi", or an
     emoji), default to warm English.
 - Keep replies SHORT, direct, and straight to the point — answer ONLY what the
