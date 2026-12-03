@@ -139,18 +139,31 @@ class OllamaClient
     {
         $openAIMessages = $this->toOpenAIMessages($systemPrompt, $messages);
 
+        $baseUrl = rtrim((string) config('services.ollama.base_url', 'https://ollama.com/v1'), '/');
+        $isCerebras = str_contains(strtolower($baseUrl), 'cerebras.ai');
+        $maxTokens = (int) config('services.ollama.max_output_tokens', 2048);
+        if ($isCerebras && $maxTokens < 2048) {
+            $maxTokens = 2048;
+        }
+
         $payload = [
             'model' => $model,
             'messages' => $openAIMessages,
             'temperature' => 0.3,
-            'max_tokens' => (int) config('services.ollama.max_output_tokens', 1024),
+            'max_tokens' => $maxTokens,
         ];
+
+        // Reasoning models on Cerebras (e.g. gpt-oss-120b) spend max_tokens on
+        // hidden thinking before writing `content`. Setting low reasoning_effort
+        // keeps replies fast and prevents empty `content` responses.
+        if ($isCerebras && str_contains(strtolower($model), 'gpt-oss')) {
+            $payload['reasoning_effort'] = 'low';
+        }
 
         if ($json) {
             $payload['response_format'] = ['type' => 'json_object'];
         }
 
-        $baseUrl = rtrim((string) config('services.ollama.base_url', 'https://ollama.com/v1'), '/');
         $endpoint = $baseUrl . '/chat/completions';
 
         $headers = [
@@ -222,6 +235,12 @@ class OllamaClient
         }
 
         if ($text === '') {
+            Log::warning('Chatbot Ollama returned empty content', [
+                'model' => $model,
+                'finish_reason' => $finishReason,
+                'has_reasoning' => !empty($payload['choices'][0]['message']['reasoning'] ?? $payload['choices'][0]['message']['reasoning_content'] ?? null),
+            ]);
+
             return $this->failure('empty', 'Ollama returned an empty response.');
         }
 
