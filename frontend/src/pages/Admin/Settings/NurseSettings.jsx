@@ -1,10 +1,9 @@
 import { clearSession, getUser, setUser } from '../../../services/session';
 import { useState, useEffect, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Key, Lock, Save, Loader2, Eye, EyeOff, User, Mail, Bell, Building,
-  CheckCircle, Wrench, Clock, LogOut, Moon, SlidersHorizontal, ChevronDown,
+  CheckCircle, LogOut, Moon, SlidersHorizontal, ChevronDown,
   CalendarCheck, GraduationCap, Plus, ShieldCheck, MapPin, Pencil, Trash2, X, Bot,
 } from 'lucide-react';
 import ChatbotRemediesTab from './ChatbotRemediesTab';
@@ -12,7 +11,6 @@ import api from '../../../services/api';
 import authService from '../../../services/authService';
 import { readDarkMode, saveDarkMode } from '../../../hooks/useAccountTheme';
 import NursePageTitle from '../../../components/NursePageTitle';
-import { fetchNurseDevTools, updateNurseTimeGuardBypass, useNurseTimeGuardBypass } from '../../../services/devTools';
 import { NurseToast } from '../../../components/NurseFeedback';
 import { ModalShell, cancelButton } from '../Academic/AcademicFormModal';
 import { focus } from '../Students/directoryOptions';
@@ -56,7 +54,6 @@ const SETTINGS_TABS = [
   { id: 'profile', icon: User, label: 'Profile' },
   { id: 'chatbot', icon: Bot, label: 'Chatbot Remedies' },
   { id: 'password', icon: Key, label: 'Password' },
-  { id: 'developer', icon: Wrench, label: 'Developer Tools' },
   { id: 'system', icon: Building, label: 'System' },
 ];
 
@@ -71,10 +68,8 @@ const EMPTY_STAFF_FORM = {
 
 const NurseSettings = () => {
   const user = getUser('nurse');
-  const [params] = useSearchParams();
-  const devToolsUnlocked = params.get('tab') === 'developer';
-  const tabs = SETTINGS_TABS.filter((tab) => tab.id !== 'developer' || devToolsUnlocked);
-  const [activeTab, setActiveTab] = useState(devToolsUnlocked ? 'developer' : 'general');
+  const tabs = SETTINGS_TABS;
+  const [activeTab, setActiveTab] = useState('general');
   const [darkMode, setDarkMode] = useState(() => readDarkMode('nurse'));
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState('success');
@@ -269,59 +264,6 @@ const NurseSettings = () => {
     new_password: '',
     new_password_confirmation: '',
   });
-
-  // Developer Tools → Remove time Guard
-  const timeGuardOff = useNurseTimeGuardBypass();
-  const [devToolsAvailable, setDevToolsAvailable] = useState(true);
-  const [showDevPassword, setShowDevPassword] = useState(false);
-  const [devPassword, setDevPassword] = useState('');
-  const [devError, setDevError] = useState('');
-  const [devSaving, setDevSaving] = useState(false);
-
-  useEffect(() => {
-    fetchNurseDevTools()
-      .then((data) => setDevToolsAvailable(data?.available !== false))
-      .catch(() => {});
-  }, []);
-
-  const handleTimeGuardToggle = async (turnOn) => {
-    if (devSaving) return;
-    setDevError('');
-    if (turnOn) {
-      setShowDevPassword(true);
-      return;
-    }
-    if (showDevPassword && !timeGuardOff) {
-      setShowDevPassword(false);
-      setDevPassword('');
-      return;
-    }
-    setDevSaving(true);
-    try {
-      const response = await updateNurseTimeGuardBypass(false);
-      showToast(response?.message || 'Time guard restored.');
-    } catch (err) {
-      showToast(err.response?.data?.message || 'Could not restore the time guard.', 'error');
-    } finally {
-      setDevSaving(false);
-    }
-  };
-
-  const confirmTimeGuardBypass = async (e) => {
-    e.preventDefault();
-    setDevSaving(true);
-    setDevError('');
-    try {
-      const response = await updateNurseTimeGuardBypass(true, devPassword);
-      setShowDevPassword(false);
-      setDevPassword('');
-      showToast(response?.message || 'Time guard removed.');
-    } catch (err) {
-      setDevError(err.response?.data?.errors?.password?.[0] || err.response?.data?.message || 'Could not remove the time guard.');
-    } finally {
-      setDevSaving(false);
-    }
-  };
 
   const getPasswordStrength = (password) => {
     let score = 0;
@@ -655,69 +597,6 @@ const NurseSettings = () => {
             <span>{loading ? 'Saving...' : 'Update Password'}</span>
           </button>
         </form>
-      );
-    }
-
-    if (id === 'developer') {
-      return (
-        <div className="space-y-4">
-          <SectionTitle icon={Wrench}>Developer Tools</SectionTitle>
-          <p className="text-xs text-gray-500 dark:text-gray-400">Testing tools for the clinic flow. Applies to the whole nurse portal.</p>
-
-          {!devToolsAvailable ? (
-            <p className="rounded-[10px] bg-gray-50 p-4 text-sm text-gray-500 dark:bg-gray-700/50 dark:text-gray-400">
-              Developer Tools are turned off on this server.
-            </p>
-          ) : (
-            <>
-              <ToggleSwitch
-                icon={Clock}
-                label="Remove time Guard"
-                description={timeGuardOff
-                  ? 'On: appointments do not auto-expire; queue deadlines and past reschedule, follow-up and medicine expiry dates are not enforced.'
-                  : 'Off: normal nurse portal time rules apply.'}
-                checked={timeGuardOff || showDevPassword}
-                disabled={devSaving}
-                onChange={handleTimeGuardToggle}
-              />
-
-              {showDevPassword && !timeGuardOff && (
-                <form onSubmit={confirmTimeGuardBypass} className="space-y-3 rounded-[10px] border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
-                  <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
-                    Enter the developer password to remove the time guard.
-                  </p>
-                  <div className="relative">
-                    <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                    <input
-                      type="password"
-                      autoComplete="off"
-                      autoFocus
-                      value={devPassword}
-                      onChange={(e) => { setDevPassword(e.target.value); setDevError(''); }}
-                      className={`${inputClass} pl-10`}
-                      placeholder="Developer password"
-                      aria-label="Developer password"
-                      required
-                    />
-                  </div>
-                  {devError && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{devError}</p>}
-                  <div className="flex flex-wrap gap-2">
-                    <button type="submit" disabled={devSaving || !devPassword}
-                      className="inline-flex items-center space-x-2 rounded-[10px] bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-maroon-900 disabled:opacity-50">
-                      {devSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wrench className="h-4 w-4" />}
-                      <span>{devSaving ? 'Checking...' : 'Remove time guard'}</span>
-                    </button>
-                    <button type="button" disabled={devSaving}
-                      onClick={() => { setShowDevPassword(false); setDevPassword(''); setDevError(''); }}
-                      className="rounded-[10px] px-4 py-2.5 text-sm font-semibold text-gray-500 transition hover:bg-gray-100 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-700/50">
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              )}
-            </>
-          )}
-        </div>
       );
     }
 

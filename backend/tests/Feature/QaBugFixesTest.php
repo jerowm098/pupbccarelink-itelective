@@ -66,7 +66,6 @@ class QaBugFixesTest extends TestCase
     public function test_kiosk_pwd_and_pregnant_students_receive_priority_queue(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-12-02 10:00:00', 'Asia/Manila'));
-        TimeGuard::setKiosk(true);
         Mail::fake();
 
         $pwdStudent = $this->createUser('student');
@@ -106,7 +105,7 @@ class QaBugFixesTest extends TestCase
             'user_id' => $pregnantStudent->id,
             'service' => 'Medical Certificate',
             'appointment_date' => '2026-12-02',
-            'time_slot' => '10:30 AM',
+            'time_slot' => '10:00 AM',
             'concern' => 'PE excuse certificate',
             'status' => 'approved',
             'reference_number' => 'APT-' . Str::upper(Str::random(8)),
@@ -298,5 +297,70 @@ class QaBugFixesTest extends TestCase
 
         $consultation->refresh();
         $this->assertNull($consultation->deleted_at);
+    }
+
+    public function test_dev_tools_disabled_queue_options_capped_at_one_minute_and_all_emails_render(): void
+    {
+        $nurse = $this->createUser('nurse');
+        $student = $this->createUser('student');
+
+        // 1. Developer tools disabled across all portals
+        $this->assertFalse(config('dev_tools.enabled'));
+        $this->assertFalse(\App\Support\DemoQueue::enabled());
+        $this->assertFalse(TimeGuard::bypassed($student));
+        $this->assertFalse(TimeGuard::nursePortalBypassed());
+        $this->assertFalse(TimeGuard::kioskBypassed());
+
+        // 2. Queue options only allow 10s, 30s, and 60s (max 1 min); custom/longer values rejected
+        $this->actingAs($nurse, 'api')
+            ->putJson('/api/nurse/queue-settings', ['call_timeout_seconds' => 120])
+            ->assertStatus(422);
+        $this->actingAs($nurse, 'api')
+            ->putJson('/api/nurse/queue-settings', ['call_timeout_seconds' => 45])
+            ->assertStatus(422);
+        $this->actingAs($nurse, 'api')
+            ->putJson('/api/nurse/queue-settings', ['call_timeout_seconds' => 30])
+            ->assertOk()
+            ->assertJsonPath('data.call_timeout_seconds', 30);
+
+        $appointment = Appointment::create([
+            'user_id' => $student->id,
+            'service' => 'Consultation',
+            'appointment_date' => '2026-12-03',
+            'time_slot' => '9:00 AM',
+            'concern' => 'Fever',
+            'status' => 'approved',
+            'reference_number' => 'APT-' . Str::upper(Str::random(8)),
+        ]);
+        $appointment->forceFill(['queue_number' => 'P-007'])->save();
+
+        // 3. Called email accurately reflects 30 seconds, then updates immediately when set to 60 seconds (1 minute)
+        $html30 = (new StudentAppointmentStatusMail($appointment, 'called'))->render();
+        $this->assertStringContainsString('PUPBC', $html30);
+        $this->assertStringContainsString('P-007', $html30);
+        $this->assertStringContainsString('within 30 seconds', $html30);
+
+        $this->actingAs($nurse, 'api')
+            ->putJson('/api/nurse/queue-settings', ['call_timeout_seconds' => 60])
+            ->assertOk()
+            ->assertJsonPath('data.call_timeout_seconds', 60);
+
+        $html60 = (new StudentAppointmentStatusMail($appointment, 'called'))->render();
+        $this->assertStringContainsString('within 1 minute', $html60);
+
+        // 4. All other branded email templates render cleanly
+        $verifyHtml = (new \App\Mail\VerifyEmail($student, '123456'))->render();
+        $this->assertStringContainsString('123456', $verifyHtml);
+        $this->assertStringContainsString('PUPBC', $verifyHtml);
+
+        $changeHtml = (new \App\Mail\EmailChangeOtpMail($student, '654321'))->render();
+        $this->assertStringContainsString('654321', $changeHtml);
+
+        $resetHtml = (new \App\Mail\PasswordResetMail($student, '987654'))->render();
+        $this->assertStringContainsString('987654', $resetHtml);
+
+        $nurseHtml = (new \App\Mail\NurseNotificationMail('notif-1', 'appointment_booked', 'New Appointment', 'A student booked a visit.'))->render();
+        $this->assertStringContainsString('New Appointment', $nurseHtml);
+        $this->assertStringContainsString('PUPBC', $nurseHtml);
     }
 }

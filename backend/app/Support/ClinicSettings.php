@@ -14,32 +14,30 @@ class ClinicSettings
 {
     public const DEFAULT_CALL_TIMEOUT_SECONDS = 60;
     public const MIN_CALL_TIMEOUT_SECONDS = 10;
-    public const MAX_CALL_TIMEOUT_SECONDS = 900;
+    public const MAX_CALL_TIMEOUT_SECONDS = 60;
+    public const ALLOWED_CALL_TIMEOUT_SECONDS = [10, 30, 60];
 
     public const ALLOW_ACADEMIC_UPDATES = 'allow_academic_updates';
     public const EMAIL_NOTIFICATIONS = 'nurse_email_notifications';
     public const APPOINTMENT_ALERTS = 'nurse_appointment_alerts';
 
-    private static ?int $callTimeoutMemo = null;
-
     public static function callTimeoutSeconds(): int
     {
-        if (self::$callTimeoutMemo !== null) return self::$callTimeoutMemo;
-        // Before the migration runs (e.g. a fresh deploy mid-boot), fall back to the default.
+        // Always read the current persisted clinic setting so email & notifications reflect updates immediately.
         $value = Schema::hasTable('clinic_settings')
             ? DB::table('clinic_settings')->where('key', 'call_timeout_seconds')->value('value')
             : null;
         $seconds = (int) ($value ?: self::DEFAULT_CALL_TIMEOUT_SECONDS);
-        return self::$callTimeoutMemo = max(self::MIN_CALL_TIMEOUT_SECONDS, min(self::MAX_CALL_TIMEOUT_SECONDS, $seconds));
+        return max(self::MIN_CALL_TIMEOUT_SECONDS, min(self::MAX_CALL_TIMEOUT_SECONDS, $seconds));
     }
 
     public static function setCallTimeoutSeconds(int $seconds, ?string $userId): void
     {
-        $values = ['value' => (string) $seconds, 'updated_by' => $userId, 'updated_at' => now()];
+        $clamped = max(self::MIN_CALL_TIMEOUT_SECONDS, min(self::MAX_CALL_TIMEOUT_SECONDS, $seconds));
+        $values = ['value' => (string) $clamped, 'updated_by' => $userId, 'updated_at' => now()];
         if (!DB::table('clinic_settings')->where('key', 'call_timeout_seconds')->update($values)) {
             DB::table('clinic_settings')->insert($values + ['key' => 'call_timeout_seconds', 'created_at' => now()]);
         }
-        self::$callTimeoutMemo = $seconds;
         \App\Services\NurseSync::changed('queue');
     }
 

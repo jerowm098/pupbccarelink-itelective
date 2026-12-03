@@ -47,8 +47,6 @@ import HealthProfileVerifyError from './components/HealthProfileVerifyError';
 import { useStudentHealthProfileStatus } from './hooks/useStudentHealthProfileStatus';
 
 const KioskPage = lazy(() => import('./pages/Kiosk/KioskPage'));
-const KioskSettings = lazy(() => import('./pages/Kiosk/KioskSettings'));
-const KioskDev = lazy(() => import('./pages/Kiosk/KioskDev'));
 import AppErrorBoundary from './components/AppErrorBoundary';
 import ScrollToTop from './components/ScrollToTop';
 import RouteLoadingBar, { StudentRouteSuspenseFallback } from './components/RouteLoadingBar';
@@ -187,16 +185,6 @@ function App() {
           <Route
             path="/kiosk"
             element={<KioskPage />}
-          />
-
-          {/* Hidden: no link on the kiosk; staff type the URL. */}
-          <Route
-            path="/kiosk/settings"
-            element={<KioskSettings />}
-          />
-          <Route
-            path="/kiosk/dev"
-            element={<KioskDev />}
           />
 
           {/* ==================================================
@@ -343,12 +331,6 @@ function App() {
               element={<Settings />}
             />
 
-            {/* Short link to the hidden Developer Tools tab (no menu link). */}
-            <Route
-              path="developer"
-              element={<Navigate to="/student/settings?tab=developer" replace />}
-            />
-
             <Route
               path="help"
               element={<Help />}
@@ -439,12 +421,6 @@ function App() {
             <Route
               path="settings"
               element={<NurseSettings />}
-            />
-
-            {/* Short link to the hidden Developer Tools tab (no menu link). */}
-            <Route
-              path="developer"
-              element={<Navigate to="/nurse/settings?tab=developer" replace />}
             />
           </Route>
 

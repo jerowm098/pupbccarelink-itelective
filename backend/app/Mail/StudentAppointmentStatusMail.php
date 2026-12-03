@@ -18,6 +18,10 @@ class StudentAppointmentStatusMail extends Mailable
     public $title;
     public $eventMessage;
     public $callTimeoutSeconds;
+    public $callTimeoutLabel;
+    public $studentName;
+    public $service;
+    public $queueNumber;
 
     public static function formatCallTimeout(int $seconds): string
     {
@@ -55,7 +59,11 @@ class StudentAppointmentStatusMail extends Mailable
         $this->reason = $this->event === 'rejected' ? $appointment->rejection_reason
             : ($this->event === 'cancelled' ? $appointment->cancellation_reason : null);
         $this->callTimeoutSeconds = \App\Support\ClinicSettings::callTimeoutSeconds();
-        $timeoutLabel = self::formatCallTimeout($this->callTimeoutSeconds);
+        $this->callTimeoutLabel = self::formatCallTimeout($this->callTimeoutSeconds);
+        $timeoutLabel = $this->callTimeoutLabel;
+        $this->studentName = trim((string) optional($appointment->user)->first_name) ?: 'Student';
+        $this->service = $appointment->service;
+        $this->queueNumber = $appointment->queue_number;
         $messages = [
             'pending' => 'Your appointment request is pending clinic approval. This email does not confirm approval.',
             'approved' => 'Your appointment has been approved by the clinic.',
@@ -72,7 +80,7 @@ class StudentAppointmentStatusMail extends Mailable
             // Sent when the nurse calls or recalls the student from the queue (KioskController).
             'called' => 'The clinic is calling '
                 . ($appointment->queue_number ? 'queue number ' . $appointment->queue_number : 'you')
-                . '. Please proceed to the clinic within ' . $timeoutLabel
+                . ' now. Please proceed to the clinic within ' . $timeoutLabel
                 . ', or your queue number will be skipped.',
             'completed' => 'Your clinic consultation has been recorded. You can now view your visit summary and download any issued medical certificates in your Health Records.',
         ];
