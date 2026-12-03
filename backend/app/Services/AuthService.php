@@ -80,22 +80,31 @@ class AuthService
             ]);
         }
 
-        if (
-            User::withTrashed()->where('student_id', $data['student_id'])->exists() ||
-            PendingRegistration::where('email', '!=', $data['email'])
-                ->where('student_id', $data['student_id'])
-                ->exists()
-        ) {
+        if (User::withTrashed()->where('student_id', $data['student_id'])->exists()) {
             throw ValidationException::withMessages([
                 'student_id' => 'This Student ID is already registered.',
             ]);
         }
 
-        if (PendingRegistration::where('email', $data['email'])->exists()) {
+        // A double tap of the same form within seconds: the first submission already saved
+        // the registration and sent the code, so do not send a second code that would
+        // make the first one invalid.
+        if (PendingRegistration::where('email', $data['email'])
+            ->where('created_at', '>=', now()->subSeconds(10))
+            ->exists()
+        ) {
             return [
                 'message' => 'A registration is already pending for this email. Enter your code or use Resend verification code to continue with the original details.',
             ];
         }
+
+        // Nothing is recorded as an account until the code is verified. A pending row is only
+        // a draft, so a student who closed the code screen or made a typo can register again:
+        // the old draft (same email or same Student ID) is replaced by the new details and a
+        // fresh code is sent.
+        PendingRegistration::where('email', $data['email'])
+            ->orWhere('student_id', $data['student_id'])
+            ->delete();
 
         $otp = $this->generateOtp();
 
@@ -374,6 +383,8 @@ class AuthService
             );
         }
 
+        $this->attachOnDutyStaffAttributes($user);
+
         $token = JWTAuth::fromUser($user);
 
         $ttl = JWTAuth::factory()
@@ -624,12 +635,36 @@ class AuthService
 
     public function getAuthenticatedUser()
     {
-        return auth()
-            ->user()
-            ->load(
-                'profile',
-                'qrCode'
-            );
+        $user = auth()->user();
+        if ($user) {
+            $this->attachOnDutyStaffAttributes($user);
+        }
+
+        return $user->load(
+            'profile',
+            'qrCode'
+        );
+    }
+
+    private function attachOnDutyStaffAttributes(User $user): void
+    {
+        if ($user->role !== 'nurse') {
+            return;
+        }
+        $onDuty = \App\Models\ClinicStaffProfile::onDuty();
+        if (!$onDuty) {
+            return;
+        }
+        if (trim((string) $onDuty->full_name) !== '') {
+            $parts = preg_split('/\s+/', trim($onDuty->full_name)) ?: [];
+            $lastName = count($parts) > 1 ? array_pop($parts) : '';
+            $firstName = implode(' ', $parts) ?: $onDuty->full_name;
+            if ($user->first_name !== $firstName || $user->last_name !== $lastName) {
+                $user->forceFill(['first_name' => $firstName, 'last_name' => $lastName])->save();
+            }
+        }
+        $user->setAttribute('license_number', $onDuty->license_number ?: null);
+        $user->setAttribute('role_title', $onDuty->role_title ?: 'Campus Nurse');
     }
 
     protected function verifyPassword(

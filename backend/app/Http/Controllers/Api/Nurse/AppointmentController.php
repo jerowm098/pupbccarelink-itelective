@@ -16,15 +16,25 @@ class AppointmentController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Appointment::with(['user:id,student_id,first_name,last_name', 'user.studentProfile'])
+        $base = $request->boolean('archived') ? Appointment::onlyTrashed() : Appointment::query();
+        $query = $base->with(['user:id,student_id,first_name,middle_name,last_name', 'user.studentProfile'])
             ->when($request->date, fn($q) => $q->whereDate('appointment_date', $request->date))
             ->when($request->service, fn($q) => $q->where('service', $request->service))
-            ->when($request->search, function($q) use ($request) {
-                $q->whereHas('user', fn($q) => 
-                    $q->where('first_name', DatabaseSearch::like($q), "%{$request->search}%")
-                      ->orWhere('last_name', DatabaseSearch::like($q), "%{$request->search}%")
-                      ->orWhere('student_id', DatabaseSearch::like($q), "%{$request->search}%")
-                );
+            ->when($request->search, function ($q) use ($request) {
+                $raw = trim((string) $request->search);
+                $tokens = array_slice(preg_split('/[\s,]+/u', $raw, -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, 8);
+                foreach ($tokens as $token) {
+                    $q->where(function ($outer) use ($token) {
+                        $outer->where('reference_number', DatabaseSearch::like($outer), "%{$token}%")
+                            ->orWhereHas('user', function ($uq) use ($token) {
+                                $like = DatabaseSearch::like($uq);
+                                $uq->where('first_name', $like, "%{$token}%")
+                                    ->orWhere('middle_name', $like, "%{$token}%")
+                                    ->orWhere('last_name', $like, "%{$token}%")
+                                    ->orWhere('student_id', $like, "%{$token}%");
+                            });
+                    });
+                }
             });
 
         // Status tab counts follow the search and filters, but not the selected tab.
@@ -32,11 +42,13 @@ class AppointmentController extends Controller
         foreach (self::STAGES as $stage) {
             $counts[$stage] = $this->whereStage((clone $query)->setEagerLoads([]), $stage)->count();
         }
+        $counts['archived'] = Appointment::onlyTrashed()->count();
 
         $perPage = min(max((int) $request->input('per_page', 20), 1), 50);
         $page = $query
-            ->when($request->status, fn($q) => $this->whereStage($q, $request->status))
-            // Most recently booked first, so new requests show at the top.
+            ->when($request->status && $request->status !== 'archived', fn($q) => $this->whereStage($q, $request->status))
+            // Pending approval requests always appear at the top, followed by most recent bookings.
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate($perPage);
@@ -131,6 +143,51 @@ class AppointmentController extends Controller
         Cache::forget('nurse_dashboard_stats');
         return $result;
     }
+    public function availableSlots(Request $request)
+    {
+        $nurseBypass = \App\Support\TimeGuard::nursePortalBypassed();
+        $validated = $request->validate([
+            'date' => 'required|date_format:Y-m-d',
+            'exclude_appointment_id' => 'nullable|string|max:64',
+        ]);
+
+        $date = $validated['date'];
+        $excludeId = $validated['exclude_appointment_id'] ?? null;
+
+        if (!$nurseBypass && $date < today('Asia/Manila')->toDateString()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Past dates are not available.',
+                'data' => [
+                    'date' => $date,
+                    'closed' => true,
+                    'slots' => [],
+                ],
+            ]);
+        }
+
+        if (\App\Models\AppointmentSlot::isClosed($date, $nurseBypass)) {
+            return response()->json([
+                'success' => true,
+                'message' => 'The clinic is closed on Sundays.',
+                'data' => [
+                    'date' => $date,
+                    'closed' => true,
+                    'slots' => [],
+                ],
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'date' => $date,
+                'closed' => false,
+                'slots' => \App\Models\AppointmentSlot::getAvailableSlots($date, $excludeId, $nurseBypass),
+            ],
+        ]);
+    }
+
     public function reschedule(Request $request, $id)
     {
         $nurseBypass = \App\Support\TimeGuard::nursePortalBypassed();
@@ -144,7 +201,10 @@ class AppointmentController extends Controller
             $bypass = $nurseBypass;
             abort_if(!$bypass && \App\Models\AppointmentSlot::isSunday($data['appointment_date']), 422, 'The clinic is closed on Sundays.');
             abort_if(!$bypass && Carbon::parse($data['appointment_date'] . ' ' . $data['time_slot'], 'Asia/Manila')->isPast(), 422, 'Select a future appointment time.');
-            $others = Appointment::where('id', '!=', $id)->whereDate('appointment_date', $data['appointment_date'])->whereIn('status', ['pending', 'approved']);
+            $others = Appointment::where('id', '!=', $id)
+                ->whereDate('appointment_date', $data['appointment_date'])
+                ->whereIn('status', ['pending', 'approved'])
+                ->where(fn ($q) => $q->where('no_show', false)->orWhereNull('no_show'));
             abort_if((clone $others)->where('user_id', $appointment->user_id)->exists(), 422, 'Student already has an appointment that day.');
             abort_if((clone $others)->where('time_slot', $data['time_slot'])->count() >= 10, 422, 'Time slot is full.');
             $appointment->update($data);

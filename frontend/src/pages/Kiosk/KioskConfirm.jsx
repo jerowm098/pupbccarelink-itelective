@@ -15,6 +15,11 @@ const FLAGS = [
   ['seizure', 'Seizure'],
 ];
 
+const PRIORITY_CONDITIONS = [
+  ['pwd', 'Person with Disability (PWD)'],
+  ['pregnant', 'Pregnant'],
+];
+
 
 // Section subtitle shown above each part of the confirm form.
 const SECTION_TITLE = 'border-t border-white/10 pt-4 text-xs font-semibold uppercase tracking-wider text-yellow-300';
@@ -60,6 +65,10 @@ const KioskConfirm = ({ data, onCheckedIn, onBack, onDone, demoMode = false }) =
   const [duration, setDuration] = useState(null);
   const [painLevel, setPainLevel] = useState(null);
   const [redFlags, setRedFlags] = useState([]);
+  const [priorityFlags, setPriorityFlags] = useState(() => [
+    ...(user?.has_disability ? ['pwd'] : []),
+    ...(user?.is_pregnant ? ['pregnant'] : []),
+  ]);
   const [hasOther, setHasOther] = useState(false);
   const [editingOther, setEditingOther] = useState(false);
   const [notes, setNotes] = useState('');
@@ -121,6 +130,10 @@ const KioskConfirm = ({ data, onCheckedIn, onBack, onDone, demoMode = false }) =
   }
 
   const toggleFlag = (flag) => { setRedFlags((current) => current.includes(flag) ? current.filter((item) => item !== flag) : [...current.filter((item) => item !== 'none'), flag]); answered('flags'); };
+  const togglePriorityFlag = (flag) => {
+    setPriorityFlags((current) => (current.includes(flag) ? current.filter((item) => item !== flag) : [...current, flag]));
+    setError('');
+  };
   // "Others" is not a backend red flag; it opens the notes field so the student can describe it.
   const toggleOther = () => {
     if (!hasOther) {
@@ -156,8 +169,9 @@ const KioskConfirm = ({ data, onCheckedIn, onBack, onDone, demoMode = false }) =
     setMissing({});
     setLoading(true); setError('');
     try {
+      const mergedRedFlags = Array.from(new Set([...redFlags.filter((item) => item !== 'none'), ...priorityFlags]));
       if (demoMode) {
-        const isHigh = triage && (redFlags.length > 0 || hasOther || (painLevel !== null && painLevel >= 7));
+        const isHigh = priorityFlags.length > 0 || (triage && (redFlags.length > 0 || hasOther || (painLevel !== null && painLevel >= 7)));
         const isMedium = triage && !isHigh && painLevel !== null && painLevel >= 4;
         const priority = isHigh ? 'HIGH' : isMedium ? 'MEDIUM' : 'LOW';
         onCheckedIn({
@@ -173,14 +187,16 @@ const KioskConfirm = ({ data, onCheckedIn, onBack, onDone, demoMode = false }) =
       const response = await api.post('/kiosk/checkin', {
           ...data.identity,
           student_id: user.student_id,
-          // Other services send no triage: the server uses the portal reason and the regular queue.
+          // Other services send no symptom triage, but PWD/pregnant flags still assign Priority queue.
           ...(triage ? {
             chief_complaint: chiefComplaint.trim(),
             symptom_duration: duration,
             pain_level: painLevel,
-            red_flags: redFlags.length ? redFlags : ['none'],
+            red_flags: mergedRedFlags.length ? mergedRedFlags : ['none'],
             notes: notes.trim() || undefined,
-          } : {}),
+          } : {
+            ...(priorityFlags.length ? { red_flags: priorityFlags } : {}),
+          }),
       });
       onCheckedIn(response.data.data);
     } catch (err) {
@@ -210,10 +226,31 @@ const KioskConfirm = ({ data, onCheckedIn, onBack, onDone, demoMode = false }) =
         </div>
       ))}
     </dl>
+    <h2 className={SECTION_TITLE}>Priority Assistance (Optional)</h2>
+    <fieldset id="kiosk-confirm-priority">
+      <legend className="mb-3 text-sm text-white/70">Select if you are a Person with Disability (PWD) or pregnant to receive Priority queue assistance.</legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {PRIORITY_CONDITIONS.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={priorityFlags.includes(value)}
+            onClick={() => togglePriorityFlag(value)}
+            className={CHOICE + ' px-3 py-2 text-left text-sm ' + (priorityFlags.includes(value) ? CHOICE_ON : CHOICE_OFF)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
     {!triage && <>
     <h2 className={SECTION_TITLE}>Reason for Visit</h2>
     <p className="rounded-[15px] border border-white/10 bg-white/5 p-3 text-sm text-white/80">{appointment?.concern || appointment?.service}</p>
-    <p className="text-xs text-white/60">No health check needed. You will get a Regular queue number.</p>
+    <p className="text-xs text-white/60">
+      {priorityFlags.length > 0
+        ? 'Priority Assistance selected. You will receive a Priority queue number.'
+        : 'No health check needed. You will get a Regular queue number.'}
+    </p>
     </>}
     {triage && <>
     <h2 className={SECTION_TITLE}>Symptoms</h2>

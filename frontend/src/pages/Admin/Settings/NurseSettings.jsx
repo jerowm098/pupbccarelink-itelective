@@ -1,20 +1,22 @@
 import { clearSession, getUser, setUser } from '../../../services/session';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Key, Lock, Save, Loader2, Eye, EyeOff, User, Mail, Bell, Building, CheckCircle, Wrench, Clock, LogOut, Moon, SlidersHorizontal, ChevronDown, CalendarCheck, UserPlus } from 'lucide-react';
+import {
+  Key, Lock, Save, Loader2, Eye, EyeOff, User, Mail, Bell, Building,
+  CheckCircle, Wrench, Clock, LogOut, Moon, SlidersHorizontal, ChevronDown,
+  CalendarCheck, GraduationCap, Plus, ShieldCheck, MapPin, Pencil, Trash2, X, Bot,
+} from 'lucide-react';
+import ChatbotRemediesTab from './ChatbotRemediesTab';
 import api from '../../../services/api';
 import authService from '../../../services/authService';
-import useNurseSync from '../../../hooks/useNurseSync';
 import { readDarkMode, saveDarkMode } from '../../../hooks/useAccountTheme';
 import NursePageTitle from '../../../components/NursePageTitle';
 import { fetchNurseDevTools, updateNurseTimeGuardBypass, useNurseTimeGuardBypass } from '../../../services/devTools';
 import { NurseToast } from '../../../components/NurseFeedback';
+import { ModalShell, cancelButton } from '../Academic/AcademicFormModal';
+import { focus } from '../Students/directoryOptions';
 
-/*
- * On/off row used by the General and Developer Tools tabs; same look as the
- * Student Settings switch rows.
- */
 const ToggleSwitch = ({ checked, onChange, label, description, icon: Icon, disabled = false }) => (
   <div className="flex items-center justify-between gap-4 rounded-[10px] border border-gray-100 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-700/50">
     <div className="flex min-w-0 items-start gap-3">
@@ -23,7 +25,7 @@ const ToggleSwitch = ({ checked, onChange, label, description, icon: Icon, disab
       </span>
       <div className="min-w-0">
         <p className="text-sm font-semibold text-gray-800 dark:text-white">{label}</p>
-        <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{description}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-gray-500 dark:text-gray-400">{description}</p>
       </div>
     </div>
     <button
@@ -52,15 +54,24 @@ const SectionTitle = ({ icon: Icon, children }) => (
 const SETTINGS_TABS = [
   { id: 'general', icon: SlidersHorizontal, label: 'General' },
   { id: 'profile', icon: User, label: 'Profile' },
+  { id: 'chatbot', icon: Bot, label: 'Chatbot Remedies' },
   { id: 'password', icon: Key, label: 'Password' },
   { id: 'developer', icon: Wrench, label: 'Developer Tools' },
   { id: 'system', icon: Building, label: 'System' },
 ];
 
+const EMPTY_STAFF_FORM = {
+  full_name: '',
+  role_title: 'Campus Nurse',
+  clinic_name: 'Campus Clinic · Medical Clinic',
+  room: 'Room 101',
+  license_number: '',
+  is_on_duty: false,
+};
+
 const NurseSettings = () => {
   const user = getUser('nurse');
   const [params] = useSearchParams();
-  // Developer Tools is hidden: it only appears when opened by its direct link (?tab=developer).
   const devToolsUnlocked = params.get('tab') === 'developer';
   const tabs = SETTINGS_TABS.filter((tab) => tab.id !== 'developer' || devToolsUnlocked);
   const [activeTab, setActiveTab] = useState(devToolsUnlocked ? 'developer' : 'general');
@@ -73,7 +84,11 @@ const NurseSettings = () => {
   const [showCurrentPass, setShowCurrentPass] = useState(false);
   const [showNewPass, setShowNewPass] = useState(false);
 
-  // Follow theme changes made from the header / account menu.
+  const showToast = useCallback((text, type = 'success') => {
+    setMessageType(type);
+    setMessage(text);
+  }, []);
+
   useEffect(() => {
     const syncTheme = () => setDarkMode(readDarkMode('nurse'));
     window.addEventListener('darkModeChange', syncTheme);
@@ -86,40 +101,176 @@ const NurseSettings = () => {
     window.dispatchEvent(new Event('darkModeChange'));
   };
 
+  // DB-backed general clinic settings (Enrollment Period + Notification preferences)
+  const [generalSettings, setGeneralSettings] = useState({
+    allow_academic_updates: false,
+    email_notifications: true,
+    appointment_alerts: true,
+  });
+  const [generalSavingKey, setGeneralSavingKey] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    api.get('/nurse/settings/general')
+      .then(({ data }) => {
+        if (active && data?.data) {
+          setGeneralSettings(prev => ({ ...prev, ...data.data }));
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const updateGeneralSetting = async (key, value) => {
+    if (generalSavingKey) return;
+    const previous = generalSettings[key];
+    setGeneralSettings(curr => ({ ...curr, [key]: value }));
+    setGeneralSavingKey(key);
+    try {
+      const { data } = await api.put('/nurse/settings/general', { [key]: value });
+      if (data?.data) setGeneralSettings(curr => ({ ...curr, ...data.data }));
+      if (key === 'allow_academic_updates') {
+        showToast(value ? 'Enrollment Period enabled: students can now update Year Level & Section.' : 'Enrollment Period turned off: student academic fields are locked.');
+      } else {
+        showToast('Settings saved.');
+      }
+    } catch (err) {
+      setGeneralSettings(curr => ({ ...curr, [key]: previous }));
+      showToast(err.response?.data?.message || 'Unable to save setting. Please try again.', 'error');
+    } finally {
+      setGeneralSavingKey('');
+    }
+  };
+
+  // DB-backed On-Duty Clinic Staff profiles (shown under Profile tab)
+  const [staffProfiles, setStaffProfiles] = useState([]);
+  const [staffLoading, setStaffLoading] = useState(true);
+  const [staffBusyId, setStaffBusyId] = useState('');
+  const [staffModal, setStaffModal] = useState(null); // null | { mode: 'add' | 'edit', id?: string }
+  const [staffForm, setStaffForm] = useState(EMPTY_STAFF_FORM);
+  const [staffFormError, setStaffFormError] = useState('');
+  const [staffSaving, setStaffSaving] = useState(false);
+
+  const loadStaffProfiles = useCallback(async () => {
+    try {
+      const { data } = await api.get('/nurse/staff-profiles');
+      setStaffProfiles(Array.isArray(data?.data) ? data.data : []);
+      if (data?.user) setUser(data.user, 'nurse');
+    } catch {
+      // Keep existing list on transient error.
+    } finally {
+      setStaffLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadStaffProfiles();
+    api.get('/auth/me')
+      .then(({ data }) => { if (data?.user) setUser(data.user, 'nurse'); })
+      .catch(() => {});
+  }, [loadStaffProfiles]);
+
+  const openAddStaff = () => {
+    setStaffForm({ ...EMPTY_STAFF_FORM, is_on_duty: staffProfiles.length === 0 });
+    setStaffFormError('');
+    setStaffModal({ mode: 'add' });
+  };
+
+  const openEditStaff = (profile) => {
+    setStaffForm({
+      full_name: profile.full_name || '',
+      role_title: profile.role_title || 'Campus Nurse',
+      clinic_name: profile.clinic_name || 'Campus Clinic · Medical Clinic',
+      room: profile.room || 'Room 101',
+      license_number: profile.license_number || '',
+      is_on_duty: Boolean(profile.is_on_duty),
+    });
+    setStaffFormError('');
+    setStaffModal({ mode: 'edit', id: profile.id });
+  };
+
+  const closeStaffModal = () => {
+    if (!staffSaving) setStaffModal(null);
+  };
+
+  const submitStaffForm = async (e) => {
+    e.preventDefault();
+    if (staffSaving) return;
+    if (!staffForm.full_name.trim()) {
+      setStaffFormError('Nurse name is required.');
+      return;
+    }
+    setStaffSaving(true);
+    setStaffFormError('');
+    try {
+      const payload = {
+        full_name: staffForm.full_name.trim(),
+        role_title: staffForm.role_title.trim() || 'Campus Nurse',
+        clinic_name: staffForm.clinic_name.trim() || 'Campus Clinic · Medical Clinic',
+        room: staffForm.room.trim() || 'Room 101',
+        license_number: staffForm.license_number.trim() || null,
+        is_on_duty: Boolean(staffForm.is_on_duty),
+      };
+      const response = staffModal?.mode === 'edit'
+        ? await api.put(`/nurse/staff-profiles/${staffModal.id}`, payload)
+        : await api.post('/nurse/staff-profiles', payload);
+      if (Array.isArray(response.data?.profiles)) {
+        setStaffProfiles(response.data.profiles);
+      } else {
+        await loadStaffProfiles();
+      }
+      if (response.data?.user) setUser(response.data.user, 'nurse');
+      setStaffModal(null);
+      showToast(response.data?.message || (staffModal?.mode === 'edit' ? 'Nurse profile updated.' : 'Nurse profile added.'));
+    } catch (err) {
+      const firstErr = err.response?.data?.errors ? Object.values(err.response.data.errors).flat()[0] : null;
+      setStaffFormError(firstErr || err.response?.data?.message || 'Unable to save nurse profile.');
+    } finally {
+      setStaffSaving(false);
+    }
+  };
+
+  const selectOnDuty = async (profile) => {
+    if (profile.is_on_duty || staffBusyId) return;
+    setStaffBusyId(profile.id);
+    try {
+      const { data } = await api.patch(`/nurse/staff-profiles/${profile.id}/on-duty`);
+      if (Array.isArray(data?.profiles)) setStaffProfiles(data.profiles);
+      else await loadStaffProfiles();
+      if (data?.user) setUser(data.user, 'nurse');
+      showToast(data?.message || `${profile.full_name} is now on duty.`);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Unable to switch on-duty nurse.', 'error');
+    } finally {
+      setStaffBusyId('');
+    }
+  };
+
+  const deleteStaffProfile = async (profile) => {
+    if (staffBusyId || staffProfiles.length <= 1) return;
+    if (!window.confirm(`Remove ${profile.full_name} from clinic staff profiles?`)) return;
+    setStaffBusyId(profile.id);
+    try {
+      const { data } = await api.delete(`/nurse/staff-profiles/${profile.id}`);
+      if (Array.isArray(data?.profiles)) setStaffProfiles(data.profiles);
+      else await loadStaffProfiles();
+      if (data?.user) setUser(data.user, 'nurse');
+      showToast(data?.message || 'Nurse profile removed.');
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Unable to remove nurse profile.', 'error');
+    } finally {
+      setStaffBusyId('');
+    }
+  };
+
+  // Password change
   const [passwordForm, setPasswordForm] = useState({
     current_password: '',
     new_password: '',
-    new_password_confirmation: ''
+    new_password_confirmation: '',
   });
 
-  const [profile, setProfile] = useState({
-    first_name: user.first_name || '',
-    last_name: user.last_name || '',
-    email: user.email || '',
-  });
-  const [profileErrors, setProfileErrors] = useState({});
-  const baseline = useRef(user);
-  const draft = useRef(profile);
-  draft.current = profile;
-  const refreshProfile = async signal => {
-    const { data } = await api.get('/auth/me', { signal });
-    if (signal?.aborted) return;
-    const latest = data.user;
-    setUser(latest, 'nurse');
-    const dirty = ['first_name', 'last_name'].some(field => draft.current[field] !== baseline.current[field]);
-    if (!dirty) {
-      baseline.current = latest;
-      setProfile({ first_name: latest.first_name, last_name: latest.last_name, email: latest.email });
-    }
-  };
-  useNurseSync(['students'], refreshProfile);
-  useEffect(() => {
-    const controller = new AbortController();
-    refreshProfile(controller.signal).catch(() => {});
-    return () => controller.abort();
-  }, []);
-
-  // Developer Tools → Remove time Guard (whole nurse portal, clinic-wide).
+  // Developer Tools → Remove time Guard
   const timeGuardOff = useNurseTimeGuardBypass();
   const [devToolsAvailable, setDevToolsAvailable] = useState(true);
   const [showDevPassword, setShowDevPassword] = useState(false);
@@ -137,12 +288,10 @@ const NurseSettings = () => {
     if (devSaving) return;
     setDevError('');
     if (turnOn) {
-      // Removing the time guard needs the developer password.
       setShowDevPassword(true);
       return;
     }
     if (showDevPassword && !timeGuardOff) {
-      // Switching back while the password prompt is open just cancels it.
       setShowDevPassword(false);
       setDevPassword('');
       return;
@@ -150,14 +299,11 @@ const NurseSettings = () => {
     setDevSaving(true);
     try {
       const response = await updateNurseTimeGuardBypass(false);
-      setMessageType('success');
-      setMessage(response?.message || 'Time guard restored.');
+      showToast(response?.message || 'Time guard restored.');
     } catch (err) {
-      setMessageType('error');
-      setMessage(err.response?.data?.message || 'Could not restore the time guard.');
+      showToast(err.response?.data?.message || 'Could not restore the time guard.', 'error');
     } finally {
       setDevSaving(false);
-      setTimeout(() => setMessage(''), 4000);
     }
   };
 
@@ -169,9 +315,7 @@ const NurseSettings = () => {
       const response = await updateNurseTimeGuardBypass(true, devPassword);
       setShowDevPassword(false);
       setDevPassword('');
-      setMessageType('success');
-      setMessage(response?.message || 'Time guard removed.');
-      setTimeout(() => setMessage(''), 4000);
+      showToast(response?.message || 'Time guard removed.');
     } catch (err) {
       setDevError(err.response?.data?.errors?.password?.[0] || err.response?.data?.message || 'Could not remove the time guard.');
     } finally {
@@ -194,38 +338,23 @@ const NurseSettings = () => {
 
   const passwordStrength = getPasswordStrength(passwordForm.new_password);
 
-  const [notifPrefs, setNotifPrefs] = useState({
-    email_notifications: true,
-    appointment_alerts: true,
-    new_registration_alerts: true,
-  });
-
   const [systemInfo] = useState({
     version: '3.0.0',
-    lastUpdated: 'July 2026',
+    lastUpdated: 'December 2026',
     environment: 'Development',
   });
 
   const handlePasswordChange = async (e) => {
     e.preventDefault();
-
     if (passwordForm.new_password !== passwordForm.new_password_confirmation) {
-      setMessageType('error');
-      setMessage('New passwords do not match.');
-      setTimeout(() => setMessage(''), 4000);
+      showToast('New passwords do not match.', 'error');
       return;
     }
-
     if (passwordForm.new_password.length < 8) {
-      setMessageType('error');
-      setMessage('Password must be at least 8 characters.');
-      setTimeout(() => setMessage(''), 4000);
+      showToast('Password must be at least 8 characters.', 'error');
       return;
     }
-
     setLoading(true);
-    setMessage('');
-
     try {
       await api.post('/nurse/change-password', {
         email: user.email,
@@ -233,47 +362,10 @@ const NurseSettings = () => {
         new_password: passwordForm.new_password,
         new_password_confirmation: passwordForm.new_password_confirmation,
       });
-
-      setMessageType('success');
-      setMessage('Password updated successfully!');
+      showToast('Password updated successfully!');
       setPasswordForm({ current_password: '', new_password: '', new_password_confirmation: '' });
     } catch (err) {
-      setMessageType('error');
-      setMessage(err.response?.data?.message || 'Failed to update password.');
-    } finally {
-      setLoading(false);
-      setTimeout(() => setMessage(''), 4000);
-    }
-  };
-
-  const handleProfileUpdate = async (e) => {
-    e.preventDefault();
-    setMessage('');
-    const errors = {};
-    if (!profile.first_name.trim()) errors.first_name = 'First name is required.';
-    else if (profile.first_name.length > 100) errors.first_name = 'First name must be 100 characters or fewer.';
-    if (!profile.last_name.trim()) errors.last_name = 'Last name is required.';
-    else if (profile.last_name.length > 100) errors.last_name = 'Last name must be 100 characters or fewer.';
-    setProfileErrors(errors);
-    if (Object.keys(errors).length) return;
-
-    setLoading(true);
-    setMessage('');
-
-    try {
-      const response = await api.put('/nurse/profile', profile, {
-        headers: { 'If-Match': baseline.current.sync_version }
-      });
-
-      const updatedUser = response.data.data;
-      baseline.current = updatedUser;
-      setUser(updatedUser, 'nurse');
-
-      setMessageType('success');
-      setMessage('Profile updated successfully!');
-    } catch (err) {
-      setMessageType('error');
-      setMessage(err.response?.data?.message || 'Failed to update profile.');
+      showToast(err.response?.data?.message || 'Failed to update password.', 'error');
     } finally {
       setLoading(false);
     }
@@ -286,7 +378,7 @@ const NurseSettings = () => {
     try {
       await authService.logout('nurse');
       window.location.href = '/carelink-portal';
-    } catch (err) {
+    } catch {
       clearSession('nurse');
       window.location.href = '/carelink-portal';
     } finally {
@@ -294,12 +386,10 @@ const NurseSettings = () => {
     }
   };
 
-  const inputClass = "w-full border border-gray-200 dark:border-gray-600 rounded-[10px] px-4 py-3 text-sm dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-maroon-500 focus:outline-none";
-  const labelClass = "text-xs font-semibold text-gray-500 dark:text-gray-400 block mb-1.5";
-  const primaryButton = "w-full py-3 bg-maroon-800 text-white font-semibold rounded-[10px] hover:bg-maroon-900 transition flex items-center justify-center space-x-2 disabled:opacity-50";
+  const inputClass = 'w-full border border-gray-200 dark:border-gray-600 rounded-[10px] px-4 py-3 text-sm dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-maroon-500 focus:outline-none';
+  const labelClass = 'text-xs font-semibold text-gray-500 dark:text-gray-400 block mb-1.5';
+  const primaryButton = 'w-full py-3 bg-maroon-800 text-white font-semibold rounded-[10px] hover:bg-maroon-900 transition flex items-center justify-center space-x-2 disabled:opacity-50';
 
-  // Shared panel body: right column on tablet / desktop, inside the opened
-  // accordion item on mobile.
   const renderPanel = (id) => {
     if (id === 'general') {
       return (
@@ -316,20 +406,32 @@ const NurseSettings = () => {
           </div>
 
           <div className="space-y-4 border-t border-gray-100 pt-5 dark:border-gray-700">
+            <SectionTitle icon={GraduationCap}>Enrollment Period (Student Academic Updates)</SectionTitle>
+            <ToggleSwitch
+              icon={GraduationCap}
+              label="Allow Year Level & Section Updates"
+              description="Turn on during enrollment or end of school year so students can update their Year Level and Section while keeping all past health records intact."
+              checked={Boolean(generalSettings.allow_academic_updates)}
+              disabled={generalSavingKey === 'allow_academic_updates'}
+              onChange={(value) => updateGeneralSetting('allow_academic_updates', value)}
+            />
+          </div>
+
+          <div className="space-y-4 border-t border-gray-100 pt-5 dark:border-gray-700">
             <SectionTitle icon={Bell}>Notification Preferences</SectionTitle>
             <div className="space-y-3">
               {[
-                { key: 'email_notifications', icon: Mail, label: 'Email Notifications', desc: 'Receive email notifications' },
-                { key: 'appointment_alerts', icon: CalendarCheck, label: 'Appointment Alerts', desc: 'Get notified for new appointments' },
-                { key: 'new_registration_alerts', icon: UserPlus, label: 'Registration Alerts', desc: 'Get notified for new student registrations' },
+                { key: 'email_notifications', icon: Mail, label: 'Email Notifications', desc: 'Receive email notifications for clinic activity.' },
+                { key: 'appointment_alerts', icon: CalendarCheck, label: 'Appointment Alerts', desc: 'Get notified for new student appointment bookings.' },
               ].map((item) => (
                 <ToggleSwitch
                   key={item.key}
                   icon={item.icon}
                   label={item.label}
                   description={item.desc}
-                  checked={notifPrefs[item.key]}
-                  onChange={(value) => setNotifPrefs({ ...notifPrefs, [item.key]: value })}
+                  checked={Boolean(generalSettings[item.key])}
+                  disabled={generalSavingKey === item.key}
+                  onChange={(value) => updateGeneralSetting(item.key, value)}
                 />
               ))}
             </div>
@@ -340,61 +442,131 @@ const NurseSettings = () => {
 
     if (id === 'profile') {
       return (
-        <form onSubmit={handleProfileUpdate} className="space-y-4">
-          <SectionTitle icon={User}>Profile Information</SectionTitle>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className={labelClass}>First Name</label>
-              <input
-                className={inputClass}
-                type="text"
-                maxLength={100}
-                value={profile.first_name}
-                onChange={(e) => {
-                  const first_name = e.target.value.replace(/[^\p{L}\s\-'.]/gu, '');
-                  setProfile({...profile, first_name});
-                  setProfileErrors((current) => ({ ...current, first_name: '' }));
-                }}
-                placeholder="First Name"
-              />
-              {profileErrors.first_name && <p role="alert" className="mt-1 text-xs text-red-600">{profileErrors.first_name}</p>}
-            </div>
-            <div>
-              <label className={labelClass}>Last Name</label>
-              <input
-                className={inputClass}
-                type="text"
-                maxLength={100}
-                value={profile.last_name}
-                onChange={(e) => {
-                  const last_name = e.target.value.replace(/[^\p{L}\s\-'.]/gu, '');
-                  setProfile({...profile, last_name});
-                  setProfileErrors((current) => ({ ...current, last_name: '' }));
-                }}
-                placeholder="Last Name"
-              />
-              {profileErrors.last_name && <p role="alert" className="mt-1 text-xs text-red-600">{profileErrors.last_name}</p>}
-            </div>
-          </div>
+        <div className="space-y-5">
           <div>
-            <label className={labelClass}>Email Address</label>
-            <div className="relative">
-              <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-              <input
-                className="w-full cursor-not-allowed rounded-[10px] border border-gray-200 bg-gray-50 py-3 pl-10 pr-4 text-sm text-gray-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-400"
-                type="email"
-                value={profile.email}
-                disabled
-                title="Email cannot be changed"
-              />
-            </div>
-            <p className="mt-1 text-xs text-gray-400">Email cannot be changed. Contact the clinic for changes.</p>
+            <SectionTitle icon={User}>Profile Information</SectionTitle>
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              Select who is currently on duty. The selected nurse and clinic room are automatically shown on the Student Appointments page.
+            </p>
           </div>
-          <button type="submit" disabled={loading} className={primaryButton}>
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            <span>{loading ? 'Saving...' : 'Update Profile'}</span>
-          </button>
-        </form>
+
+          <div>
+            <button
+              type="button"
+              onClick={openAddStaff}
+              className={`inline-flex items-center gap-2 rounded-[10px] bg-maroon-800 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-maroon-900 ${focus}`}
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Add Nurse Profile
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+              On-Duty Clinic Staff
+            </p>
+
+            {staffLoading ? (
+              <div className="space-y-3">
+                {[0, 1].map((i) => (
+                  <div key={i} className="h-24 animate-pulse rounded-[10px] border border-gray-100 bg-gray-50 dark:border-gray-700 dark:bg-gray-700/40" />
+                ))}
+              </div>
+            ) : staffProfiles.length === 0 ? (
+              <div className="rounded-[10px] border border-dashed border-gray-200 p-6 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                No clinic staff profiles yet. Click &ldquo;Add Nurse Profile&rdquo; to add one.
+              </div>
+            ) : (
+              <div role="radiogroup" aria-label="On-duty clinic staff" className="space-y-3">
+                {staffProfiles.map((staff) => {
+                  const onDuty = Boolean(staff.is_on_duty);
+                  const busy = staffBusyId === staff.id;
+                  const locationLine = [staff.clinic_name, staff.room].filter(Boolean).join(' · ');
+                  return (
+                    <div
+                      key={staff.id}
+                      onClick={() => selectOnDuty(staff)}
+                      role="radio"
+                      aria-checked={onDuty}
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          selectOnDuty(staff);
+                        }
+                      }}
+                      className={`flex cursor-pointer flex-col gap-3 rounded-[10px] border p-4 transition sm:flex-row sm:items-center sm:justify-between ${
+                        onDuty
+                          ? 'border-maroon-800/75 bg-rose-50/40 dark:border-maroon-400/75 dark:bg-maroon-950/20'
+                          : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/50 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-gray-600'
+                      } ${busy ? 'opacity-60' : ''}`}
+                    >
+                      <div className="flex min-w-0 items-start gap-3.5">
+                        <span
+                          aria-hidden="true"
+                          className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition ${
+                            onDuty
+                              ? 'border-maroon-800 dark:border-maroon-400'
+                              : 'border-gray-300 dark:border-gray-500'
+                          }`}
+                        >
+                          {onDuty && <span className="h-2.5 w-2.5 rounded-full bg-maroon-800 dark:bg-maroon-400" />}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-bold text-gray-900 dark:text-white">{staff.full_name}</p>
+                            {onDuty && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-maroon-800 px-2.5 py-0.5 text-xs font-semibold text-white">
+                                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                                On Duty
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+                            {staff.role_title || 'Campus Nurse'}
+                            {staff.license_number ? ` · PRC Lic. No. ${staff.license_number}` : ''}
+                          </p>
+                          {locationLine && (
+                            <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                              <MapPin className="h-3.5 w-3.5 shrink-0 text-maroon-700 dark:text-maroon-400" aria-hidden="true" />
+                              <span className="truncate">{locationLine}</span>
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2 pl-8 sm:pl-0" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => openEditStaff(staff)}
+                          disabled={busy}
+                          className={`inline-flex items-center gap-1.5 rounded-[10px] border border-gray-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 ${focus}`}
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          Edit Profile
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteStaffProfile(staff)}
+                          disabled={busy || staffProfiles.length <= 1}
+                          aria-label={`Remove ${staff.full_name}`}
+                          title={staffProfiles.length <= 1 ? 'At least one profile must remain' : `Remove ${staff.full_name}`}
+                          className={`inline-flex h-8 w-8 items-center justify-center rounded-[10px] text-gray-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-red-900/20 ${focus}`}
+                        >
+                          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-[10px] border border-gray-100 bg-gray-50 px-4 py-3 text-xs text-gray-500 dark:border-gray-700 dark:bg-gray-700/50 dark:text-gray-400">
+            Account email: <strong className="font-semibold text-gray-700 dark:text-gray-200">{user.email || 'nurse@pupbc.edu.ph'}</strong>
+          </div>
+        </div>
       );
     }
 
@@ -411,7 +583,7 @@ const NurseSettings = () => {
                 className={`${inputClass} pl-10 pr-12`}
                 type={showCurrentPass ? 'text' : 'password'}
                 value={passwordForm.current_password}
-                onChange={(e) => setPasswordForm({...passwordForm, current_password: e.target.value})}
+                onChange={(e) => setPasswordForm({ ...passwordForm, current_password: e.target.value })}
                 placeholder="Enter current password"
                 required
               />
@@ -430,7 +602,7 @@ const NurseSettings = () => {
                 className={`${inputClass} pl-10 pr-12`}
                 type={showNewPass ? 'text' : 'password'}
                 value={passwordForm.new_password}
-                onChange={(e) => setPasswordForm({...passwordForm, new_password: e.target.value})}
+                onChange={(e) => setPasswordForm({ ...passwordForm, new_password: e.target.value })}
                 placeholder="Min 8 characters"
                 required
               />
@@ -442,13 +614,11 @@ const NurseSettings = () => {
             {passwordForm.new_password && (
               <div className="mt-2">
                 <div className="mb-1 flex gap-1">
-                  <div className={`h-1.5 flex-1 rounded-full ${passwordStrength.color}`}></div>
-                  <div className={`h-1.5 flex-1 rounded-full ${passwordStrength.level === 'Weak' ? 'bg-gray-200' : passwordStrength.color}`}></div>
-                  <div className={`h-1.5 flex-1 rounded-full ${['Weak', 'Fair'].includes(passwordStrength.level) ? 'bg-gray-200' : passwordStrength.color}`}></div>
+                  <div className={`h-1.5 flex-1 rounded-full ${passwordStrength.color}`} />
+                  <div className={`h-1.5 flex-1 rounded-full ${passwordStrength.level === 'Weak' ? 'bg-gray-200' : passwordStrength.color}`} />
+                  <div className={`h-1.5 flex-1 rounded-full ${['Weak', 'Fair'].includes(passwordStrength.level) ? 'bg-gray-200' : passwordStrength.color}`} />
                 </div>
-                <p className={`text-xs font-medium ${passwordStrength.textColor}`}>
-                  Strength: {passwordStrength.level}
-                </p>
+                <p className={`text-xs font-medium ${passwordStrength.textColor}`}>Strength: {passwordStrength.level}</p>
               </div>
             )}
           </div>
@@ -462,12 +632,12 @@ const NurseSettings = () => {
                   passwordForm.new_password_confirmation && passwordForm.new_password === passwordForm.new_password_confirmation
                     ? 'border-green-400 bg-green-50 dark:bg-green-900/10'
                     : passwordForm.new_password_confirmation && passwordForm.new_password !== passwordForm.new_password_confirmation
-                    ? 'border-red-400 bg-red-50 dark:bg-red-900/10'
-                    : ''
+                      ? 'border-red-400 bg-red-50 dark:bg-red-900/10'
+                      : ''
                 }`}
                 type="password"
                 value={passwordForm.new_password_confirmation}
-                onChange={(e) => setPasswordForm({...passwordForm, new_password_confirmation: e.target.value})}
+                onChange={(e) => setPasswordForm({ ...passwordForm, new_password_confirmation: e.target.value })}
                 placeholder="Re-enter new password"
                 required
               />
@@ -589,19 +759,21 @@ const NurseSettings = () => {
       );
     }
 
+    if (id === 'chatbot') {
+      return <ChatbotRemediesTab showToast={showToast} />;
+    }
+
     return null;
   };
 
   return (
     <div className="mx-auto max-w-[1440px] space-y-5">
       <NursePageTitle path="/nurse/settings" />
-
-      {/* Action results show as a floating toast */}
       <NurseToast message={message} type={messageType} onClose={() => setMessage('')} />
 
       <div className="rounded-[10px] border border-gray-100 bg-white p-4 dark:border-gray-700 dark:bg-gray-800 lg:p-6">
         <div className="grid gap-5 md:grid-cols-[220px_minmax(0,1fr)]">
-          {/* Mobile: accordion — tapping a section slides its panel open beneath it */}
+          {/* Mobile accordion */}
           <div className="space-y-2 md:hidden">
             {tabs.map((tab) => {
               const isOpen = activeTab === tab.id;
@@ -646,42 +818,159 @@ const NurseSettings = () => {
             })}
           </div>
 
-          {/* Tablet / desktop: vertical tab rail */}
+          {/* Desktop vertical tab rail */}
           <nav aria-label="Settings sections" className="hidden md:flex md:flex-col">
             {tabs.map((tab) => (
-              <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)}
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
                 aria-pressed={(activeTab || 'general') === tab.id}
                 className={`flex w-full items-center gap-3 rounded-[10px] border-b border-gray-100 px-4 py-3 text-left text-sm font-semibold transition-colors last:border-b-0 dark:border-gray-700 ${
                   activeTab === tab.id ? 'bg-maroon-800 text-white' : 'text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-700/50'
-                }`}>
+                }`}
+              >
                 <tab.icon className="h-4 w-4 shrink-0" />
                 <span>{tab.label}</span>
               </button>
             ))}
           </nav>
 
-          {/* Tablet / desktop: panel */}
-          <div className="hidden min-w-0 md:block md:border-l md:border-gray-300 md:pl-5 dark:border-gray-600">
-            {/* All panels share one grid cell, so the card keeps the height
-                of the tallest panel and switching tabs never shrinks the
-                page (which made the scroll jump like a page change). */}
-            <div className="grid">
-              {tabs.map((tab) => {
-                const shown = (activeTab || 'general') === tab.id;
-                return (
-                  <div
-                    key={tab.id}
-                    aria-hidden={!shown}
-                    className={`[grid-area:1/1] min-w-0 ${shown ? '' : 'invisible pointer-events-none'}`}
-                  >
-                    {renderPanel(tab.id)}
-                  </div>
-                );
-              })}
-            </div>
+          {/* Desktop panel */}
+          <div className="hidden min-w-0 md:block md:border-l md:border-gray-200 md:pl-6 dark:border-gray-700">
+            {(activeTab || 'general') === 'chatbot' ? (
+              renderPanel('chatbot')
+            ) : (
+              <div className="grid">
+                {tabs.filter((t) => t.id !== 'chatbot').map((tab) => {
+                  const shown = (activeTab || 'general') === tab.id;
+                  return (
+                    <div
+                      key={tab.id}
+                      aria-hidden={!shown}
+                      className={`[grid-area:1/1] min-w-0 ${shown ? '' : 'invisible pointer-events-none'}`}
+                    >
+                      {renderPanel(tab.id)}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </div>
+
+      {/* Add / Edit Nurse Staff Profile Modal */}
+      {staffModal && (
+        <ModalShell labelledBy="staff-profile-modal-title" onClose={closeStaffModal} busy={staffSaving} width="max-w-lg">
+          <header className="flex items-start gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-700 sm:px-6">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-maroon-50 text-maroon-800 dark:bg-maroon-900/20 dark:text-maroon-300">
+              <User size={20} aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 id="staff-profile-modal-title" className="font-bold text-gray-900 dark:text-white">
+                {staffModal.mode === 'edit' ? 'Edit Nurse Profile' : 'Add Nurse Profile'}
+              </h2>
+              <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+                Details shown to students when this nurse is selected as On Duty.
+              </p>
+            </div>
+            <button type="button" onClick={closeStaffModal} disabled={staffSaving} aria-label="Close" className={`rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50 dark:hover:bg-gray-700 ${focus}`}>
+              <X size={20} />
+            </button>
+          </header>
+          <form onSubmit={submitStaffForm} className="flex min-h-0 flex-col">
+            <div className="space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+              {staffFormError && (
+                <p role="alert" className="rounded-[10px] bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">
+                  {staffFormError}
+                </p>
+              )}
+              <div>
+                <label htmlFor="staff-full-name" className={labelClass}>Full Name *</label>
+                <input
+                  id="staff-full-name"
+                  className={inputClass}
+                  value={staffForm.full_name}
+                  onChange={(e) => {
+                    const full_name = e.target.value.replace(/[^\p{L}\s\-'.]/gu, '');
+                    setStaffForm(curr => ({ ...curr, full_name }));
+                    setStaffFormError('');
+                  }}
+                  placeholder="e.g. Anne Masangkay"
+                  maxLength={150}
+                  autoFocus
+                  required
+                />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="staff-role-title" className={labelClass}>Role / Title</label>
+                  <input
+                    id="staff-role-title"
+                    className={inputClass}
+                    value={staffForm.role_title}
+                    onChange={(e) => setStaffForm(curr => ({ ...curr, role_title: e.target.value }))}
+                    placeholder="Campus Nurse"
+                    maxLength={100}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="staff-license-number" className={labelClass}>PRC / Nurse License No.</label>
+                  <input
+                    id="staff-license-number"
+                    className={inputClass}
+                    value={staffForm.license_number}
+                    onChange={(e) => setStaffForm(curr => ({ ...curr, license_number: e.target.value }))}
+                    placeholder="e.g. 0847291"
+                    maxLength={64}
+                  />
+                </div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="staff-clinic-name" className={labelClass}>Clinic / Unit</label>
+                  <input
+                    id="staff-clinic-name"
+                    className={inputClass}
+                    value={staffForm.clinic_name}
+                    onChange={(e) => setStaffForm(curr => ({ ...curr, clinic_name: e.target.value }))}
+                    placeholder="Campus Clinic · Medical Clinic"
+                    maxLength={150}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="staff-room" className={labelClass}>Room</label>
+                  <input
+                    id="staff-room"
+                    className={inputClass}
+                    value={staffForm.room}
+                    onChange={(e) => setStaffForm(curr => ({ ...curr, room: e.target.value }))}
+                    placeholder="Room 101"
+                    maxLength={60}
+                  />
+                </div>
+              </div>
+              <label className="flex cursor-pointer items-center gap-2.5 rounded-[10px] border border-gray-100 p-3 text-sm dark:border-gray-700">
+                <input
+                  type="checkbox"
+                  checked={Boolean(staffForm.is_on_duty)}
+                  onChange={(e) => setStaffForm(curr => ({ ...curr, is_on_duty: e.target.checked }))}
+                  className="h-4 w-4 accent-maroon-800"
+                />
+                <span className="font-medium text-gray-700 dark:text-gray-200">Set as currently On Duty</span>
+              </label>
+            </div>
+            <footer className="flex justify-end gap-2 border-t border-gray-100 px-5 py-4 dark:border-gray-700 sm:px-6">
+              <button type="button" onClick={closeStaffModal} disabled={staffSaving} className={cancelButton}>Cancel</button>
+              <button type="submit" disabled={staffSaving} className={`inline-flex h-11 items-center gap-2 rounded-[10px] bg-maroon-800 px-5 text-sm font-semibold text-white transition hover:bg-maroon-900 disabled:opacity-60 ${focus}`}>
+                {staffSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                <span>{staffSaving ? 'Saving...' : staffModal.mode === 'edit' ? 'Save Profile' : 'Add Profile'}</span>
+              </button>
+            </footer>
+          </form>
+        </ModalShell>
+      )}
 
       {showLogoutConfirm && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" role="presentation">

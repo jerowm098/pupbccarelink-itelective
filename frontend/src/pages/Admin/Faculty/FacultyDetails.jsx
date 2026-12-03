@@ -26,7 +26,7 @@ function ContactRow({ icon: Icon, label, value, href }) {
 }
 
 export default function FacultyDetails({ id, onBack, onViewHistory, onNotify }) {
-  const [state, setState] = useState({ member: null, recent: [], count: 0, consultations: [], consultationCount: 0 });
+  const [state, setState] = useState({ member: null, recent: [], count: 0, totalUnits: 0, medicineTotals: [], consultations: [], consultationCount: 0 });
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState('');
@@ -39,7 +39,15 @@ export default function FacultyDetails({ id, onBack, onViewHistory, onNotify }) 
     try {
       const { data } = await api.get(`/nurse/faculty/${id}`, { signal });
       if (signal?.aborted || request !== requestId.current) return;
-      setState({ member: data.data, recent: data.recent_dispensings || [], count: data.dispensing_count || 0, consultations: data.consultations || [], consultationCount: data.consultation_count || 0 });
+      setState({
+        member: data.data,
+        recent: data.recent_dispensings || [],
+        count: data.dispensing_count || 0,
+        totalUnits: data.total_units_dispensed || 0,
+        medicineTotals: data.medicine_totals || [],
+        consultations: data.consultations || [],
+        consultationCount: data.consultation_count || 0,
+      });
       setMissing(false); setError('');
     } catch (err) {
       if (signal?.aborted || err.code === 'ERR_CANCELED') return;
@@ -73,7 +81,7 @@ export default function FacultyDetails({ id, onBack, onViewHistory, onNotify }) 
     </div>;
   }
 
-  const { member, recent, count, consultations, consultationCount } = state;
+  const { member, recent, count, totalUnits, medicineTotals, consultations, consultationCount } = state;
   const status = STATUSES[member.status] || STATUSES.active;
   const inactive = member.status !== 'active';
 
@@ -113,6 +121,7 @@ export default function FacultyDetails({ id, onBack, onViewHistory, onNotify }) 
           <div className="flex items-center justify-between gap-3"><dt className="text-gray-500 dark:text-gray-400">Added</dt><dd className="font-medium">{dayLabel(member.created_at) || '—'}</dd></div>
           <div className="flex items-center justify-between gap-3"><dt className="text-gray-500 dark:text-gray-400">Consultations</dt><dd className="font-medium tabular-nums">{consultationCount}</dd></div>
           <div className="flex items-center justify-between gap-3"><dt className="text-gray-500 dark:text-gray-400">Times dispensed</dt><dd className="font-medium tabular-nums">{count}</dd></div>
+          <div className="flex items-center justify-between gap-3"><dt className="text-gray-500 dark:text-gray-400">Total medicine units dispensed</dt><dd className="font-semibold text-maroon-800 dark:text-maroon-300 tabular-nums">{totalUnits}</dd></div>
           {inactive && <p className="rounded-[10px] bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">Inactive faculty cannot be consulted or given medicine. Edit them in the directory to make them active.</p>}
         </dl>
       </section>
@@ -138,6 +147,35 @@ export default function FacultyDetails({ id, onBack, onViewHistory, onNotify }) 
         </ul>
       )}
     </section>
+
+    {medicineTotals.length > 0 && (
+      <section aria-label="Medicine count breakdown" className="rounded-[10px] border border-gray-100 bg-white dark:border-gray-700 dark:bg-gray-800">
+        <div className="flex items-center justify-between gap-3 px-5 py-4">
+          <h3 className="text-sm font-bold">Medicine Count Breakdown</h3>
+          <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 tabular-nums">{totalUnits} total {totalUnits === 1 ? 'unit' : 'units'}</span>
+        </div>
+        <div className="overflow-x-auto border-t border-gray-100 dark:border-gray-700">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-gray-50 text-xs font-semibold text-gray-600 dark:bg-gray-900/40 dark:text-gray-300">
+              <tr>
+                <th scope="col" className="px-5 py-2.5">Medicine</th>
+                <th scope="col" className="px-5 py-2.5 text-right">Times Dispensed</th>
+                <th scope="col" className="px-5 py-2.5 text-right">Total Dispensed</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+              {medicineTotals.map(item => (
+                <tr key={`${item.medicine_id}-${item.unit}`}>
+                  <td className="px-5 py-3 font-medium">{item.medicine_name}</td>
+                  <td className="px-5 py-3 text-right tabular-nums text-gray-600 dark:text-gray-300">{item.times_dispensed}</td>
+                  <td className="px-5 py-3 text-right font-semibold tabular-nums">{item.total_quantity} {item.unit}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )}
 
     <section aria-label="Recent dispensing" className="rounded-[10px] border border-gray-100 bg-white dark:border-gray-700 dark:bg-gray-800">
       <div className="flex items-center justify-between gap-3 px-5 py-4">

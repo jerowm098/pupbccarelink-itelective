@@ -39,7 +39,13 @@ class Masterlist
 
     public static function required(): bool
     {
-        return Schema::hasTable('student_masterlist');
+        if (!Schema::hasTable('student_masterlist') || !Schema::hasTable('clinic_settings')) {
+            return false;
+        }
+
+        return DB::table('clinic_settings')
+            ->where('key', self::SETTING_KEY)
+            ->value('value') === '1';
     }
 
     public static function setRequired(bool $on, ?string $userId): void
@@ -107,7 +113,9 @@ class Masterlist
      */
     public static function idStatus(string $studentId): string
     {
-        if (!Schema::hasTable('student_masterlist') || !self::required()) return 'unchecked';
+        if (!Schema::hasTable('student_masterlist') || !self::required()) {
+            return \App\Models\User::withTrashed()->where('student_id', $studentId)->exists() ? 'registered' : 'unchecked';
+        }
         $periods = self::activePeriodIds();
         $found = $periods && DB::table('student_masterlist')
             ->whereIn('academic_period_id', $periods)

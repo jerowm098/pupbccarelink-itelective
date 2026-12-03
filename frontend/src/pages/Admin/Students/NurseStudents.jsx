@@ -1,23 +1,19 @@
 import { useEffect, useState, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { IdCard, ListChecks } from 'lucide-react';
-import MasterlistPanel from '../Academic/MasterlistPanel';
+import { Archive, IdCard, RotateCcw, Trash2, X } from 'lucide-react';
 import NursePageTitle from '../../../components/NursePageTitle';
 import { NurseToast } from '../../../components/NurseFeedback';
 import NurseListCard, { CountChip } from '../../../components/NurseListCard';
 import api from '../../../services/api';
 import useNurseSync from '../../../hooks/useNurseSync';
 import { StudentDirectory, StudentFilters, Pagination } from './StudentDirectory';
-import { StudentDetailsModal, ArchiveStudentModal, DeleteStudentModal, EmergencyModal } from './StudentDetailsModal';
-import { appliedDirectoryFilters, directoryDefaultFilters, nextDirectoryFilters, secondary } from './directoryOptions';
+import { StudentDetailsModal, ArchiveStudentModal, RestoreStudentModal, DeleteStudentModal, EmergencyModal } from './StudentDetailsModal';
+import { appliedDirectoryFilters, directoryDefaultFilters, nextDirectoryFilters, secondary, focus } from './directoryOptions';
 import { archiveReasonError } from './archiveReason';
 
 const emptyEmergency = { incident_datetime: '', reason: '', symptoms: '', assessment: '', intervention: '', disposition: '', notes: '' };
 export default function NurseStudents() {
-  const [params, setParams] = useSearchParams();
-  // Inner tabs: Student Directory (registered students) and Masterlist (the school's list of enrolled students).
-  const tabView = params.get('tab') === 'masterlist' ? 'masterlist' : 'directory';
-  const chooseView = id => setParams(id === 'masterlist' ? { tab: 'masterlist' } : {}, { replace: true });
+  const [params] = useSearchParams();
   const [filters, setFilters] = useState(directoryDefaultFilters);
   const [page, setPage] = useState(1);
   const [meta, setMeta] = useState({ total: 0, last_page: 1, from: 0, to: 0 });
@@ -45,11 +41,90 @@ export default function NurseStudents() {
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteError, setDeleteError] = useState('');
   const [deleting, setDeleting] = useState(false);
-  const [deleteNotice, setDeleteNotice] = useState('');
+  const [toast, setToast] = useState({ message: '', type: 'success' });
+
+  // Batch selection state (supports per-row picks or all students matching the active filter).
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [selectAllMatching, setSelectAllMatching] = useState(false);
+  const [excludedIds, setExcludedIds] = useState(() => new Set());
+  const [bulkArchiveOpen, setBulkArchiveOpen] = useState(false);
+  const [bulkRestoreOpen, setBulkRestoreOpen] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkSaving, setBulkSaving] = useState(false);
+
   const filtered = appliedDirectoryFilters(filters).length > 0;
   const listRequest = useRef(0);
   const detailRequest = useRef(0);
   const archiveSubmitting = useRef(false);
+
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+    setSelectAllMatching(false);
+    setExcludedIds(new Set());
+  };
+
+  const isRowSelected = id => (selectAllMatching ? !excludedIds.has(id) : selectedIds.has(id));
+  const selectedCount = selectAllMatching
+    ? Math.max(0, (meta.total || 0) - excludedIds.size)
+    : selectedIds.size;
+  const pageIds = students.map(s => s.id);
+  const allPageSelected = pageIds.length > 0 && pageIds.every(isRowSelected);
+  const somePageSelected = pageIds.some(isRowSelected);
+
+  const toggleOne = id => {
+    if (selectAllMatching) {
+      setExcludedIds(prev => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+      return;
+    }
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const togglePage = () => {
+    if (allPageSelected) {
+      if (selectAllMatching) {
+        setExcludedIds(prev => {
+          const next = new Set(prev);
+          pageIds.forEach(id => next.add(id));
+          return next;
+        });
+      } else {
+        setSelectedIds(prev => {
+          const next = new Set(prev);
+          pageIds.forEach(id => next.delete(id));
+          return next;
+        });
+      }
+      return;
+    }
+    if (selectAllMatching) {
+      setExcludedIds(prev => {
+        const next = new Set(prev);
+        pageIds.forEach(id => next.delete(id));
+        return next;
+      });
+    } else {
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        pageIds.forEach(id => next.add(id));
+        return next;
+      });
+    }
+  };
+
+  const buildBulkPayload = () => (selectAllMatching
+    ? { select_all_matching: true, filters, excluded_ids: [...excludedIds] }
+    : { student_ids: [...selectedIds] });
+
   useNurseSync(['students', 'academic', 'appointments', 'consultations'], async signal => {
     const listId = ++listRequest.current;
     const list = await api.get('/nurse/students', { params: { ...filters, page }, signal });
@@ -103,8 +178,8 @@ export default function NurseStudents() {
     return () => controller.abort();
   }, [selectedId, refresh]);
 
-  const changeFilter = (key, value) => { setFilters(previous => nextDirectoryFilters(previous, key, value)); setPage(1); };
-  const clearFilters = () => { setFilters({ ...directoryDefaultFilters }); setPage(1); };
+  const changeFilter = (key, value) => { setFilters(previous => nextDirectoryFilters(previous, key, value)); setPage(1); clearSelection(); };
+  const clearFilters = () => { setFilters({ ...directoryDefaultFilters }); setPage(1); clearSelection(); };
   const submitEmergency = async event => {
     event.preventDefault(); if (saving) return; setSaving(true); setEmergencyError('');
     try { await api.post('/nurse/emergency-encounters', { ...emergency, student_id: selectedId }); setEmergencyOpen(false); setEmergency(emptyEmergency); setTab('Clinic History'); setRefresh(value => value + 1); }
@@ -154,7 +229,7 @@ export default function NurseStudents() {
       const { data } = await api.delete(`/nurse/students/${deleteTarget.id}`, { data: { password: deletePassword } });
       if (selectedId === deleteTarget.id) setSelectedId(null);
       setDeleteTarget(null); setDeletePassword('');
-      setDeleteNotice(data?.message || 'Student deleted.');
+      setToast({ message: data?.message || 'Student deleted.', type: 'success' });
       setListRefresh(value => value + 1);
     } catch (err) {
       const passwordErrors = err.response?.data?.errors?.password;
@@ -163,39 +238,143 @@ export default function NurseStudents() {
         || 'Unable to delete student. Please try again.');
     } finally { setDeleting(false); }
   };
+
+  // Batch Archive / Restore / Delete handlers.
+  const openBulkArchive = () => { setArchiveReason(''); setArchiveError(''); setBulkArchiveOpen(true); };
+  const closeBulkArchive = () => { if (!bulkSaving) { setBulkArchiveOpen(false); setArchiveReason(''); setArchiveError(''); } };
+  const submitBulkArchive = async event => {
+    event.preventDefault();
+    if (bulkSaving || selectedCount === 0) return;
+    const errText = archiveReasonError(archiveReason);
+    if (errText) { setArchiveError(errText); return; }
+    setBulkSaving(true); setArchiveError('');
+    try {
+      const { data } = await api.post('/nurse/students/bulk-archive', {
+        ...buildBulkPayload(),
+        reason: archiveReason.trim(),
+      });
+      setBulkArchiveOpen(false); setArchiveReason('');
+      clearSelection();
+      setToast({ message: data?.message || 'Students archived.', type: 'success' });
+      setListRefresh(value => value + 1);
+    } catch (err) {
+      const reasonErrors = err.response?.status === 422 ? err.response.data?.errors?.reason : null;
+      const reasonErr = Array.isArray(reasonErrors) ? reasonErrors[0] : reasonErrors;
+      if (reasonErr) setArchiveError(reasonErr);
+      else {
+        setBulkArchiveOpen(false);
+        setToast({ message: err.response?.data?.message || 'Unable to archive selected students.', type: 'error' });
+      }
+    } finally { setBulkSaving(false); }
+  };
+
+  const submitBulkRestore = async () => {
+    if (bulkSaving || selectedCount === 0) return;
+    setBulkSaving(true);
+    try {
+      const { data } = await api.post('/nurse/students/bulk-restore', buildBulkPayload());
+      setBulkRestoreOpen(false);
+      clearSelection();
+      setToast({ message: data?.message || 'Students restored.', type: 'success' });
+      setListRefresh(value => value + 1);
+    } catch (err) {
+      setBulkRestoreOpen(false);
+      setToast({ message: err.response?.data?.message || 'Unable to restore selected students.', type: 'error' });
+    } finally { setBulkSaving(false); }
+  };
+
+  const openBulkDelete = () => { setDeletePassword(''); setDeleteError(''); setBulkDeleteOpen(true); };
+  const closeBulkDelete = () => { if (!bulkSaving) { setBulkDeleteOpen(false); setDeletePassword(''); setDeleteError(''); } };
+  const submitBulkDelete = async event => {
+    event.preventDefault();
+    if (bulkSaving || selectedCount === 0) return;
+    if (!deletePassword) { setDeleteError('Enter the admin password.'); return; }
+    setBulkSaving(true); setDeleteError('');
+    try {
+      const { data } = await api.post('/nurse/students/bulk-delete', {
+        ...buildBulkPayload(),
+        password: deletePassword,
+      });
+      setBulkDeleteOpen(false); setDeletePassword('');
+      if (selectedId && isRowSelected(selectedId)) setSelectedId(null);
+      clearSelection();
+      setToast({ message: data?.message || 'Selected students deleted.', type: 'success' });
+      setListRefresh(value => value + 1);
+    } catch (err) {
+      const passwordErrors = err.response?.data?.errors?.password;
+      setDeleteError((Array.isArray(passwordErrors) ? passwordErrors[0] : passwordErrors)
+        || (err.response?.status === 429 ? 'Too many tries. Please wait a minute and try again.' : err.response?.data?.message)
+        || 'Unable to delete selected students. Please try again.');
+    } finally { setBulkSaving(false); }
+  };
+
   const close = () => { setSelectedId(null); setEmergencyOpen(false); setEmergency(emptyEmergency); resetArchive(); setDetailError(''); setEmergencyError(''); };
+  const isArchivedFilter = filters.status === 'archived';
+  const showSelectAllBanner = !loading && allPageSelected && meta.total > students.length && !selectAllMatching;
 
   return <div className="mx-auto max-w-[1440px] space-y-5 text-gray-900 dark:text-gray-100">
     <NursePageTitle path="/nurse/students" />
-    {/* Delete result shows as a floating toast */}
-    <NurseToast message={deleteNotice} type="success" onClose={() => setDeleteNotice('')} />
-    <section aria-label="Students view" className="rounded-[10px] border border-gray-100 bg-white p-3 dark:border-gray-700 dark:bg-gray-800 lg:px-4">
-      <div role="tablist" aria-label="Students view" className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        {[['directory', 'Student Directory', IdCard], ['masterlist', 'Masterlist', ListChecks]].map(([id, title, Icon]) => (
-          <button key={id} type="button" role="tab" id={`students-tab-${id}`} aria-selected={tabView === id} aria-controls={`students-panel-${id}`} onClick={() => chooseView(id)}
-            className={`flex w-full items-center gap-2 rounded-[10px] border px-4 py-2.5 text-sm font-semibold transition sm:inline-flex sm:w-auto ${tabView === id
-              ? 'border-maroon-800 bg-maroon-800 text-white'
-              : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-900/30'}`}>
-            <Icon className="h-4 w-4" aria-hidden="true" />{title}
-          </button>
-        ))}
-      </div>
-    </section>
-    {tabView === 'masterlist' ? <div role="tabpanel" id="students-panel-masterlist" aria-labelledby="students-tab-masterlist"><MasterlistPanel /></div> : <div role="tabpanel" id="students-panel-directory" aria-labelledby="students-tab-directory">
+    {/* Batch & single action result toast */}
+    <NurseToast message={toast.message} type={toast.type} onClose={() => setToast({ message: '', type: 'success' })} />
     <NurseListCard
       aria-label="Student directory"
       aria-busy={loading}
       icon={IdCard}
       title={<>Student directory<CountChip>{loading ? '…' : listError ? '—' : meta.total.toLocaleString()}</CountChip></>}
-      description={`${filtered ? 'Students matching your filters, sorted' : 'Registered students, sorted'} by last name, A–Z. Open a student to see their health record.`}
+      description={`${filtered ? 'Students matching your filters, sorted' : 'Registered students, sorted'} by last name, A–Z. Select checkboxes for batch archive, restore, or delete.`}
       toolbar={<StudentFilters embedded filters={filters} onChange={changeFilter} onClear={clearFilters} dateLabel="Registered" />}
     >
-      {listError ? <div role="alert" className="space-y-3 p-8 text-center"><p className="text-sm text-red-600">{listError}</p><button className={secondary} onClick={() => setListRefresh(value => value + 1)}>Try again</button></div> : <><StudentDirectory students={students} loading={loading} filtered={filtered} onClear={clearFilters} onView={id => { setSelectedId(id); setTab('Overview'); }} onDelete={openDelete} /><Pagination meta={meta} page={page} onPage={setPage} loading={loading} summary="pages" /></>}
+      {selectedCount > 0 && (
+        <div role="region" aria-label="Batch student actions" className="flex flex-wrap items-center justify-between gap-3 border-b border-maroon-200 bg-maroon-50/80 px-4 py-3 text-sm dark:border-maroon-900/50 dark:bg-maroon-950/30">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-maroon-900 dark:text-maroon-200">
+              {selectedCount.toLocaleString()} {selectedCount === 1 ? 'student' : 'students'} selected
+            </span>
+            {selectAllMatching && (
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-maroon-800 ring-1 ring-maroon-200 dark:bg-gray-800 dark:text-maroon-300 dark:ring-maroon-800">
+                All matching filter
+              </span>
+            )}
+            <button type="button" onClick={clearSelection} className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-gray-600 hover:bg-white/70 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 ${focus}`}>
+              <X size={13} aria-hidden="true" />Clear
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {isArchivedFilter ? (
+              <button type="button" onClick={() => setBulkRestoreOpen(true)} className={`inline-flex items-center gap-1.5 rounded-[10px] bg-maroon-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-maroon-900 ${focus}`}>
+                <RotateCcw size={14} aria-hidden="true" />Restore Selected
+              </button>
+            ) : (
+              <button type="button" onClick={openBulkArchive} className={`inline-flex items-center gap-1.5 rounded-[10px] bg-maroon-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-maroon-900 ${focus}`}>
+                <Archive size={14} aria-hidden="true" />Archive Selected
+              </button>
+            )}
+            <button type="button" onClick={openBulkDelete} className={`inline-flex items-center gap-1.5 rounded-[10px] border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/50 dark:bg-gray-800 dark:text-red-300 dark:hover:bg-red-950/40 ${focus}`}>
+              <Trash2 size={14} aria-hidden="true" />Delete Selected
+            </button>
+          </div>
+        </div>
+      )}
+      {showSelectAllBanner && (
+        <div className="flex flex-wrap items-center justify-center gap-2 border-b border-gray-200 bg-gray-50 px-4 py-2 text-xs text-gray-600 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-300">
+          <span>All {students.length} students on this page are selected.</span>
+          <button
+            type="button"
+            onClick={() => { setSelectAllMatching(true); setExcludedIds(new Set()); }}
+            className={`font-semibold text-maroon-800 underline underline-offset-2 hover:text-maroon-900 dark:text-maroon-300 ${focus}`}
+          >
+            Select all {meta.total.toLocaleString()} students matching this filter
+          </button>
+        </div>
+      )}
+      {listError ? <div role="alert" className="space-y-3 p-8 text-center"><p className="text-sm text-red-600">{listError}</p><button className={secondary} onClick={() => setListRefresh(value => value + 1)}>Try again</button></div> : <><StudentDirectory students={students} loading={loading} filtered={filtered} onClear={clearFilters} onView={id => { setSelectedId(id); setTab('Overview'); }} onDelete={openDelete} selectable isSelected={isRowSelected} allPageSelected={allPageSelected} somePageSelected={somePageSelected} onToggleOne={toggleOne} onTogglePage={togglePage} /><Pagination meta={meta} page={page} onPage={setPage} loading={loading} summary="pages" /></>}
     </NurseListCard>
-    </div>}
-    {selectedId && <StudentDetailsModal student={selected} loading={detailLoading} error={detailError} appointments={appointments} history={history} tab={tab} onTab={setTab} onClose={close} emergencyOpen={emergencyOpen} archiveOpen={archiveOpen} onEmergency={() => { setEmergencyError(''); setEmergencyOpen(true); }} onArchive={openArchive} onRestore={restoreStudent} statusSaving={statusSaving} />}
+    {selectedId && <StudentDetailsModal student={selected} loading={detailLoading} error={detailError} appointments={appointments} history={history} tab={tab} onTab={setTab} onClose={close} emergencyOpen={emergencyOpen} archiveOpen={archiveOpen} onEmergency={() => { setEmergencyError(''); setEmergencyOpen(true); }} onArchive={openArchive} onRestore={restoreStudent} onMedicalRecordSaved={() => setRefresh(value => value + 1)} statusSaving={statusSaving} />}
     {archiveOpen && selectedId && <ArchiveStudentModal reason={archiveReason} reasonError={archiveError} onReasonChange={value => { setArchiveReason(value); setArchiveError(''); }} onSubmit={archiveStudent} onClose={closeArchive} saving={statusSaving} />}
+    {bulkArchiveOpen && <ArchiveStudentModal count={selectedCount} reason={archiveReason} reasonError={archiveError} onReasonChange={value => { setArchiveReason(value); setArchiveError(''); }} onSubmit={submitBulkArchive} onClose={closeBulkArchive} saving={bulkSaving} />}
+    {bulkRestoreOpen && <RestoreStudentModal count={selectedCount} onConfirm={submitBulkRestore} onClose={() => { if (!bulkSaving) setBulkRestoreOpen(false); }} saving={bulkSaving} />}
     {deleteTarget && <DeleteStudentModal student={deleteTarget} password={deletePassword} error={deleteError} onPasswordChange={value => { setDeletePassword(value); setDeleteError(''); }} onSubmit={deleteStudent} onClose={closeDelete} saving={deleting} />}
+    {bulkDeleteOpen && <DeleteStudentModal count={selectedCount} password={deletePassword} error={deleteError} onPasswordChange={value => { setDeletePassword(value); setDeleteError(''); }} onSubmit={submitBulkDelete} onClose={closeBulkDelete} saving={bulkSaving} />}
     {emergencyOpen && selectedId && <EmergencyModal emergency={emergency} onChange={(field, value) => setEmergency(previous => ({ ...previous, [field]: value }))} onSubmit={submitEmergency} onClose={() => setEmergencyOpen(false)} saving={saving} error={emergencyError} />}
   </div>;
 }

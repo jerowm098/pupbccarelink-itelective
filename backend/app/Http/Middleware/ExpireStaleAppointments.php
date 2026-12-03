@@ -3,7 +3,9 @@
 namespace App\Http\Middleware;
 
 use App\Services\AppointmentExpiry;
+use App\Services\AppointmentReminder;
 use Closure;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 class ExpireStaleAppointments
@@ -23,6 +25,15 @@ class ExpireStaleAppointments
             app(AppointmentExpiry::class)->run();
         } catch (\Throwable $e) {
             Log::error('Lazy appointment expiry failed.', ['exception_class' => get_class($e)]);
+        }
+
+        // Request-triggered reminder fallback for environments without a cron worker.
+        if (Cache::add('appointments_reminder_last_run', 1, 300)) {
+            try {
+                app(AppointmentReminder::class)->run();
+            } catch (\Throwable $e) {
+                Log::error('Lazy appointment reminder failed.', ['exception_class' => get_class($e)]);
+            }
         }
 
         return $next($request);

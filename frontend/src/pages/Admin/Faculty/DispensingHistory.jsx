@@ -19,6 +19,7 @@ export default function DispensingHistory({ faculty, facultyId, onFacultyId }) {
   const [range, setRange] = useState(() => currentMonth());
   const [rows, setRows] = useState([]);
   const [meta, setMeta] = useState({ total: 0, last_page: 1, from: 0, to: 0 });
+  const [summary, setSummary] = useState({ total_records: 0, total_quantity: 0 });
   const [page, setPage] = useState(1);
   const [initial, setInitial] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -41,6 +42,7 @@ export default function DispensingHistory({ faculty, facultyId, onFacultyId }) {
       if (list.last_page && page > list.last_page) { setPage(list.last_page); return; }
       setRows(list.data || []);
       setMeta({ total: list.total ?? 0, last_page: list.last_page || 1, from: list.from || 0, to: list.to || 0 });
+      setSummary(data.summary || { total_records: list.total ?? 0, total_quantity: 0 });
       setError('');
     } catch (err) {
       if (signal?.aborted || err.code === 'ERR_CANCELED') return;
@@ -65,7 +67,14 @@ export default function DispensingHistory({ faculty, facultyId, onFacultyId }) {
     <div className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between lg:p-5">
       <div className="min-w-0">
         <h2 className="text-lg font-bold">Dispensing History</h2>
-        <p className="text-sm text-gray-500 dark:text-gray-400">All medicines dispensed to faculty members</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          All medicines dispensed to faculty members
+          {!initial && !backwards && (
+            <span className="ml-2 inline-flex items-center rounded-full bg-maroon-50 px-2.5 py-0.5 text-xs font-semibold text-maroon-800 dark:bg-maroon-900/30 dark:text-maroon-300 tabular-nums">
+              {summary.total_quantity} total {summary.total_quantity === 1 ? 'unit' : 'units'} ({summary.total_records} {summary.total_records === 1 ? 'release' : 'releases'})
+            </span>
+          )}
+        </p>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)] lg:flex lg:items-center">
         <div role="group" aria-label="Date range" className={`${control} flex items-center gap-2 px-3`}>

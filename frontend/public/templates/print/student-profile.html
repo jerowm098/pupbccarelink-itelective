@@ -8,7 +8,7 @@
   <div class="field short"><span class="label">Student ID:</span><span class="value">{{student_id}}</span></div>
 </div>
 <div class="row">
-  <div class="field"><span class="label">Course &amp; Year:</span><span class="value">{{student_program}}</span></div>
+  <div class="field"><span class="label">Program, Year &amp; Section:</span><span class="value">{{student_program}}</span></div>
   <div class="field short"><span class="label">Age:</span><span class="value">{{student_age}}</span></div>
 </div>
 <div class="row">
@@ -25,7 +25,10 @@
 
 {{{health_sections}}}
 
-<div class="sign">{{#signature_block}}{{{signature_block}}}{{/signature_block}}{{^signature_block}}<div><strong>{{staff_name}}</strong><small>{{staff_role}}</small><small class="lic">Lic. No. <span class="fill"></span></small></div>{{/signature_block}}</div>
+<h2>Completed Clinic Visits &amp; Encounters ({{history_count}})</h2>
+{{{history_sections}}}
+
+<div class="sign">{{#signature_block}}{{{signature_block}}}{{/signature_block}}{{^signature_block}}<div><strong>{{staff_name}}</strong><small>{{staff_role}}</small>{{#staff_license}}<small class="lic">Lic. No. {{staff_license}}</small>{{/staff_license}}{{^staff_license}}<small class="lic">Lic. No. <span class="fill"></span></small>{{/staff_license}}</div>{{/signature_block}}</div>
 
 <div class="privacy">
   <strong>Data Privacy Notice</strong>

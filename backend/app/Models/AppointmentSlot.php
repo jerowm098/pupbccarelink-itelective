@@ -45,18 +45,21 @@ class AppointmentSlot extends Model
         'date' => 'date:Y-m-d',
     ];
 
-    public static function getAvailableSlots($date): array
+    public static function getAvailableSlots($date, ?string $excludeAppointmentId = null, ?bool $bypassTimeGuard = null): array
     {
         $date = self::normalizeDate($date);
+        $bypass = $bypassTimeGuard ?? TimeGuard::bypassed();
 
-        if (self::isClosed($date)) {
+        if (self::isClosed($date, $bypass)) {
             return [];
         }
 
         $slots = [];
         // One round trip for all 16 slots. Booking still revalidates under ClinicQueue's lock.
-        $bookings = Appointment::where('appointment_date', $date)
+        $bookings = Appointment::whereDate('appointment_date', $date)
             ->whereIn('status', ['pending', 'approved'])
+            ->where(fn ($q) => $q->where('no_show', false)->orWhereNull('no_show'))
+            ->when($excludeAppointmentId, fn ($q) => $q->where('id', '!=', $excludeAppointmentId))
             ->selectRaw('time_slot, COUNT(*) AS booked')
             ->groupBy('time_slot')->pluck('booked', 'time_slot');
 
@@ -65,7 +68,8 @@ class AppointmentSlot extends Model
 
             $isPast = self::isPastSlot(
                 $date,
-                $time
+                $time,
+                $bypass
             );
 
             /*
@@ -198,11 +202,12 @@ class AppointmentSlot extends Model
     }
 
     /**
-     * Sunday closure, unless the student's Developer Tools time guard is off.
+     * Sunday closure, unless the Developer Tools time guard is off.
      */
-    public static function isClosed($date): bool
+    public static function isClosed($date, ?bool $bypassTimeGuard = null): bool
     {
-        return self::isSunday($date) && !TimeGuard::bypassed();
+        $bypass = $bypassTimeGuard ?? TimeGuard::bypassed();
+        return self::isSunday($date) && !$bypass;
     }
 
     public static function isSunday(
@@ -221,10 +226,11 @@ class AppointmentSlot extends Model
 
     private static function isPastSlot(
         $date,
-        $timeSlot
+        $timeSlot,
+        ?bool $bypassTimeGuard = null
     ): bool {
         // Developer Tools → Remove time Guard: past slots stay bookable.
-        if (TimeGuard::bypassed()) {
+        if ($bypassTimeGuard ?? TimeGuard::bypassed()) {
             return false;
         }
 
@@ -252,7 +258,7 @@ class AppointmentSlot extends Model
         string $date,
         string $timeSlot
     ) {
-        return Appointment::where(
+        return Appointment::whereDate(
             'appointment_date',
             $date
         )
@@ -266,7 +272,8 @@ class AppointmentSlot extends Model
                     'pending',
                     'approved',
                 ]
-            );
+            )
+            ->where(fn ($q) => $q->where('no_show', false)->orWhereNull('no_show'));
     }
 
     private static function normalizeDate(

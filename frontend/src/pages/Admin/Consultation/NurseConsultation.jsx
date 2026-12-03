@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { ClipboardList, ListOrdered, Stethoscope, Users } from 'lucide-react';
+import { ClipboardList, ListOrdered, Stethoscope, Users, X } from 'lucide-react';
 import api from '../../../services/api';
 import NursePageSkeleton from '../../../components/NursePageSkeleton';
 import NursePageTitle from '../../../components/NursePageTitle';
 import NurseListCard, { CountChip } from '../../../components/NurseListCard';
 import useNurseSync from '../../../hooks/useNurseSync';
 import { NurseNoticeModal, NurseToast } from '../../../components/NurseFeedback';
+import { ModalShell } from '../Academic/AcademicFormModal';
+import { focus } from '../Students/directoryOptions';
 import ConsultationVisit from './ConsultationVisit';
 import BatchRelease from './BatchRelease';
 import NurseRecords from '../Records/NurseRecords';
@@ -23,9 +25,18 @@ const NurseConsultation = () => {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const visitId = params.get('visit');
-  // Inner tabs of the consultation page: Individual Release (the patients being seen) and Batch Release (a Medical Clearance for a group).
-  const tab = params.get('tab') === 'batch' ? 'batch' : 'individual';
-  const chooseTab = id => setParams(id === 'batch' ? { tab: 'batch' } : {}, { replace: true });
+  const [batchOpen, setBatchOpen] = useState(() => params.get('tab') === 'batch');
+  const openBatchModal = () => setBatchOpen(true);
+  const closeBatchModal = () => {
+    setBatchOpen(false);
+    if (params.get('tab') === 'batch' || params.get('view') || params.get('doc')) {
+      const next = new URLSearchParams(params);
+      next.delete('tab');
+      next.delete('view');
+      next.delete('doc');
+      setParams(next, { replace: true });
+    }
+  };
 
   const [rows, setRows] = useState([]);
   const [pageLoading, setPageLoading] = useState(true);
@@ -148,7 +159,7 @@ const NurseConsultation = () => {
     <div className="mx-auto max-w-[1440px] space-y-5">
       <NursePageTitle path="/nurse/consultation" />
       {toast}
-      {/* The way back to the queue, in its own card above the list. */}
+      {/* Quick bar: queue shortcut + Batch Release modal trigger. */}
       <section aria-labelledby="queue-shortcut-title"
         className="flex flex-col gap-3 rounded-[10px] border border-gray-100 bg-white p-4 sm:flex-row sm:items-center sm:justify-between lg:px-6 dark:border-gray-700 dark:bg-gray-800">
         <div className="flex min-w-0 items-start gap-3">
@@ -158,50 +169,32 @@ const NurseConsultation = () => {
           <div className="min-w-0">
             <h2 id="queue-shortcut-title" className="font-bold text-gray-900 dark:text-white">Clinic Queue</h2>
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              Call the next student here. {waiting === 0 ? 'No one is waiting right now.' : `${waiting} student${waiting === 1 ? ' is' : 's are'} waiting.`}
+              Call the next student from the queue or release group clinic documents. {waiting === 0 ? 'No one is waiting right now.' : `${waiting} student${waiting === 1 ? ' is' : 's are'} waiting.`}
             </p>
           </div>
         </div>
-        <Link to="/nurse/queue"
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-maroon-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-maroon-900">
-          Go to Queue
-        </Link>
-      </section>
-
-
-      {/* Inner tabs: Individual Release is the consultation of a patient being seen; Batch Release is a Medical Clearance for a group. */}
-      <section aria-label="Release type" className="rounded-[10px] border border-gray-100 bg-white p-3 dark:border-gray-700 dark:bg-gray-800 lg:px-4">
-      <div role="tablist" aria-label="Release type" className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        {[['individual', 'Individual Release', Stethoscope], ['batch', 'Batch Release', Users]].map(([id, title, Icon]) => (
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
-            key={id}
             type="button"
-            role="tab"
-            id={`consultation-tab-${id}`}
-            aria-selected={tab === id}
-            aria-controls={`consultation-panel-${id}`}
-            onClick={() => chooseTab(id)}
-            className={`flex w-full items-center gap-2 rounded-[10px] border px-4 py-2.5 text-sm font-semibold transition sm:inline-flex sm:w-auto ${
-              tab === id
-                ? 'border-maroon-800 bg-maroon-800 text-white'
-                : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-900/30'}`}
+            onClick={openBatchModal}
+            className={`inline-flex items-center justify-center gap-2 rounded-[10px] border border-maroon-200 bg-white px-4 py-2 text-sm font-semibold text-maroon-800 transition hover:bg-maroon-50 dark:border-maroon-800 dark:bg-transparent dark:text-maroon-300 dark:hover:bg-maroon-900/20 ${focus}`}
           >
-            <Icon className="h-4 w-4" aria-hidden="true" />
-            {title}
+            <Users className="h-4 w-4" aria-hidden="true" />
+            Batch Release
           </button>
-        ))}
-      </div>
+          <Link to="/nurse/queue"
+            className={`inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-maroon-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-maroon-900 ${focus}`}>
+            Go to Queue
+          </Link>
+        </div>
       </section>
 
-      {tab === 'batch' ? (
-        <div role="tabpanel" id="consultation-panel-batch" aria-labelledby="consultation-tab-batch"><BatchRelease /></div>
-      ) : (
-      <div role="tabpanel" id="consultation-panel-individual" aria-labelledby="consultation-tab-individual" className="space-y-5">
+      <div className="space-y-5">
       <NurseListCard
         aria-label="Patients in consultation"
         icon={Stethoscope}
         title={<>In consultation<CountChip>{inConsultation.length}</CountChip></>}
-        description="Patients who arrived and are being seen. Their form opens from the Queue: Patient arrived, or Continue on a form that was left unsaved."
+        description="Patients who arrived and are being seen. Open their form from the Queue or continue an unsaved visit below."
       >
         {inConsultation.length === 0 ? (
           <div className="py-14 text-center">
@@ -241,7 +234,7 @@ const NurseConsultation = () => {
                           onClick={() => navigate(consultationPath(s.checkin_id))}
                           className="inline-flex items-center rounded-[10px] bg-maroon-800 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-maroon-900"
                         >
-                          Consulting
+                          Continue
                         </button>
                       </td>
                     </tr>
@@ -253,9 +246,35 @@ const NurseConsultation = () => {
         )}
       </NurseListCard>
 
-      {/* Patient History: the completed consultations and emergency encounters, at the bottom of Individual Release. */}
+      {/* Patient History: completed consultations and emergency encounters. */}
       <NurseRecords embedded />
       </div>
+
+      {batchOpen && (
+        <ModalShell labelledBy="batch-release-modal-title" onClose={closeBatchModal} busy={false} width="max-w-5xl">
+          <header className="flex items-start gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-700 sm:px-6">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-maroon-50 text-maroon-800 dark:bg-maroon-900/20 dark:text-maroon-300">
+              <Users size={20} aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 id="batch-release-modal-title" className="font-bold text-gray-900 dark:text-white">Batch Release</h2>
+              <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+                Issue group medical clearances and view previously released batch documents.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={closeBatchModal}
+              aria-label="Close Batch Release"
+              className={`rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 ${focus}`}
+            >
+              <X size={20} />
+            </button>
+          </header>
+          <div className="overflow-y-auto px-5 py-5 sm:px-6">
+            <BatchRelease />
+          </div>
+        </ModalShell>
       )}
     </div>
   );

@@ -14,7 +14,7 @@ import { STATUSES, avatarColor, initials } from './facultyOptions';
  * table with view / edit / delete on each row.
  */
 const PER_PAGE = 5;
-const COLUMNS = 'md:grid-cols-[minmax(0,2fr)_minmax(0,1.6fr)_minmax(0,0.9fr)_7rem]';
+const COLUMNS = 'md:grid-cols-[minmax(0,1.9fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_minmax(0,0.85fr)_7rem]';
 const control = 'h-11 w-full rounded-[10px] border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 focus:border-maroon-500 focus:outline-none focus:ring-2 focus:ring-maroon-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:ring-maroon-300/30';
 const iconButton = `inline-flex h-9 w-9 items-center justify-center rounded-[10px] transition-colors ${focus}`;
 
@@ -93,11 +93,13 @@ export default function FacultyDirectory({ onView, onChanged, onNotify }) {
       ) : (
         <>
           <div aria-hidden="true" className={`hidden items-center gap-4 border-y border-gray-100 bg-gray-50 px-5 py-3 text-xs font-semibold text-gray-600 md:grid dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-300 ${COLUMNS}`}>
-            <span>Faculty Member</span><span>Contact Number</span><span>Status</span><span>Actions</span>
+            <span>Faculty Member</span><span>Contact Number</span><span>Medicines Dispensed</span><span>Status</span><span>Actions</span>
           </div>
           <ul className="divide-y divide-gray-100 border-t border-gray-100 md:border-t-0 dark:divide-gray-700 dark:border-gray-700">
             {rows.map(member => {
               const state = STATUSES[member.status] || STATUSES.active;
+              const units = Number(member.total_units_dispensed ?? member.dispensings_sum_quantity ?? 0);
+              const times = Number(member.dispensings_count ?? 0);
               return <li key={member.id} className={`grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-3.5 transition-colors md:items-center md:px-5 ${COLUMNS} hover:bg-gray-50/70 dark:hover:bg-gray-700/30`}>
                 <div className="col-span-2 flex min-w-0 items-center gap-3 md:col-span-1">
                   <span aria-hidden="true" className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white ${avatarColor(member.full_name)}`}>{initials(member.full_name)}</span>
@@ -107,6 +109,11 @@ export default function FacultyDirectory({ onView, onChanged, onNotify }) {
                   </div>
                 </div>
                 <div className="min-w-0 text-sm"><span className="block text-xs text-gray-500 md:hidden">Contact Number</span><span className="break-words">{member.phone || '—'}</span></div>
+                <div className="min-w-0 text-sm">
+                  <span className="block text-xs text-gray-500 md:hidden">Medicines Dispensed</span>
+                  <span className="font-semibold tabular-nums">{units} {units === 1 ? 'unit' : 'units'}</span>
+                  <span className="block text-xs text-gray-500 tabular-nums dark:text-gray-400">{times} {times === 1 ? 'release' : 'releases'}</span>
+                </div>
                 <div><span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${state.pill}`}><span className={`h-1.5 w-1.5 rounded-full ${state.dot}`} aria-hidden="true" />{state.label}</span></div>
                 <div className="col-span-2 flex items-center gap-1 md:col-span-1">
                   <button type="button" onClick={() => onView(member.id)} aria-label={`View ${member.full_name}`} title="View" className={`${iconButton} text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700`}><Eye className="h-4 w-4" aria-hidden="true" /></button>
