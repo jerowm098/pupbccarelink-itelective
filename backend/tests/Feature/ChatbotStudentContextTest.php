@@ -9,6 +9,7 @@ use App\Models\Notification;
 use App\Models\User;
 use App\Services\Chatbot\StudentContext;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -27,9 +28,13 @@ class ChatbotStudentContextTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Cache::flush();
 
         config([
+            'services.ollama.key' => '',
             'services.gemini.key' => 'test-gemini-key',
+            'services.gemini.model' => 'gemini-test',
+            'services.gemini.fallback_models' => [],
             'chatbot.enabled' => true,
         ]);
     }
@@ -110,7 +115,7 @@ class ChatbotStudentContextTest extends TestCase
     {
         Http::fake([
             'generativelanguage.googleapis.com/*' => Http::response([
-                'candidates' => [['content' => ['parts' => [['text' => 'ok']]]]],
+                'choices' => [['message' => ['content' => 'ok'], 'finish_reason' => 'stop']],
             ]),
         ]);
 
@@ -121,7 +126,7 @@ class ChatbotStudentContextTest extends TestCase
         $captured = '';
 
         Http::assertSent(function ($request) use (&$captured) {
-            $captured = $request['systemInstruction']['parts'][0]['text'] ?? '';
+            $captured = $request['messages'][0]['content'] ?? '';
 
             return true;
         });
@@ -226,7 +231,7 @@ class ChatbotStudentContextTest extends TestCase
 
         $prompt = $this->captureSystemPrompt($student);
 
-        $this->assertStringContainsString('Position in queue: 2', $prompt);
+        $this->assertStringContainsString('Position in queue: #3 (2 students ahead of you)', $prompt);
     }
 
     public function test_queue_position_ignores_yesterdays_checkins(): void
@@ -245,7 +250,7 @@ class ChatbotStudentContextTest extends TestCase
 
         $prompt = $this->captureSystemPrompt($student);
 
-        $this->assertStringContainsString('Position in queue: 0', $prompt);
+        $this->assertStringContainsString('Position in queue: #1 (0 students ahead of you — you are next in line)', $prompt);
     }
 
     public function test_prompt_includes_published_student_announcements(): void

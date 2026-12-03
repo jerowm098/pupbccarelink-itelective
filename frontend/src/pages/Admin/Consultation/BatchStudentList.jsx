@@ -54,7 +54,6 @@ export default function BatchStudentList({ text, linked, students, error, onText
     return () => clearTimeout(timer);
   }, [query]);
 
-  const onList = new Set(students.map((student) => keyOf(student.name)));
   const linkedIds = new Set(linked.map((student) => student.student_id));
 
   const pick = (user) => {

@@ -1,5 +1,5 @@
 import { getUser } from '../../../services/session';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Heart, Clock, Shield, ArrowRight, ClipboardList } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { formatPersonName } from '../../../utils/studentUser';

@@ -253,33 +253,62 @@ class MedicineController extends Controller
             'page' => 'nullable|integer|min:1',
         ]);
 
+        // Compute exact running balances using lightweight ledger columns first,
+        // then hydrate full models + 4 relations ONLY for the requested page.
         $running = (int) $medicine->quantity;
-        $rows = MedicineStockMovement::with(['batch', 'performer:id,first_name,last_name', 'student:id,student_id,first_name,last_name', 'faculty:id,full_name,course'])
-            ->where('medicine_id', $id)
+        $ledger = MedicineStockMovement::where('medicine_id', $id)
             ->orderByDesc('created_at')->orderByDesc('id')
-            ->get()
-            ->map(function ($movement) use (&$running) {
-                $change = $movement->movement_type === 'stock_in' ? (int) $movement->quantity : -(int) $movement->quantity;
-                $movement->quantity_change = $change;
-                $movement->stock_after = $running;
-                $movement->stock_before = $running - $change;
-                $running = $movement->stock_before;
-                return $movement;
+            ->get(['id', 'movement_type', 'quantity', 'created_at'])
+            ->map(function ($row) use (&$running) {
+                $change = $row->movement_type === 'stock_in' ? (int) $row->quantity : -(int) $row->quantity;
+                $after = $running;
+                $before = $running - $change;
+                $running = $before;
+
+                return [
+                    'id' => $row->id,
+                    'movement_type' => $row->movement_type,
+                    'day' => $row->created_at->copy()->timezone('Asia/Manila')->toDateString(),
+                    'quantity_change' => $change,
+                    'stock_after' => $after,
+                    'stock_before' => $before,
+                ];
             });
 
-        $day = fn ($movement) => $movement->created_at->copy()->timezone('Asia/Manila')->toDateString();
         $from = $request->filled('from') ? Carbon::parse($request->from)->toDateString() : null;
         $to = $request->filled('to') ? Carbon::parse($request->to)->toDateString() : null;
-        $rows = $rows
+        $filtered = $ledger
             ->when($request->filled('type'), fn ($list) => $list->where('movement_type', $request->type))
-            ->when($from, fn ($list) => $list->filter(fn ($movement) => $day($movement) >= $from))
-            ->when($to, fn ($list) => $list->filter(fn ($movement) => $day($movement) <= $to))
+            ->when($from, fn ($list) => $list->filter(fn ($entry) => $entry['day'] >= $from))
+            ->when($to, fn ($list) => $list->filter(fn ($entry) => $entry['day'] <= $to))
             ->values();
 
         $everything = $request->boolean('all');
-        $perPage = $everything ? max(1, min($rows->count(), 5000)) : (int) $request->input('per_page', 50);
+        $perPage = $everything ? max(1, min($filtered->count(), 5000)) : (int) $request->input('per_page', 50);
         $page = $everything ? 1 : max(1, (int) $request->input('page', 1));
-        $paginator = new LengthAwarePaginator($rows->forPage($page, $perPage)->values(), $rows->count(), $perPage, $page, ['path' => $request->url()]);
+        $pageEntries = $filtered->forPage($page, $perPage)->values();
+
+        $pageIds = $pageEntries->pluck('id')->all();
+        $hydrated = $pageIds
+            ? MedicineStockMovement::with(['batch', 'performer:id,first_name,last_name', 'student:id,student_id,first_name,last_name', 'faculty:id,full_name,course'])
+                ->whereIn('id', $pageIds)
+                ->get()
+                ->keyBy('id')
+            : collect();
+
+        $pageModels = $pageEntries->map(function ($entry) use ($hydrated) {
+            $movement = $hydrated->get($entry['id']);
+            if (!$movement) {
+                return null;
+            }
+            $movement->quantity_change = $entry['quantity_change'];
+            $movement->stock_after = $entry['stock_after'];
+            $movement->stock_before = $entry['stock_before'];
+
+            return $movement;
+        })->filter()->values();
+
+        $paginator = new LengthAwarePaginator($pageModels, $filtered->count(), $perPage, $page, ['path' => $request->url()]);
 
         return response()->json(['success' => true, 'data' => $paginator]);
     }

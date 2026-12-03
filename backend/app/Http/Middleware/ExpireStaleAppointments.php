@@ -19,12 +19,14 @@ class ExpireStaleAppointments
             return $next($request);
         }
 
-        // Do not cache once per day: each slot has its own exact deadline.
-        // Database locks and status rechecks make simultaneous runs idempotent.
-        try {
-            app(AppointmentExpiry::class)->run();
-        } catch (\Throwable $e) {
-            Log::error('Lazy appointment expiry failed.', ['exception_class' => get_class($e)]);
+        // Throttle request-triggered expiry to every 15s in non-testing environments
+        // so concurrent polls do not stampede the queue lock on every HTTP request.
+        if (app()->environment('testing') || Cache::add('appointments_expiry_last_run', 1, 15)) {
+            try {
+                app(AppointmentExpiry::class)->run();
+            } catch (\Throwable $e) {
+                Log::error('Lazy appointment expiry failed.', ['exception_class' => get_class($e)]);
+            }
         }
 
         // Request-triggered reminder fallback for environments without a cron worker.

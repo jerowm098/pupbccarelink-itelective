@@ -28,7 +28,10 @@ class ChatbotHardeningTest extends TestCase
         parent::setUp();
 
         config([
+            'services.ollama.key' => '',
             'services.gemini.key' => 'test-gemini-key',
+            'services.gemini.model' => 'gemini-test',
+            'services.gemini.fallback_models' => [],
             'chatbot.enabled' => true,
             'chatbot.circuit_breaker.enabled' => true,
             'chatbot.circuit_breaker.failure_threshold' => 3,
@@ -54,15 +57,15 @@ class ChatbotHardeningTest extends TestCase
     }
 
     /**
-     * @param  array<string, mixed>  $candidate
+     * @param  array<string, mixed>  $choice
      */
-    private function fakeGemini(array $candidate, int $status = 200): void
+    private function fakeGemini(array $choice, int $status = 200): void
     {
         $this->resetHttpFakes();
 
         Http::fake([
             'generativelanguage.googleapis.com/*' => Http::response(
-                ['candidates' => [$candidate]],
+                ['choices' => [$choice]],
                 $status
             ),
         ]);
@@ -94,10 +97,9 @@ class ChatbotHardeningTest extends TestCase
 
     public function test_blocked_prompt_returns_the_blocked_reply(): void
     {
-        Http::fake([
-            'generativelanguage.googleapis.com/*' => Http::response([
-                'promptFeedback' => ['blockReason' => 'PROHIBITED_CONTENT'],
-            ]),
+        $this->fakeGemini([
+            'finish_reason' => 'content_filter',
+            'message' => ['content' => ''],
         ]);
 
         $response = $this->ask($this->student())
@@ -105,7 +107,7 @@ class ChatbotHardeningTest extends TestCase
             ->assertJson(['success' => true, 'data' => ['degraded' => true]]);
 
         $this->assertSame(
-            config('chatbot.fallback_replies.blocked'),
+            config('chatbot.fallback_replies.safety'),
             $response->json('data.reply')
         );
     }
@@ -113,8 +115,8 @@ class ChatbotHardeningTest extends TestCase
     public function test_safety_finish_reason_returns_the_safety_reply(): void
     {
         $this->fakeGemini([
-            'finishReason' => 'SAFETY',
-            'content' => ['parts' => []],
+            'finish_reason' => 'content_filter',
+            'message' => ['content' => ''],
         ]);
 
         $response = $this->ask($this->student())
@@ -130,8 +132,8 @@ class ChatbotHardeningTest extends TestCase
     public function test_truncated_reply_returns_the_partial_text_as_a_success(): void
     {
         $this->fakeGemini([
-            'finishReason' => 'MAX_TOKENS',
-            'content' => ['parts' => [['text' => 'The clinic is open from 8:00 AM']]],
+            'finish_reason' => 'length',
+            'message' => ['content' => 'The clinic is open from 8:00 AM'],
         ]);
 
         $this->ask($this->student())
@@ -148,8 +150,8 @@ class ChatbotHardeningTest extends TestCase
     public function test_normal_finish_reason_still_returns_the_reply(): void
     {
         $this->fakeGemini([
-            'finishReason' => 'STOP',
-            'content' => ['parts' => [['text' => 'Bukas ang clinic ng 8:00 AM.']]],
+            'finish_reason' => 'stop',
+            'message' => ['content' => 'Bukas ang clinic ng 8:00 AM.'],
         ]);
 
         $this->ask($this->student())
@@ -245,8 +247,8 @@ class ChatbotHardeningTest extends TestCase
         $this->ask($student, 'Failure')->assertStatus(200);
 
         $this->fakeGemini([
-            'finishReason' => 'STOP',
-            'content' => ['parts' => [['text' => 'Recovered.']]],
+            'finish_reason' => 'stop',
+            'message' => ['content' => 'Recovered.'],
         ]);
 
         $this->ask($student, 'Recover')
@@ -279,20 +281,17 @@ class ChatbotHardeningTest extends TestCase
 
         // Well past the threshold, but every one of these is a working response.
         for ($i = 0; $i < $threshold + 2; $i++) {
-            $this->resetHttpFakes();
-
-            Http::fake([
-                'generativelanguage.googleapis.com/*' => Http::response([
-                    'promptFeedback' => ['blockReason' => 'PROHIBITED_CONTENT'],
-                ]),
+            $this->fakeGemini([
+                'finish_reason' => 'content_filter',
+                'message' => ['content' => ''],
             ]);
 
             $this->ask($student, 'Blocked ' . $i)->assertStatus(200);
         }
 
         $this->fakeGemini([
-            'finishReason' => 'STOP',
-            'content' => ['parts' => [['text' => 'Still working.']]],
+            'finish_reason' => 'stop',
+            'message' => ['content' => 'Still working.'],
         ]);
 
         $this->ask($student, 'Normal question')
@@ -331,8 +330,8 @@ class ChatbotHardeningTest extends TestCase
         config(['chatbot.daily_limit' => 3]);
 
         $this->fakeGemini([
-            'finishReason' => 'STOP',
-            'content' => ['parts' => [['text' => 'Ok.']]],
+            'finish_reason' => 'stop',
+            'message' => ['content' => 'Ok.'],
         ]);
 
         $student = $this->student();
@@ -349,8 +348,8 @@ class ChatbotHardeningTest extends TestCase
         config(['chatbot.daily_limit' => 2]);
 
         $this->fakeGemini([
-            'finishReason' => 'STOP',
-            'content' => ['parts' => [['text' => 'Ok.']]],
+            'finish_reason' => 'stop',
+            'message' => ['content' => 'Ok.'],
         ]);
 
         $first = $this->student();
@@ -380,8 +379,8 @@ class ChatbotHardeningTest extends TestCase
         ]);
 
         $this->fakeGemini([
-            'finishReason' => 'STOP',
-            'content' => ['parts' => [['text' => 'Ok.']]],
+            'finish_reason' => 'stop',
+            'message' => ['content' => 'Ok.'],
         ]);
 
         $this->ask($this->student())->assertStatus(200);
@@ -389,8 +388,7 @@ class ChatbotHardeningTest extends TestCase
         Http::assertSent(function ($request) {
             $body = $request->data();
 
-            return ($body['generationConfig']['maxOutputTokens'] ?? null) === 1024
-                && ($body['safetySettings'][0]['threshold'] ?? null) === 'BLOCK_ONLY_HIGH';
+            return ($body['max_tokens'] ?? null) === 1024;
         });
     }
 
@@ -420,7 +418,7 @@ class ChatbotHardeningTest extends TestCase
         $this->resetHttpFakes();
         Http::fake([
             'generativelanguage.googleapis.com/*' => Http::response([
-                'candidates' => [['finishReason' => 'RECITATION', 'content' => ['parts' => []]]],
+                'choices' => [['finish_reason' => 'content_filter', 'message' => ['content' => '']]],
             ]),
         ]);
         $this->assertSame('safety', $client->generate('prompt', [])['reason']);
@@ -428,7 +426,7 @@ class ChatbotHardeningTest extends TestCase
         $this->resetHttpFakes();
         Http::fake([
             'generativelanguage.googleapis.com/*' => Http::response([
-                'candidates' => [['finishReason' => 'STOP', 'content' => ['parts' => []]]],
+                'choices' => [['finish_reason' => 'stop', 'message' => ['content' => '']]],
             ]),
         ]);
         $this->assertSame('empty', $client->generate('prompt', [])['reason']);
@@ -454,16 +452,17 @@ class ChatbotHardeningTest extends TestCase
 
         Http::fake([
             'generativelanguage.googleapis.com/*' => function ($request) use (&$models) {
-                $models[] = $request->url();
+                $model = (string) ($request->data()['model'] ?? '');
+                $models[] = $model;
 
-                if (str_contains($request->url(), 'gemini-primary')) {
+                if ($model === 'gemini-primary') {
                     return Http::response(['error' => ['message' => 'quota exceeded']], 429);
                 }
 
                 return Http::response([
-                    'candidates' => [[
-                        'finishReason' => 'STOP',
-                        'content' => ['parts' => [['text' => 'Fallback answer.']]],
+                    'choices' => [[
+                        'finish_reason' => 'stop',
+                        'message' => ['content' => 'Fallback answer.'],
                     ]],
                 ]);
             },
@@ -493,16 +492,17 @@ class ChatbotHardeningTest extends TestCase
 
         Http::fake([
             'generativelanguage.googleapis.com/*' => function ($request) use (&$models) {
-                $models[] = $request->url();
+                $model = (string) ($request->data()['model'] ?? '');
+                $models[] = $model;
 
-                if (str_contains($request->url(), 'gemini-primary')) {
+                if ($model === 'gemini-primary') {
                     return Http::response(['error' => ['message' => 'quota exceeded']], 429);
                 }
 
                 return Http::response([
-                    'candidates' => [[
-                        'finishReason' => 'STOP',
-                        'content' => ['parts' => [['text' => 'Fallback answer.']]],
+                    'choices' => [[
+                        'finish_reason' => 'stop',
+                        'message' => ['content' => 'Fallback answer.'],
                     ]],
                 ]);
             },
