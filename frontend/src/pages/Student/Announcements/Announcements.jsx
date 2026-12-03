@@ -30,6 +30,7 @@ const Announcements = () => {
     try {
       const response = await api.get('/announcements?limit=50');
       if (response.data.success) {
+        setError('');
         const data = response.data.data;
         const items = Array.isArray(data) ? data : (data?.data || []);
         setAnnouncementCount(Number(data?.total) || items.length);
@@ -57,7 +58,9 @@ const Announcements = () => {
 
   useEffect(() => {
     fetchAnnouncements();
-    const interval = setInterval(fetchAnnouncements, 10000);
+    const interval = setInterval(() => {
+      if (!document.hidden) fetchAnnouncements();
+    }, 15000);
     const handleFocus = () => fetchAnnouncements();
     window.addEventListener('focus', handleFocus);
     return () => { 

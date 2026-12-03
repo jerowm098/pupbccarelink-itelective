@@ -117,14 +117,14 @@
 .carelink-assistant-dock.is-dragging .carelink-assistant-launcher { cursor:grabbing;scale:1.05; }
 /* Small hide (X) chip on the launcher's top-right: revealed on hover or
    keyboard focus; always visible on touch screens, which have no hover. */
-.carelink-assistant-hide { position:absolute;top:-4px;right:-4px;display:flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid #ebdfe0;border-radius:999px;background:#fff;color:#6f6166;box-shadow:0 2px 6px #2a0a1433;cursor:pointer;opacity:0;scale:.8;pointer-events:none;transition:opacity .15s ease,scale .15s ease; }
+.carelink-assistant-hide { position:absolute;top:-6px;right:-6px;display:flex;align-items:center;justify-content:center;width:24px;height:24px;border:1px solid #ebdfe0;border-radius:999px;background:#fff;color:#6f6166;box-shadow:0 2px 6px #2a0a1433;cursor:pointer;opacity:0;scale:.8;pointer-events:none;transition:opacity .15s ease,scale .15s ease; }
 .carelink-assistant-hide svg { width:12px;height:12px; }
 .carelink-assistant-hide:hover { background:var(--color-maroon-800);border-color:var(--color-maroon-800);color:#fff; }
 .carelink-assistant-dock:hover .carelink-assistant-hide,.carelink-assistant-dock:focus-within .carelink-assistant-hide { opacity:1;scale:1;pointer-events:auto; }
 .carelink-assistant-dock.is-dragging .carelink-assistant-hide { opacity:0;pointer-events:none; }
 .dark .carelink-assistant-hide { border-color:#374151;background:#1f2937;color:#9ca3af; }
 .dark .carelink-assistant-hide:hover { background:var(--color-maroon-800);border-color:var(--color-maroon-800);color:#fff; }
-@media (hover:none) { .carelink-assistant-hide { opacity:1;scale:1;pointer-events:auto; } }
+@media (hover:none) { .carelink-assistant-hide { top:-8px;right:-8px;width:26px;height:26px;opacity:1;scale:1;pointer-events:auto; } }
 
 /*
  * The tablet / desktop (>= 768px) breakpoints live in

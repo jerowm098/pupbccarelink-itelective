@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { motion } from 'framer-motion';
 
 /*
  * The looping route-loading progress bar — ONE bar for the whole app, fixed
@@ -55,22 +54,19 @@ export default function RouteLoadingBar() {
     >
       {active && (
         <>
+          <style>{`
+            @keyframes carelink-route-bar {
+              0% { transform: translateX(0) scaleX(0); transform-origin: left center; }
+              48% { transform: translateX(0) scaleX(1); transform-origin: left center; }
+              50% { transform: translateX(0) scaleX(1); transform-origin: right center; }
+              94%, 100% { transform: translateX(0) scaleX(0); transform-origin: right center; }
+            }
+          `}</style>
           {/* Faint track so the bar also reads over dark surfaces (sidebar). */}
           <div className="absolute inset-0 rounded-full bg-white/30 dark:bg-white/10" />
-          <motion.div
-          initial={{ left: '0%', width: '0%' }}
-          animate={{
-            left: ['0%', '0%', '100%'],
-            width: ['0%', '100%', '0%'],
-          }}
-          transition={{
-            duration: 2.2,
-            times: [0, 0.5, 1],
-            ease: 'easeInOut',
-            repeat: Infinity,
-            repeatDelay: 0.15,
-          }}
-          className="absolute h-1 rounded-full bg-maroon-800"
+          <div
+            className="absolute inset-0 h-1 rounded-full bg-maroon-800"
+            style={{ animation: 'carelink-route-bar 2.35s ease-in-out infinite', willChange: 'transform' }}
           />
         </>
       )}

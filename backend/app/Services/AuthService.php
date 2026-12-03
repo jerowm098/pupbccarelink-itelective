@@ -247,11 +247,22 @@ class AuthService
                 );
             }
 
+            $attemptKey = 'otp_attempts:register:' . $pending->id;
             if (!Hash::check($otp, $pending->otp_hash)) {
+                $attempts = (int) \Illuminate\Support\Facades\Cache::get($attemptKey, 0) + 1;
+                if ($attempts >= 5) {
+                    \Illuminate\Support\Facades\Cache::forget($attemptKey);
+                    $pending->delete();
+                    throw new \Exception(
+                        'Too many incorrect verification attempts. Please request a new OTP.'
+                    );
+                }
+                \Illuminate\Support\Facades\Cache::put($attemptKey, $attempts, now()->addMinutes(self::OTP_EXPIRY_MINUTES));
                 throw new \Exception(
                     'Invalid verification code.'
                 );
             }
+            \Illuminate\Support\Facades\Cache::forget($attemptKey);
 
             if (User::withTrashed()->where('email', $email)->exists()) {
                 throw ValidationException::withMessages([
@@ -370,13 +381,15 @@ class AuthService
             )
             ->first();
 
+        $passwordValid = $this->verifyPassword(
+            $password,
+            $user ? $user->password : self::DUMMY_LOGIN_HASH
+        );
+
         if (
             !$user ||
             in_array($user->status, ['inactive', 'archived'], true) ||
-            !$this->verifyPassword(
-                $password,
-                $user->password
-            )
+            !$passwordValid
         ) {
             throw new \Exception(
                 'Invalid credentials.'
@@ -484,7 +497,15 @@ class AuthService
             throw new \Exception('Password reset code has expired. Please request a new OTP.');
         }
 
+        $attemptKey = 'otp_attempts:reset:' . $reset->id;
         if (!Hash::check($data['otp'], $reset->otp_hash)) {
+            $attempts = (int) \Illuminate\Support\Facades\Cache::get($attemptKey, 0) + 1;
+            if ($attempts >= 5) {
+                \Illuminate\Support\Facades\Cache::forget($attemptKey);
+                $reset->update(['is_used' => true]);
+                throw new \Exception('Too many incorrect attempts. Please request a new password reset code.');
+            }
+            \Illuminate\Support\Facades\Cache::put($attemptKey, $attempts, now()->addMinutes(self::OTP_EXPIRY_MINUTES));
             throw new \Exception('Invalid password reset code.');
         }
 

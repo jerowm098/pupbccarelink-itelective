@@ -17,6 +17,8 @@ class Handler extends ExceptionHandler
         'current_password',
         'password',
         'password_confirmation',
+        'new_password',
+        'new_password_confirmation',
         'otp',
     ];
 
@@ -46,7 +48,6 @@ class Handler extends ExceptionHandler
                 'user_type' => $userType,
                 'ip' => request()->ip(),
                 'user_agent' => request()->userAgent(),
-                'input' => $this->sanitizeInput(request()->except(['password', 'password_confirmation', 'token'])),
                 'trace' => collect($e->getTrace())->take(5)->map(function ($trace) {
                     return [
                         'file' => $trace['file'] ?? 'unknown',
@@ -145,10 +146,8 @@ class Handler extends ExceptionHandler
 
     private function sanitizeInput(array $input): array
     {
-        $sensitiveFields = ['password', 'password_confirmation', 'current_password', 'new_password', 'token', 'secret', 'api_key', 'resend_api_key', 'otp'];
-        
         foreach ($input as $field => $value) {
-            if (in_array(strtolower($field), $sensitiveFields, true)) {
+            if (is_string($field) && preg_match('/password|token|secret|otp|key/i', $field) === 1) {
                 $input[$field] = '***REDACTED***';
             } elseif (is_array($value)) {
                 $input[$field] = $this->sanitizeInput($value);

@@ -58,9 +58,9 @@ const KioskWelcome = ({ onStart }) => {
   const dateInfo = formatDate(time);
 
   return (
-    <KioskLayout>
-      <div className="absolute right-8 top-6 z-20 text-right md:right-12 md:top-8">
-        <div className="mb-1 flex items-center justify-end gap-2">
+    <KioskLayout contentClassName="flex-col items-center justify-center py-8 md:flex-row">
+      <div className="z-20 mb-6 text-center md:absolute md:right-12 md:top-8 md:mb-0 md:text-right">
+        <div className="mb-1 flex items-center justify-center gap-2 md:justify-end">
           <span className={`h-2 w-2 rounded-full ${clinicOpen ? 'bg-green-400' : 'bg-amber-400'}`} aria-hidden="true" />
           <span className={`text-xs font-medium uppercase tracking-widest ${clinicOpen ? 'text-green-300' : 'text-amber-300'}`}>
             {clinicOpen ? 'Live' : 'Closed'}

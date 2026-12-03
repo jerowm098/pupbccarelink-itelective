@@ -229,7 +229,11 @@ const NurseAppointments = () => {
 
   useNurseSync(['appointments', 'students'], fetchAppointments, JSON.stringify([filter, searchTerm, service, date, page]));
 
+  const [submittingAction, setSubmittingAction] = useState(false);
+
   const handleApprove = async (id) => {
+    if (submittingAction) return;
+    setSubmittingAction(true);
     const loadingId = ++actionLoadingRef.current;
     try {
       await api.patch(`/nurse/appointments/${id}/approve`, {});
@@ -240,11 +244,14 @@ const NurseAppointments = () => {
     } catch (err) {
       if (loadingId !== actionLoadingRef.current) return;
       showMessage(err.response?.data?.message || 'Failed to approve', 'error');
+    } finally {
+      setSubmittingAction(false);
     }
   };
 
   const handleReject = async () => {
-    if (!rejectReason.trim()) return;
+    if (!rejectReason.trim() || submittingAction) return;
+    setSubmittingAction(true);
     const loadingId = ++actionLoadingRef.current;
     try {
       await api.patch(`/nurse/appointments/${rejectModal}/reject`,
@@ -258,11 +265,14 @@ const NurseAppointments = () => {
     } catch (err) {
       if (loadingId !== actionLoadingRef.current) return;
       showMessage(err.response?.data?.message || 'Failed to decline', 'error');
+    } finally {
+      setSubmittingAction(false);
     }
   };
 
   const handleCancel = async () => {
-    if (!cancelReason.trim()) return;
+    if (!cancelReason.trim() || submittingAction) return;
+    setSubmittingAction(true);
     const loadingId = ++actionLoadingRef.current;
     try {
       await api.patch(`/nurse/appointments/${cancelModal}/cancel`, { reason: cancelReason });
@@ -275,6 +285,8 @@ const NurseAppointments = () => {
     } catch (err) {
       if (loadingId !== actionLoadingRef.current) return;
       showMessage(err.response?.data?.message || 'Failed to cancel', 'error');
+    } finally {
+      setSubmittingAction(false);
     }
   };
 
@@ -717,10 +729,11 @@ const NurseAppointments = () => {
                   <>
                     <button
                       type="button"
+                      disabled={submittingAction}
                       onClick={() => handleApprove(selectedAppointment.id)}
-                      className={`${BTN} ${BTN_PRIMARY} w-full py-2.5`}>
+                      className={`${BTN} ${BTN_PRIMARY} w-full py-2.5 disabled:opacity-50`}>
                       <CheckCircle className="w-4 h-4" aria-hidden="true" />
-                      Approve Appointment
+                      {submittingAction ? 'Approving...' : 'Approve Appointment'}
                     </button>
                     <div className="grid grid-cols-2 gap-2">
                       <button
@@ -766,6 +779,9 @@ const NurseAppointments = () => {
             onClick={() => setRejectModal(null)}>
 
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Decline Appointment"
               initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
               transition={{ duration: 0.2 }}
               className="bg-white dark:bg-gray-800 rounded-[10px] w-full max-w-sm shadow-2xl p-6"
@@ -778,6 +794,7 @@ const NurseAppointments = () => {
               <p className="text-sm text-gray-500 dark:text-gray-400 text-center mt-1">Please provide a reason for declining.</p>
 
               <textarea
+                aria-label="Reason for declining"
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
                 placeholder="Enter reason for declining..."
@@ -786,17 +803,17 @@ const NurseAppointments = () => {
               />
 
               <div className="flex gap-3 mt-4">
-                <button type="button" onClick={() => { setRejectModal(null); setRejectReason(''); }}
-                  className={`${BTN} ${BTN_SECONDARY} flex-1 py-2.5`}>
+                <button type="button" disabled={submittingAction} onClick={() => { setRejectModal(null); setRejectReason(''); }}
+                  className={`${BTN} ${BTN_SECONDARY} flex-1 py-2.5 disabled:opacity-50`}>
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleReject}
-                  disabled={!rejectReason.trim()}
-                  className={`${BTN} ${BTN_DANGER_SOLID} flex-1 py-2.5`}>
+                  disabled={!rejectReason.trim() || submittingAction}
+                  className={`${BTN} ${BTN_DANGER_SOLID} flex-1 py-2.5 disabled:opacity-50`}>
                   <XCircle className="w-4 h-4" aria-hidden="true" />
-                  Decline
+                  {submittingAction ? 'Declining...' : 'Decline'}
                 </button>
               </div>
             </motion.div>
@@ -924,12 +941,16 @@ const NurseAppointments = () => {
             className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
             onClick={() => setCancelModal(null)}>
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Cancel Appointment"
               initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
               className="bg-white dark:bg-gray-800 rounded-[10px] w-full max-w-sm shadow-2xl p-6"
               onClick={e => e.stopPropagation()}>
               <h3 className="text-base font-bold text-gray-900 dark:text-white text-center">Cancel Appointment</h3>
               <p className="text-sm text-gray-500 dark:text-gray-400 text-center mt-1">Please provide a cancellation reason.</p>
               <textarea
+                aria-label="Reason for cancellation"
                 value={cancelReason}
                 onChange={e => setCancelReason(e.target.value)}
                 placeholder="Enter reason for cancellation..."
@@ -937,8 +958,8 @@ const NurseAppointments = () => {
                 className="w-full mt-4 border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-[10px] px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-gray-500/20 resize-none"
               />
               <div className="flex gap-3 mt-4">
-                <button onClick={() => { setCancelModal(null); setCancelReason(''); }} className="flex-1 py-3 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold rounded-[10px] text-sm">Back</button>
-                <button onClick={handleCancel} disabled={!cancelReason.trim()} className="flex-1 py-3 bg-gray-700 text-white font-semibold rounded-[10px] text-sm disabled:opacity-50">Confirm</button>
+                <button type="button" disabled={submittingAction} onClick={() => { setCancelModal(null); setCancelReason(''); }} className="flex-1 py-3 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold rounded-[10px] text-sm disabled:opacity-50">Back</button>
+                <button type="button" onClick={handleCancel} disabled={!cancelReason.trim() || submittingAction} className="flex-1 py-3 bg-gray-700 text-white font-semibold rounded-[10px] text-sm disabled:opacity-50">{submittingAction ? 'Cancelling...' : 'Confirm'}</button>
               </div>
             </motion.div>
           </motion.div>

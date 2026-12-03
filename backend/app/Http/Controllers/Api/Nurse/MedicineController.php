@@ -661,15 +661,6 @@ class MedicineController extends Controller
             });
         }
 
-        // Summary breakdown across the date/search scope (before recipient filter).
-        $studentScope = (clone $baseQuery)->whereNull('faculty_member_id');
-        $facultyScope = (clone $baseQuery)->whereNotNull('faculty_member_id');
-
-        $studentReleases = (clone $studentScope)->count();
-        $studentUnits = (int) (clone $studentScope)->selectRaw('COALESCE(SUM(ABS(quantity)), 0) as total')->value('total');
-        $facultyReleases = (clone $facultyScope)->count();
-        $facultyUnits = (int) (clone $facultyScope)->selectRaw('COALESCE(SUM(ABS(quantity)), 0) as total')->value('total');
-
         // Per-medicine overall summary across the active date/search scope.
         $summaryRows = (clone $baseQuery)
             ->selectRaw('medicine_id,
@@ -682,6 +673,12 @@ class MedicineController extends Controller
             ->groupBy('medicine_id')
             ->orderByDesc('total_units')
             ->get();
+
+        // Derive totals from the grouped summary instead of 4 extra table scans.
+        $studentReleases = (int) $summaryRows->sum('student_releases');
+        $studentUnits = (int) $summaryRows->sum('student_units');
+        $facultyReleases = (int) $summaryRows->sum('faculty_releases');
+        $facultyUnits = (int) $summaryRows->sum('faculty_units');
 
         $summaryMedicineIds = $summaryRows->pluck('medicine_id')->filter()->unique()->all();
         $summaryMedicines = $summaryMedicineIds

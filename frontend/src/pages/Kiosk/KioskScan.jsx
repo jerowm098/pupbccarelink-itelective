@@ -144,6 +144,7 @@ const KioskScan = ({
   const scanCooldownRef = useRef(false);
 
   const qrRegionId = 'qr-reader-region';
+  const scanSessionRef = useRef(0);
 
   useEffect(() => {
     return () => {
@@ -192,6 +193,7 @@ const KioskScan = ({
 
     try {
       await stopQrScanner();
+      const session = ++scanSessionRef.current;
 
       // Ikarga ang decoder habang naghihintay ng scanner container.
       const [Html5Qrcode, jsQR] = await Promise.all([
@@ -200,6 +202,8 @@ const KioskScan = ({
         // Hintayin munang ma-render ang scanner container.
         new Promise((resolve) => setTimeout(resolve, 300)),
       ]);
+
+      if (session !== scanSessionRef.current) return;
 
       const element = document.getElementById(qrRegionId);
 
@@ -301,6 +305,13 @@ const KioskScan = ({
         throw lastError;
       }
 
+      if (session !== scanSessionRef.current) {
+        try { await html5QrCode.stop(); } catch { /* already stopped */ }
+        try { html5QrCode.clear(); } catch { /* already cleared */ }
+        if (scannerRef.current === html5QrCode) scannerRef.current = null;
+        return;
+      }
+
       setCameraReady(true);
 
       /* Pangalawang decoder: binabasa ng jsQR ang buong frame ng video sa
@@ -376,6 +387,8 @@ const KioskScan = ({
   };
 
   const stopQrScanner = async () => {
+    scanSessionRef.current += 1;
+
     if (frameTimerRef.current) {
       clearInterval(frameTimerRef.current);
       frameTimerRef.current = null;
@@ -767,6 +780,7 @@ const KioskScan = ({
             <div className="flex items-center gap-4 -mt-4 mb-10">
               <button
                 type="button"
+                aria-label="Go back"
                 onClick={() => {
                   stopQrScanner();
                   onBack();

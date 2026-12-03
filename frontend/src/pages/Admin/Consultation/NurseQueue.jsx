@@ -149,17 +149,23 @@ const NurseQueue = () => {
     if (lastViewed.current?.status === 'called') setMissed({ ...lastViewed.current, status: 'no_show' });
     setViewId(null);
   }, [checkedInStudents, viewId]);
-  // Ticks the waiting times and the "now calling" timer.
+  // Ticks the waiting times and the "now calling" timer only while visible with active patients.
+  const hasQueuedStudents = checkedInStudents.length > 0;
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    if (!hasQueuedStudents) return undefined;
+    const timer = setInterval(() => {
+      if (!document.hidden) setNow(Date.now());
+    }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [hasQueuedStudents]);
   const serverNow = now + clockOffset;
   const hasOverdueCall = checkedInStudents.some(s => s.status === 'called' && secondsLeft(s.called_at, serverNow, callTimeout) === 0);
   useEffect(() => {
     if (!hasOverdueCall) return undefined;
     // The server skips the student on its next queue request; look until the row changes.
-    const timer = setInterval(() => { fetchCheckedInStudents(true).catch(() => {}); }, 2000);
+    const timer = setInterval(() => {
+      if (!document.hidden) fetchCheckedInStudents(true).catch(() => {});
+    }, 2000);
     fetchCheckedInStudents(true).catch(() => {});
     return () => clearInterval(timer);
   }, [hasOverdueCall]);

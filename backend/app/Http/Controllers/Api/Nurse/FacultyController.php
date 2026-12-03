@@ -217,24 +217,28 @@ class FacultyController extends Controller
         $reason = trim($data['reason']);
         abort_if($reason === '', 422, 'Enter the reason for dispensing.');
 
-        [$medicine, $allocations] = app(MedicineController::class)->dispenseToFaculty($data['medicine_id'], (int) $data['quantity'], $reason, $faculty->id);
+        [$medicine, $allocations, $dispensing] = \Illuminate\Support\Facades\DB::transaction(function () use ($data, $reason, $faculty, $request) {
+            [$medicine, $allocations] = app(MedicineController::class)->dispenseToFaculty($data['medicine_id'], (int) $data['quantity'], $reason, $faculty->id);
 
-        $dispensing = FacultyDispensing::create([
-            'faculty_member_id' => $faculty->id,
-            'medicine_id' => $medicine->id,
-            'medicine_name' => $medicine->name,
-            'quantity' => (int) $data['quantity'],
-            'unit' => $medicine->unit,
-            'reason' => $reason,
-            'dispensed_by' => auth()->id(),
-        ]);
+            $dispensing = FacultyDispensing::create([
+                'faculty_member_id' => $faculty->id,
+                'medicine_id' => $medicine->id,
+                'medicine_name' => $medicine->name,
+                'quantity' => (int) $data['quantity'],
+                'unit' => $medicine->unit,
+                'reason' => $reason,
+                'dispensed_by' => auth()->id(),
+            ]);
 
-        AuditLog::create([
-            'user_id' => auth()->id(),
-            'action' => 'faculty_dispensed',
-            'description' => "Dispensed {$dispensing->quantity} {$dispensing->unit} of {$medicine->name} to faculty member {$faculty->id}",
-            'ip_address' => $request->ip(),
-        ]);
+            AuditLog::create([
+                'user_id' => auth()->id(),
+                'action' => 'faculty_dispensed',
+                'description' => "Dispensed {$dispensing->quantity} {$dispensing->unit} of {$medicine->name} to faculty member {$faculty->id}",
+                'ip_address' => $request->ip(),
+            ]);
+
+            return [$medicine, $allocations, $dispensing];
+        }, 3);
 
         return response()->json([
             'success' => true,

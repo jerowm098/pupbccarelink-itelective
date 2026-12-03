@@ -255,15 +255,23 @@ Route::middleware([
                     | Duplicate notifications are prevented per nurse + medicine.
                     |
                     */
-                    if ($user && $user->role === 'nurse') {
+                    if ($user && $user->role === 'nurse' && \Illuminate\Support\Facades\Cache::add("medicine_expiry_alerts:{$user->id}", 1, 60)) {
                         $today = today('Asia/Manila');
                         $expiryLimit = $today->copy()->addMonths(3);
+
+                        // Preload earliest stocked batch expiry per medicine in one grouped query (no N+1).
+                        $batchExpiries = \App\Models\MedicineBatch::where('quantity', '>', 0)
+                            ->whereNotNull('expiry_date')
+                            ->selectRaw('medicine_id, MIN(expiry_date) as nearest_expiry')
+                            ->groupBy('medicine_id')
+                            ->pluck('nearest_expiry', 'medicine_id');
 
                         // Stocked batches count before the medicine's own date (first-expiry rule).
                         $expiringMedicines = \App\Models\Medicine::expiringSoon()
                             ->get(['id', 'name', 'expiry_date'])
-                            ->map(function ($medicine) {
-                                $medicine->nearest_expiry = $medicine->nearestExpiry();
+                            ->map(function ($medicine) use ($batchExpiries) {
+                                $raw = $batchExpiries->get($medicine->id) ?? $medicine->expiry_date;
+                                $medicine->nearest_expiry = $raw ? \Illuminate\Support\Carbon::parse($raw) : null;
                                 return $medicine;
                             })
                             ->filter(fn ($medicine) => $medicine->nearest_expiry

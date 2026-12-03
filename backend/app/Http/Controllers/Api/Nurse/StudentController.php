@@ -35,16 +35,21 @@ class StudentController extends Controller
             });
         }
 
+        $profileFilters = [];
         if (!empty($filters['course'])) {
-            $course = $filters['course'];
-            $query->whereHas('studentProfile', fn($q) => $q->where('course', $course));
+            $profileFilters['course'] = $filters['course'];
         }
-
         foreach (['year', 'section'] as $field) {
             if (isset($filters[$field]) && $filters[$field] !== '' && $filters[$field] !== null) {
-                $value = $filters[$field];
-                $query->whereHas('studentProfile', fn($q) => $q->where($field, $value));
+                $profileFilters[$field] = $filters[$field];
             }
+        }
+        if ($profileFilters !== []) {
+            $query->whereHas('studentProfile', function ($q) use ($profileFilters) {
+                foreach ($profileFilters as $column => $value) {
+                    $q->where($column, $value);
+                }
+            });
         }
 
         $status = $filters['status'] ?? null;
