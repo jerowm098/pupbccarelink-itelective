@@ -43,7 +43,7 @@ class OllamaClient
      *
      * @var array<int, string>
      */
-    private const FAILOVER_REASONS = ['rate_limit', 'not_found', 'server_error'];
+    private const FAILOVER_REASONS = ['rate_limit', 'not_found', 'server_error', 'empty'];
 
     /**
      * A content refusal is not a provider outage: it must not trip the circuit
@@ -60,7 +60,7 @@ class OllamaClient
      */
     public function generate(string $systemPrompt, array $messages, bool $json = false): array
     {
-        $key = (string) config('services.ollama.key');
+        $key = trim((string) config('services.ollama.key'), " \t\n\r\0\x0B\"'");
 
         if ($key === '') {
             return $this->failure('unconfigured', 'Ollama API key is not configured.');
@@ -153,12 +153,18 @@ class OllamaClient
         $baseUrl = rtrim((string) config('services.ollama.base_url', 'https://ollama.com/v1'), '/');
         $endpoint = $baseUrl . '/chat/completions';
 
+        $headers = [
+            'Authorization' => 'Bearer ' . $key,
+            'Content-Type' => 'application/json',
+        ];
+        if (str_contains(strtolower($baseUrl), 'openrouter.ai')) {
+            $headers['HTTP-Referer'] = (string) config('app.url', 'https://pupbccarelink-itelective-prod.onrender.com');
+            $headers['X-Title'] = 'PUPBC CareLink';
+        }
+
         try {
             $response = Http::timeout($timeout)
-                ->withHeaders([
-                    'Authorization' => 'Bearer ' . $key,
-                    'Content-Type' => 'application/json',
-                ])
+                ->withHeaders($headers)
                 ->post($endpoint, $payload);
         } catch (ConnectionException $e) {
             return $this->failure('timeout', 'Ollama request timed out: ' . $e->getMessage());
@@ -191,7 +197,19 @@ class OllamaClient
         }
 
         if (! $response->successful()) {
-            return $this->failure('http', 'Ollama request failed (HTTP ' . $status . ').');
+            $detail = $response->json('error.message')
+                ?? $response->json('0.error.message')
+                ?? trim(mb_substr((string) $response->body(), 0, 200));
+
+            if ($status === 400 && $json && is_string($detail) && preg_match('/json|response_format|mime/i', $detail)) {
+                return $this->attempt($key, $model, $systemPrompt, $messages, false, $timeout);
+            }
+
+            return $this->failure(
+                'http',
+                'Ollama request failed (HTTP ' . $status . ')'
+                    . (is_string($detail) && $detail !== '' ? ': ' . $detail : '.')
+            );
         }
 
         $payload = $response->json();
@@ -347,7 +365,24 @@ class OllamaClient
     {
         $content = $payload['choices'][0]['message']['content'] ?? '';
 
-        return is_string($content) ? trim($content) : '';
+        if (is_string($content)) {
+            return trim($content);
+        }
+
+        if (is_array($content)) {
+            $parts = [];
+            foreach ($content as $part) {
+                if (is_string($part)) {
+                    $parts[] = $part;
+                } elseif (is_array($part) && is_string($part['text'] ?? null)) {
+                    $parts[] = $part['text'];
+                }
+            }
+
+            return trim(implode("\n", $parts));
+        }
+
+        return '';
     }
 
     /**
