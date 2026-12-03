@@ -416,7 +416,10 @@ class StudentContext
         $position = $this->queuePosition($checkin);
 
         if ($position !== null) {
-            $lines[] = '- Position in queue: ' . $position;
+            $rankNumber = $position + 1;
+            $lines[] = $position === 0
+                ? '- Position in queue: #1 (0 students ahead of you — you are next in line)'
+                : "- Position in queue: #{$rankNumber} ({$position} " . ($position === 1 ? 'student' : 'students') . ' ahead of you)';
         }
 
         $lines[] = '';

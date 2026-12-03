@@ -149,7 +149,7 @@ class OllamaClient
         $payload = [
             'model' => $model,
             'messages' => $openAIMessages,
-            'temperature' => 0.3,
+            'temperature' => 0.2,
             'max_tokens' => $maxTokens,
         ];
 
