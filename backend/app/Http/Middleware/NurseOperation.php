@@ -108,7 +108,10 @@ class NurseOperation
         if (!$id || !isset($models[$resource])) return;
         // Additive stock receipts commute. Deductions must use the stock snapshot the nurse saw.
         if ($request->isMethod('POST') && !in_array($request->segment(5), ['movements', 'reduce-stock'], true)) return;
-        $model = $models[$resource]::lockForUpdate()->findOrFail($id);
+        $class = $models[$resource];
+        $usesSoftDeletes = in_array(\Illuminate\Database\Eloquent\SoftDeletes::class, class_uses_recursive($class), true);
+        $query = $usesSoftDeletes ? $class::withTrashed() : $class::query();
+        $model = $query->lockForUpdate()->findOrFail($id);
         $this->assertVersion($request, $model->sync_version);
     }
 

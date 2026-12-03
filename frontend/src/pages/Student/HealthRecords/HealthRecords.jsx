@@ -143,9 +143,11 @@ const toRecord = (c, index) => {
       ? `Emergency: ${c.reason || 'Encounter'}`
       : c.chief_complaint || c.appointment?.service || 'Consultation',
     complaint: (isEmergency ? c.reason : c.chief_complaint) || c.appointment?.service || 'Not recorded',
-    diagnosis: (isEmergency ? c.assessment : c.general_remarks) || '',
+    diagnosis: (isEmergency ? c.assessment : c.diagnosis || c.certificate_findings || c.general_remarks || c.assessment) || '',
+    assessment: (isEmergency ? c.assessment : c.assessment || c.diagnosis || c.certificate_findings || c.general_remarks) || '',
+    interventions: (isEmergency ? c.intervention : c.nursing_interventions) || '',
     notesLabel: isEmergency ? 'Intervention' : 'General Remarks / Clinical Notes',
-    notesValue: (isEmergency ? c.intervention : c.general_remarks) || 'Not recorded',
+    notesValue: (isEmergency ? c.intervention : c.general_remarks || c.assessment) || 'Not recorded',
     symptoms: c.symptoms || '',
     disposition: c.disposition || '',
     appointment: c.appointment || null,
@@ -576,6 +578,7 @@ const HealthRecords = () => {
                         {docTab
                           ? <span className={docTab.mono ? 'font-mono text-xs' : 'line-clamp-2'}>{docTab.detail(record) || '—'}</span>
                           : <span className="line-clamp-2">{record.diagnosis || <span className="text-gray-400">Not recorded</span>}</span>}
+                        {!docTab && record.assessment && record.assessment !== record.diagnosis && <p className="mt-1 text-xs text-gray-600 dark:text-gray-300"><span className="font-semibold">Assessment:</span> {record.assessment}</p>}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5">
                         <p className="text-gray-900 dark:text-white">{record.staff}</p>
@@ -614,6 +617,7 @@ const HealthRecords = () => {
                       ? docTab.mobile(record)
                       : record.diagnosis || 'No findings recorded'}
                   </p>
+                  {!docTab && record.assessment && record.assessment !== record.diagnosis && <p className="mt-1 text-xs text-gray-600 dark:text-gray-300"><span className="font-semibold">Assessment:</span> {record.assessment}</p>}
                   <div className="mt-3 flex items-center justify-between gap-2">
                     <p className="truncate text-xs text-gray-500 dark:text-gray-400">{record.staff}</p>
                     <ViewButton onClick={() => setViewing({ record, kind: docTab ? docTab.kind : 'consultation' })} />

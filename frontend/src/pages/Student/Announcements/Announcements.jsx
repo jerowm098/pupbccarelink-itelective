@@ -58,7 +58,7 @@ const Announcements = () => {
 
   useEffect(() => {
     fetchAnnouncements();
-    const interval = setInterval(fetchAnnouncements, 60000);
+    const interval = setInterval(fetchAnnouncements, 10000);
     const handleFocus = () => fetchAnnouncements();
     window.addEventListener('focus', handleFocus);
     return () => { 

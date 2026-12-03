@@ -24,7 +24,7 @@ class PasswordResetMail extends Mailable
     {
         return $this->from(config('mail.from.address'), config('mail.from.name'))
                     ->subject('Password Reset - PUPBC CareLink')
-                    ->markdown('emails.password-reset')
+                    ->view('emails.password-reset')
                     ->with([
                         'user' => $this->user,
                         'otp' => $this->otp,

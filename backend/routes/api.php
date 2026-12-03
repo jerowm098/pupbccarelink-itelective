@@ -763,6 +763,21 @@ Route::middleware([
                     ]
                 );
 
+                // Nurse Settings: General toggles (including Enrollment Period academic updates) & On-Duty Clinic Staff profiles.
+                Route::get('/settings/general', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'general']);
+                Route::put('/settings/general', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'updateGeneral']);
+                Route::get('/staff-profiles', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'staffIndex']);
+                Route::post('/staff-profiles', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'staffStore']);
+                Route::put('/staff-profiles/{id}', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'staffUpdate']);
+                Route::patch('/staff-profiles/{id}/on-duty', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'staffSetOnDuty']);
+                Route::delete('/staff-profiles/{id}', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'staffDestroy']);
+
+                // Nurse Settings: Nurse-Managed Chatbot Symptom Remedies CRUD.
+                Route::get('/chatbot-remedies', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'chatbotRemediesIndex']);
+                Route::post('/chatbot-remedies', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'chatbotRemediesStore']);
+                Route::put('/chatbot-remedies/{id}', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'chatbotRemediesUpdate']);
+                Route::delete('/chatbot-remedies/{id}', [\App\Http\Controllers\Api\Nurse\ClinicSettingsController::class, 'chatbotRemediesDestroy']);
+
                 Route::post(
                     '/change-password',
                     [AuthController::class, 'changePassword']
@@ -771,14 +786,14 @@ Route::middleware([
 
                 Route::get(
                     '/clinic-history',
-                    function () {
+                    function (Request $request) {
                         return response()->json([
                             'success' => true,
                             'data' =>
                                 app(
                                     \App\Services\ClinicHistory::class
                                 )
-                                    ->forStudent(null),
+                                    ->forStudent(null, false, $request->boolean('include_archived')),
                         ]);
                     }
                 );
@@ -888,6 +903,14 @@ Route::middleware([
 
                 // Unahin ang specific GET routes bago appointments/{id}.
                 Route::get(
+                    '/appointments/available-slots',
+                    [
+                        NurseAppointmentController::class,
+                        'availableSlots',
+                    ]
+                );
+
+                Route::get(
                     '/appointments/filter/{status}',
                     [
                         NurseAppointmentController::class,
@@ -968,6 +991,12 @@ Route::middleware([
                     [NurseStudentController::class, 'search']
                 );
 
+                // Bulk student actions (must be registered before /students/{id}).
+                Route::post('/students/bulk-archive', [NurseStudentController::class, 'bulkArchive']);
+                Route::post('/students/bulk-restore', [NurseStudentController::class, 'bulkRestore']);
+                Route::post('/students/bulk-delete', [NurseStudentController::class, 'bulkDelete'])
+                    ->middleware('throttle:10,1,student-delete:');
+
                 Route::get(
                     '/students/{id}/health-profile',
                     [
@@ -1038,6 +1067,14 @@ Route::middleware([
                     ]
                 );
 
+                Route::get(
+                    '/students/{id}/issued-documents',
+                    [
+                        NurseStudentController::class,
+                        'issuedDocuments',
+                    ]
+                );
+
                 // Extra record files (x-ray photos, lab results, documents) attached to a student.
                 Route::get('/students/{id}/attachments', [\App\Http\Controllers\Api\Nurse\StudentAttachmentController::class, 'index']);
                 Route::post('/students/{id}/attachments', [\App\Http\Controllers\Api\Nurse\StudentAttachmentController::class, 'store']);
@@ -1103,6 +1140,16 @@ Route::middleware([
                     [NurseConsultationController::class, 'update']
                 );
 
+                Route::patch(
+                    '/consultations/{id}/archive',
+                    [NurseConsultationController::class, 'archive']
+                );
+
+                Route::patch(
+                    '/consultations/{id}/restore',
+                    [NurseConsultationController::class, 'restore']
+                );
+
                 Route::get(
                     '/consultations/{id}',
                     [NurseConsultationController::class, 'show']
@@ -1138,6 +1185,11 @@ Route::middleware([
                 Route::get(
                     '/medicines/categories',
                     [MedicineController::class, 'categories']
+                );
+
+                Route::get(
+                    '/medicines/dispensing-history',
+                    [MedicineController::class, 'dispensingHistory']
                 );
 
                 Route::post(

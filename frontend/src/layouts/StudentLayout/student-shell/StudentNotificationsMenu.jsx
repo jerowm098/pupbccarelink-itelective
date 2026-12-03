@@ -36,6 +36,7 @@ const linkOf = (item) => {
   if (item.link) return item.link;
   if (item.data?.link) return item.data.link;
   const type = String(item.type || '').toLowerCase();
+  if (['appointment_called', 'appointment_checked_in'].includes(type)) return '/student/qr';
   if (type.startsWith('appointment_')) return '/student/appointments';
   if (type === 'consultation_completed') return '/student/health-records';
   return null;
@@ -60,6 +61,26 @@ const timeAgo = (value) => {
 };
 const listOf = (payload) => (Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : []);
 const announce = (count) => window.dispatchEvent(new CustomEvent('carelink:notifications-updated', { detail: { unreadCount: Math.max(0, Number(count) || 0) } }));
+const ANNOUNCEMENTS_SEEN_KEY = 'carelink:student-announcements-last-seen';
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const readAnnouncementsLastSeen = () => {
+  try {
+    const raw = localStorage.getItem(ANNOUNCEMENTS_SEEN_KEY);
+    const ms = raw ? Date.parse(raw) : NaN;
+    return Number.isFinite(ms) ? ms : 0;
+  } catch {
+    return 0;
+  }
+};
+const writeAnnouncementsLastSeen = (iso) => {
+  try { localStorage.setItem(ANNOUNCEMENTS_SEEN_KEY, iso); } catch { /* ignore storage errors */ }
+};
+const isAnnouncementNew = (item, lastSeenMs) => {
+  const createdMs = Date.parse(item?.created_at || '');
+  if (!Number.isFinite(createdMs)) return false;
+  if (lastSeenMs > 0) return createdMs > lastSeenMs;
+  return Date.now() - createdMs <= SEVEN_DAYS_MS;
+};
 
 const StudentNotificationsMenu = ({ unreadCount }) => {
   const navigate = useNavigate();
@@ -74,9 +95,30 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
   const [busyId, setBusyId] = useState(null);
   const [expanded, setExpanded] = useState(null);
   const [position, setPosition] = useState({ top: 64, right: 12 });
+  const [announcementSummary, setAnnouncementSummary] = useState({ total: 0, newCount: 0 });
+  const [lastSeenMs, setLastSeenMs] = useState(readAnnouncementsLastSeen);
   const buttonRef = useRef(null);
   const panelRef = useRef(null);
   const requestId = useRef(0);
+
+  const refreshAnnouncementSummary = useCallback(async (seenCutoff = lastSeenMs) => {
+    try {
+      const { data } = await api.get('/announcements', { params: { limit: 20 } });
+      const list = listOf(data.data);
+      const newCount = list.filter((item) => isAnnouncementNew(item, seenCutoff)).length;
+      setAnnouncementSummary({ total: list.length, newCount });
+    } catch {
+      /* background summary check is best-effort */
+    }
+  }, [lastSeenMs]);
+
+  useEffect(() => {
+    refreshAnnouncementSummary();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) refreshAnnouncementSummary();
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [refreshAnnouncementSummary]);
 
   // Pages 1..`through` of the current tab, replacing the list.
   const load = useCallback(async (through = 1) => {
@@ -86,10 +128,15 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
       if (tab === 'announcements') {
         const { data } = await api.get('/announcements', { params: { limit: 20 } });
         if (request !== requestId.current) return;
-        setItems(listOf(data.data));
+        const list = listOf(data.data).map((item) => ({ ...item, isAnnouncement: true }));
+        setItems(list);
+        setAnnouncementSummary({ total: list.length, newCount: list.filter((item) => isAnnouncementNew(item, lastSeenMs)).length });
         setLastPage(1); setPage(1);
         return;
       }
+      const announcementRequest = tab === 'all'
+        ? api.get('/announcements', { params: { limit: 20 } }).catch(() => null)
+        : null;
       const collected = [];
       let last = 1;
       for (let current = 1; current <= through; current += 1) {
@@ -100,7 +147,18 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
         announce(data.unread_count);
         if (current >= last) break;
       }
-      setItems(collected);
+      let announcements = [];
+      if (announcementRequest) {
+        try {
+          const { data } = await announcementRequest;
+          announcements = listOf(data.data).map((item) => ({ ...item, isAnnouncement: true }));
+        } catch {
+          if (request === requestId.current) setError('Announcements could not be loaded.');
+        }
+      }
+      const merged = [...collected, ...announcements];
+      if (tab === 'all') merged.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      setItems(merged);
       setLastPage(last);
       setPage(Math.min(through, last));
     } catch {
@@ -115,7 +173,7 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
   // Keep an open list fresh, like the bell count (which the layout polls).
   useEffect(() => {
     if (!open) return undefined;
-    const timer = window.setInterval(() => { if (!document.hidden) load(page); }, 30000);
+    const timer = window.setInterval(() => { if (!document.hidden) load(page); }, 10000);
     return () => window.clearInterval(timer);
   }, [open, load, page]);
 
@@ -148,7 +206,7 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
   }, [open]);
 
   const markRead = async (item) => {
-    if (item.read) return true;
+    if (item.isAnnouncement || item.read) return true;
     try {
       await api.patch(`/student/notifications/${item.id}/read`);
       setItems((current) => (tab === 'unread' ? current.filter((n) => n.id !== item.id) : current.map((n) => (n.id === item.id ? { ...n, read: true } : n))));
@@ -171,7 +229,7 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
   const markAll = async () => {
     try {
       await api.patch('/student/notifications/read-all');
-      setItems((current) => (tab === 'unread' ? [] : current.map((n) => ({ ...n, read: true }))));
+      setItems((current) => (tab === 'unread' ? [] : current.map((n) => n.isAnnouncement ? n : { ...n, read: true })));
       announce(0);
     } catch {
       setError('Could not mark all as read.');
@@ -179,6 +237,7 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
   };
 
   const remove = async (item) => {
+    if (item.isAnnouncement) return;
     setBusyId(item.id);
     try {
       await api.delete(`/student/notifications/${item.id}`);
@@ -247,23 +306,42 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
     );
   };
 
+  const markAnnouncementsSeen = useCallback(() => {
+    const nowIso = new Date().toISOString();
+    const nowMs = Date.parse(nowIso);
+    writeAnnouncementsLastSeen(nowIso);
+    setLastSeenMs(nowMs);
+    setAnnouncementSummary((prev) => ({ ...prev, newCount: 0 }));
+  }, []);
+
   // Announcements open in place: a click shows the whole text.
   const announcementRow = (item) => {
     const [Icon, tone] = ANNOUNCEMENT_STYLES[item.category] || ANNOUNCEMENT_STYLES.General;
     const isOpen = expanded === item.id;
+    const isNew = isAnnouncementNew(item, lastSeenMs);
     return (
       <li key={item.id}>
         <button
           type="button"
-          onClick={() => setExpanded(isOpen ? null : item.id)}
+          onClick={() => {
+            setExpanded(isOpen ? null : item.id);
+            if (isNew) markAnnouncementsSeen();
+          }}
           aria-expanded={isOpen}
-          className="flex w-full items-start gap-3 rounded-[10px] p-2 text-left transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-maroon-500 dark:hover:bg-gray-700/60"
+          className={`flex w-full items-start gap-3 rounded-[10px] p-2 text-left transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-maroon-500 dark:hover:bg-gray-700/60 ${isNew ? 'bg-maroon-50/50 dark:bg-maroon-950/20' : ''}`}
         >
           <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${tone}`}>
             <Icon className="h-5 w-5" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold leading-snug text-gray-900 dark:text-white">{item.title || 'Announcement'}</span>
+            <span className="flex items-center gap-1.5">
+              <span className="text-sm font-semibold leading-snug text-gray-900 dark:text-white">{item.title || 'Announcement'}</span>
+              {isNew && (
+                <span className="shrink-0 rounded-full bg-maroon-800 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                  New
+                </span>
+              )}
+            </span>
             <span className={`mt-0.5 block whitespace-pre-line text-sm leading-snug text-gray-600 dark:text-gray-300 ${isOpen ? '' : 'line-clamp-2'}`}>{item.content || item.description}</span>
             <span className="mt-0.5 block text-xs font-semibold text-gray-400">{item.category || 'General'} · {timeAgo(item.created_at)}</span>
           </span>
@@ -271,6 +349,8 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
       </li>
     );
   };
+
+  const totalBellCount = unreadCount + announcementSummary.newCount;
 
   const panel = (
     <section
@@ -283,7 +363,18 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
     >
       <header className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-4">
         <h2 className="text-xl font-bold">Notifications</h2>
-        {!isAnnouncements && (
+        {isAnnouncements ? (
+          announcementSummary.newCount > 0 && (
+            <button
+              type="button"
+              onClick={markAnnouncementsSeen}
+              className="inline-flex items-center gap-1.5 rounded-[10px] px-2 py-1.5 text-xs font-semibold text-maroon-800 hover:bg-maroon-50 dark:text-maroon-300 dark:hover:bg-maroon-900/30"
+            >
+              <CheckCheck className="h-4 w-4" aria-hidden="true" />
+              Mark seen ({announcementSummary.newCount} new)
+            </button>
+          )
+        ) : (
           <button
             type="button"
             onClick={markAll}
@@ -298,7 +389,14 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
       <div role="tablist" aria-label="Show" className="flex shrink-0 gap-1 overflow-x-auto px-4 pb-2">
         {tabButton('all', 'All')}
         {tabButton('unread', unreadCount > 0 ? `Unread (${unreadCount > 99 ? '99+' : unreadCount})` : 'Unread')}
-        {tabButton('announcements', 'Announcements')}
+        {tabButton(
+          'announcements',
+          announcementSummary.newCount > 0
+            ? `Announcements (${announcementSummary.total} · ${announcementSummary.newCount} new)`
+            : announcementSummary.total > 0
+              ? `Announcements (${announcementSummary.total})`
+              : 'Announcements'
+        )}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
@@ -322,7 +420,7 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
           groups.map(([label, list]) => (
             <div key={label} className="mt-1">
               <h3 className="px-2 pb-1 pt-2 text-sm font-bold text-gray-800 dark:text-gray-200">{label}</h3>
-              <ul>{list.map(isAnnouncements ? announcementRow : notificationRow)}</ul>
+              <ul>{list.map((item) => item.isAnnouncement ? announcementRow(item) : notificationRow(item))}</ul>
             </div>
           ))
         )}
@@ -353,14 +451,14 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? 'student-notifications-panel' : undefined}
-        aria-label={unreadCount > 0 ? `Notifications and announcements (${unreadCount} unread)` : 'Notifications and announcements'}
+        aria-label={totalBellCount > 0 ? `Notifications and announcements (${totalBellCount} unread or new)` : 'Notifications and announcements'}
         title="Notifications & Announcements"
-        className={`student-header-icon student-notification-bell${unreadCount > 0 ? ' has-unread' : ''}${open ? ' is-open' : ''}`}
+        className={`student-header-icon student-notification-bell${totalBellCount > 0 ? ' has-unread' : ''}${open ? ' is-open' : ''}`}
       >
         <Bell className="h-5 w-5" />
-        {unreadCount > 0 && (
+        {totalBellCount > 0 && (
           <span className="student-bell-count" aria-hidden="true">
-            {unreadCount > 99 ? '99+' : unreadCount}
+            {totalBellCount > 99 ? '99+' : totalBellCount}
           </span>
         )}
       </button>

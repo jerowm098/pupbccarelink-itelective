@@ -391,8 +391,7 @@ const NurseQueue = () => {
       </>
 
       <QueueOptionsModal open={optionsOpen} callTimeout={callTimeout} onClose={closeOptions}
-        onSaved={seconds => { setCallTimeout(seconds); setMessageType('success'); setMessage(`Arrival time set to ${formatDuration(seconds)}.`); }}
-        onDemoChanged={text => { fetchCheckedInStudents(true); setMessageType('success'); setMessage(text); }} />
+        onSaved={seconds => { setCallTimeout(seconds); setMessageType('success'); setMessage(`Arrival time set to ${formatDuration(seconds)}.`); }} />
 
       <QueuePatientModal
         student={viewed || missed}

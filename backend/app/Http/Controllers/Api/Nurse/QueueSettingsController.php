@@ -19,9 +19,9 @@ class QueueSettingsController extends Controller
     public function update(Request $request)
     {
         $data = $request->validate([
-            'call_timeout_seconds' => 'required|integer|min:' . ClinicSettings::MIN_CALL_TIMEOUT_SECONDS . '|max:' . ClinicSettings::MAX_CALL_TIMEOUT_SECONDS,
+            'call_timeout_seconds' => 'required|integer|in:' . implode(',', ClinicSettings::ALLOWED_CALL_TIMEOUT_SECONDS),
         ]);
-        ClinicSettings::setCallTimeoutSeconds($data['call_timeout_seconds'], $request->user()->id);
+        ClinicSettings::setCallTimeoutSeconds((int) $data['call_timeout_seconds'], $request->user()->id);
         return response()->json(['success' => true, 'message' => 'Arrival time updated.', 'data' => $this->settings()]);
     }
 

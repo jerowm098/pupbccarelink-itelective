@@ -155,33 +155,294 @@ class DashboardController extends Controller
 
     public function consultationReport(Request $request)
     {
-        $total = Consultation::whereBetween('created_at', [
-            $request->start_date, $request->end_date
-        ])->count();
+        $validated = $request->validate([
+            'start_date' => 'nullable|date_format:Y-m-d',
+            'end_date' => 'nullable|date_format:Y-m-d|after_or_equal:start_date',
+        ]);
 
-        return response()->json(['success' => true, 'data' => ['total' => $total]]);
+        $today = Carbon::today('Asia/Manila');
+        $startStr = $validated['start_date'] ?? $today->copy()->subDays(29)->toDateString();
+        $endStr = $validated['end_date'] ?? $today->toDateString();
+
+        $zone = config('app.timezone');
+        $startAt = Carbon::parse($startStr, 'Asia/Manila')->startOfDay()->setTimezone($zone);
+        $endAt = Carbon::parse($endStr, 'Asia/Manila')->endOfDay()->setTimezone($zone);
+
+        $consultations = Consultation::withTrashed()
+            ->with(['user:id,student_id,first_name,last_name,course,year,section', 'user.profile:id,user_id,course,year,section', 'nurse:id,first_name,last_name'])
+            ->where('status', 'completed')
+            ->whereBetween('created_at', [$startAt, $endAt])
+            ->orderByDesc('created_at')
+            ->get();
+
+        $emergencies = \App\Models\EmergencyEncounter::with(['student:id,student_id,first_name,last_name,course,year,section', 'student.profile:id,user_id,course,year,section', 'nurse:id,first_name,last_name'])
+            ->whereBetween('incident_datetime', [$startAt, $endAt])
+            ->orderByDesc('incident_datetime')
+            ->get();
+
+        $courseCounts = [];
+        $complaintCounts = [];
+        $certificatesIssued = 0;
+
+        $records = collect();
+
+        foreach ($consultations as $item) {
+            $student = $item->user;
+            $course = $student?->profile?->course ?: ($student?->course ?: 'Unassigned');
+            $courseCounts[$course] = ($courseCounts[$course] ?? 0) + 1;
+
+            $complaint = trim((string) $item->chief_complaint) ?: 'Unspecified';
+            $complaintKey = mb_strtolower($complaint);
+            if (!isset($complaintCounts[$complaintKey])) {
+                $complaintCounts[$complaintKey] = ['complaint' => $complaint, 'count' => 0];
+            }
+            $complaintCounts[$complaintKey]['count']++;
+
+            $certs = [];
+            $medCertCount = 0;
+            if ($item->medical_certificate) {
+                $ref = trim((string) $item->medical_certificate_ref);
+                $certs[] = $ref !== '' ? "Medical Certificate ({$ref})" : 'Medical Certificate';
+                $medCertCount++;
+            }
+            if ($item->sick_certificate) {
+                $ref = trim((string) $item->sick_certificate_ref);
+                $certs[] = $ref !== '' ? "Medical Certificate — Sick ({$ref})" : 'Medical Certificate (Sick)';
+                $medCertCount++;
+            }
+            if ($item->ojt_certificate) {
+                $ref = trim((string) $item->ojt_certificate_ref);
+                $certs[] = $ref !== '' ? "Medical Certificate — OJT ({$ref})" : 'Medical Certificate (OJT)';
+                $medCertCount++;
+            }
+            if ($item->liability_form) {
+                $certs[] = 'Medical Liability Form';
+            }
+            // Only actual Medical Certificates (not liability waivers) increment certificates_issued.
+            $certificatesIssued += $medCertCount;
+
+            $attendingName = trim((string) ($item->attending_nurse_name ?? ''));
+            if ($attendingName === '') {
+                $attendingName = trim(($item->nurse?->first_name ?? '') . ' ' . ($item->nurse?->last_name ?? ''));
+            }
+
+            $records->push([
+                'id' => $item->id,
+                'record_type' => 'Consultation',
+                'date' => optional($item->created_at)->timezone('Asia/Manila')->format('Y-m-d H:i'),
+                'student_id' => $student?->student_id ?? '—',
+                'student_name' => trim(($student?->first_name ?? '') . ' ' . ($student?->last_name ?? '')) ?: '—',
+                'course' => $course,
+                'chief_complaint' => $complaint,
+                'assessment' => $item->nursing_assessment ?: ($item->general_remarks ?: '—'),
+                'certificates' => $certs ? implode(', ', $certs) : 'None',
+                'nurse_name' => $attendingName ?: '—',
+            ]);
+        }
+
+        foreach ($emergencies as $item) {
+            $student = $item->student;
+            $course = $student?->profile?->course ?: ($student?->course ?: 'Unassigned');
+            $courseCounts[$course] = ($courseCounts[$course] ?? 0) + 1;
+
+            $records->push([
+                'id' => $item->id,
+                'record_type' => 'Emergency',
+                'date' => optional($item->incident_datetime)->timezone('Asia/Manila')->format('Y-m-d H:i'),
+                'student_id' => $student?->student_id ?? '—',
+                'student_name' => trim(($student?->first_name ?? '') . ' ' . ($student?->last_name ?? '')) ?: '—',
+                'course' => $course,
+                'chief_complaint' => $item->reason ?: 'Emergency Encounter',
+                'assessment' => $item->assessment ?: ($item->disposition ?: '—'),
+                'certificates' => 'None',
+                'nurse_name' => trim(($item->nurse?->first_name ?? '') . ' ' . ($item->nurse?->last_name ?? '')) ?: '—',
+            ]);
+        }
+
+        arsort($courseCounts);
+        usort($complaintCounts, fn ($a, $b) => $b['count'] <=> $a['count']);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'total' => $consultations->count(),
+                'consultations_count' => $consultations->count(),
+                'emergencies_count' => $emergencies->count(),
+                'total_visits' => $consultations->count() + $emergencies->count(),
+                'certificates_issued' => $certificatesIssued,
+                'date_range' => ['start_date' => $startStr, 'end_date' => $endStr],
+                'by_course' => collect($courseCounts)->map(fn ($count, $course) => ['course' => $course, 'count' => $count])->values(),
+                'top_complaints' => array_slice(array_values($complaintCounts), 0, 10),
+                'records' => $records->sortByDesc('date')->values(),
+            ],
+        ]);
     }
 
     public function appointmentReport(Request $request)
     {
-        $total = Appointment::whereBetween('appointment_date', [
-            $request->start_date, $request->end_date
-        ])->count();
+        $validated = $request->validate([
+            'start_date' => 'nullable|date_format:Y-m-d',
+            'end_date' => 'nullable|date_format:Y-m-d|after_or_equal:start_date',
+            'status' => 'nullable|string|in:all,pending,approved,completed,rejected,cancelled,expired',
+        ]);
 
-        return response()->json(['success' => true, 'data' => ['total' => $total]]);
-    }
-
-    public function dailySummary()
-    {
         $today = Carbon::today('Asia/Manila');
-        
+        $startStr = $validated['start_date'] ?? $today->copy()->subDays(29)->toDateString();
+        $endStr = $validated['end_date'] ?? $today->toDateString();
+        $statusFilter = $validated['status'] ?? 'all';
+
+        $appointments = Appointment::withTrashed()
+            ->with(['user:id,student_id,first_name,last_name,course', 'user.profile:id,user_id,course'])
+            ->whereDate('appointment_date', '>=', $startStr)
+            ->whereDate('appointment_date', '<=', $endStr)
+            ->when($statusFilter !== 'all', function ($q) use ($statusFilter) {
+                if ($statusFilter === 'expired') {
+                    $q->where(fn ($sub) => $sub->where('status', 'expired')
+                        ->orWhere(fn ($noShow) => $noShow->where('status', 'approved')->where('no_show', true)));
+                } else {
+                    $q->where('status', $statusFilter);
+                }
+            })
+            ->orderByDesc('appointment_date')
+            ->orderByDesc('created_at')
+            ->get();
+
+        $byStatus = [
+            'pending' => 0,
+            'approved' => 0,
+            'completed' => 0,
+            'rejected' => 0,
+            'cancelled' => 0,
+            'expired' => 0,
+        ];
+        $byService = [];
+
+        $records = $appointments->map(function ($a) use (&$byStatus, &$byService) {
+            $effectiveStatus = ($a->status === 'approved' && $a->no_show) ? 'expired' : $a->status;
+            if (array_key_exists($effectiveStatus, $byStatus)) {
+                $byStatus[$effectiveStatus]++;
+            }
+            $service = $a->service ?: 'Other';
+            $byService[$service] = ($byService[$service] ?? 0) + 1;
+
+            return [
+                'id' => $a->id,
+                'reference_number' => $a->reference_number,
+                'appointment_date' => optional($a->appointment_date)->format('Y-m-d'),
+                'time_slot' => $a->time_slot,
+                'student_id' => $a->user?->student_id ?? '—',
+                'student_name' => trim(($a->user?->first_name ?? '') . ' ' . ($a->user?->last_name ?? '')) ?: '—',
+                'course' => $a->user?->profile?->course ?: ($a->user?->course ?: '—'),
+                'service' => $service,
+                'status' => $effectiveStatus,
+                'archived' => $a->trashed(),
+                'concern' => $a->concern ?: '—',
+            ];
+        });
+
+        arsort($byService);
+
         return response()->json([
             'success' => true,
             'data' => [
-                'consultations' => Consultation::whereDate('created_at', $today)->count(),
-                'appointments' => Appointment::whereDate('appointment_date', $today)->count(),
-                'checked_in' => \App\Models\AppointmentCheckin::whereDate('checked_in_at', $today)->count(),
-            ]
+                'total' => $appointments->count(),
+                'date_range' => ['start_date' => $startStr, 'end_date' => $endStr],
+                'by_status' => $byStatus,
+                'by_service' => collect($byService)->map(fn ($count, $service) => ['service' => $service, 'count' => $count])->values(),
+                'records' => $records->values(),
+            ],
+        ]);
+    }
+
+    public function dailySummary(Request $request)
+    {
+        $validated = $request->validate([
+            'date' => 'nullable|date_format:Y-m-d',
+        ]);
+
+        $dateStr = $validated['date'] ?? Carbon::today('Asia/Manila')->toDateString();
+        $zone = config('app.timezone');
+        $startAt = Carbon::parse($dateStr, 'Asia/Manila')->startOfDay()->setTimezone($zone);
+        $endAt = Carbon::parse($dateStr, 'Asia/Manila')->endOfDay()->setTimezone($zone);
+
+        $consultations = Consultation::with(['user:id,student_id,first_name,last_name', 'nurse:id,first_name,last_name'])
+            ->where('status', 'completed')
+            ->whereBetween('created_at', [$startAt, $endAt])
+            ->orderByDesc('created_at')
+            ->get();
+
+        $emergencies = \App\Models\EmergencyEncounter::whereBetween('incident_datetime', [$startAt, $endAt])->count();
+
+        $appointments = Appointment::withTrashed()
+            ->with('user:id,student_id,first_name,last_name')
+            ->whereDate('appointment_date', $dateStr)
+            ->orderBy('time_slot')
+            ->get();
+
+        $checkins = \App\Models\AppointmentCheckin::where('is_walk_in', false)
+            ->whereBetween('checked_in_at', [$startAt, $endAt])
+            ->get();
+
+        $studentDispensed = \App\Models\MedicineStockMovement::where('movement_type', 'dispensed')
+            ->whereNull('faculty_member_id')
+            ->whereBetween('created_at', [$startAt, $endAt])
+            ->selectRaw('COUNT(*) as count, COALESCE(SUM(ABS(quantity)), 0) as units')
+            ->first();
+
+        $facultyDispensed = \App\Models\FacultyDispensing::whereBetween('created_at', [$startAt, $endAt])
+            ->selectRaw('COUNT(*) as count, COALESCE(SUM(quantity), 0) as units')
+            ->first();
+
+        $appointmentsByStatus = [
+            'pending' => $appointments->where('status', 'pending')->count(),
+            'approved' => $appointments->filter(fn ($a) => $a->status === 'approved' && !$a->no_show)->count(),
+            'completed' => $appointments->where('status', 'completed')->count(),
+            'rejected' => $appointments->where('status', 'rejected')->count(),
+            'cancelled' => $appointments->where('status', 'cancelled')->count(),
+            'expired' => $appointments->filter(fn ($a) => $a->status === 'expired' || ($a->status === 'approved' && $a->no_show))->count(),
+        ];
+
+        $queueSummary = [
+            'checked_in' => $checkins->count(),
+            'waiting' => $checkins->where('status', 'waiting')->count(),
+            'called' => $checkins->where('status', 'called')->count(),
+            'serving' => $checkins->where('status', 'serving')->count(),
+            'completed' => $checkins->where('status', 'completed')->count(),
+            'no_show' => $checkins->where('status', 'no_show')->count(),
+        ];
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'date' => $dateStr,
+                'consultations' => $consultations->count(),
+                'emergencies' => $emergencies,
+                'appointments' => $appointments->count(),
+                'checked_in' => $checkins->count(),
+                'appointments_by_status' => $appointmentsByStatus,
+                'queue_summary' => $queueSummary,
+                'medicines_dispensed_count' => (int) ($studentDispensed->count ?? 0),
+                'medicines_dispensed_units' => (int) ($studentDispensed->units ?? 0),
+                'faculty_dispensings_count' => (int) ($facultyDispensed->count ?? 0),
+                'faculty_dispensings_units' => (int) ($facultyDispensed->units ?? 0),
+                'consultation_list' => $consultations->map(fn ($c) => [
+                    'id' => $c->id,
+                    'time' => optional($c->created_at)->timezone('Asia/Manila')->format('g:i A'),
+                    'student_id' => $c->user?->student_id ?? '—',
+                    'student_name' => trim(($c->user?->first_name ?? '') . ' ' . ($c->user?->last_name ?? '')) ?: '—',
+                    'chief_complaint' => $c->chief_complaint,
+                    'nurse_name' => trim(($c->nurse?->first_name ?? '') . ' ' . ($c->nurse?->last_name ?? '')) ?: '—',
+                ])->values(),
+                'appointment_list' => $appointments->map(fn ($a) => [
+                    'id' => $a->id,
+                    'reference_number' => $a->reference_number,
+                    'time_slot' => $a->time_slot,
+                    'student_id' => $a->user?->student_id ?? '—',
+                    'student_name' => trim(($a->user?->first_name ?? '') . ' ' . ($a->user?->last_name ?? '')) ?: '—',
+                    'service' => $a->service,
+                    'status' => ($a->status === 'approved' && $a->no_show) ? 'expired' : $a->status,
+                ])->values(),
+            ],
         ]);
     }
 }

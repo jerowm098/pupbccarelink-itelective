@@ -24,7 +24,7 @@ class EmailChangeOtpMail extends Mailable
     {
         return $this->from(config('mail.from.address'), config('mail.from.name'))
                     ->subject('Confirm Your New Email - PUPBC CareLink')
-                    ->markdown('emails.email-change-otp')
+                    ->view('emails.email-change-otp')
                     ->with([
                         'user' => $this->user,
                         'otp' => $this->otp,

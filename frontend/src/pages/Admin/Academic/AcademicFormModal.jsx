@@ -8,8 +8,8 @@ import { codeOnly, digitsOnly, wordsOnly } from '../../../utils/inputFilters';
 
 const icons = { course: LibraryBig, section: Rows3, period: CalendarRange };
 const descriptions = {
-  course: 'Use the course abbreviation and its full official name.',
-  section: 'Connect a section to its course and academic period.',
+  course: 'Use the academic program abbreviation and its full official name.',
+  section: 'Connect a section to its academic program and academic period.',
   period: 'Define the academic year and semester for your sections.',
 };
 export const cancelButton = `inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[10px] border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700/50 ${focus}`;
@@ -81,8 +81,8 @@ export default function AcademicFormModal({ type, editing, form, onChange, onClo
       <div className="space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
         {error && <p role="alert" className="rounded-[10px] bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/25 dark:text-red-300">{error}</p>}
         {type === 'course' && <div className="grid gap-4 sm:grid-cols-[180px_minmax(0,1fr)]">
-          <Field name="code" label="Course abbreviation" error={errors.code} hint="For example, BSIT or BSCpE."><input {...props('code')} autoFocus required maxLength={50} autoComplete="off" placeholder="BSIT" /></Field>
-          <Field name="name" label="Full course name" error={errors.name} hint="Use the complete course title."><input {...props('name')} required maxLength={150} placeholder="Bachelor of Science in Information Technology" /></Field>
+          <Field name="code" label="Program abbreviation" error={errors.code} hint="For example, BSIT or BSCpE."><input {...props('code')} autoFocus required maxLength={50} autoComplete="off" placeholder="BSIT" /></Field>
+          <Field name="name" label="Full program name" error={errors.name} hint="Use the complete official program title."><input {...props('name')} required maxLength={150} placeholder="Bachelor of Science in Information Technology" /></Field>
         </div>}
         {type === 'period' && <div className="grid gap-4 sm:grid-cols-3">
           <Field name="academic_year_start" label="Starting year" error={errors.academic_year_start} hint="First year of the period."><input {...props('academic_year_start')} autoFocus required inputMode="numeric" maxLength={4} placeholder="2026" /></Field>
@@ -90,12 +90,12 @@ export default function AcademicFormModal({ type, editing, form, onChange, onClo
           <Field name="semester" label="Semester" error={errors.semester} hint="The term of this period."><Select {...props('semester')}>{['1st Semester', '2nd Semester', 'Summer', ...(!['1st Semester', '2nd Semester', 'Summer'].includes(form.semester) ? [form.semester] : [])].map(value => <option key={value}>{value}</option>)}</Select></Field>
         </div>}
         {type === 'section' && <div className="grid gap-4 sm:grid-cols-2">
-          <Field name="course_id" label="Course" error={errors.course_id} hint="The course this section belongs to."><Select {...props('course_id')} autoFocus required><option value="">Select a course</option>{visibleCourses.map(item => <option key={item.id} value={item.id}>{item.code} ({item.name}){!item.is_active ? ' (inactive)' : ''}</option>)}</Select></Field>
+          <Field name="course_id" label="Academic program" error={errors.course_id} hint="The academic program this section belongs to."><Select {...props('course_id')} autoFocus required><option value="">Select an academic program</option>{visibleCourses.map(item => <option key={item.id} value={item.id}>{item.code} ({item.name}){!item.is_active ? ' (inactive)' : ''}</option>)}</Select></Field>
           <Field name="academic_period_id" label="Academic period" error={errors.academic_period_id} hint="The year and semester for this section."><Select {...props('academic_period_id')} required><option value="">Select an academic period</option>{periods.map(item => <option key={item.id} value={item.id}>{periodLabel(item)}{!item.is_active ? ' (inactive)' : ''}</option>)}</Select></Field>
           <Field name="year_level" label="Year level" error={errors.year_level} hint="The student's academic year level."><Select {...props('year_level')}>{['1st Year', '2nd Year', '3rd Year', '4th Year', ...(!['1st Year', '2nd Year', '3rd Year', '4th Year'].includes(form.year_level) ? [form.year_level] : [])].map(value => <option key={value}>{value}</option>)}</Select></Field>
           <Field name="section_code" label="Section code" error={errors.section_code} hint="For example, 1-1 or 4-1."><input {...props('section_code')} required maxLength={10} placeholder="1-1" autoComplete="off" /></Field>
         </div>}
-        <label className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-gray-100 p-3 dark:border-gray-700"><input type="checkbox" checked={Boolean(form.is_active)} onChange={event => onChange('is_active', event.target.checked)} disabled={locked} className="mt-0.5 h-5 w-5 shrink-0 accent-maroon-800 dark:accent-maroon-300" /><span><span className="block text-sm font-semibold">Active {academicNames[type]}</span><span className="mt-0.5 block text-xs leading-relaxed text-gray-500 dark:text-gray-400">{type === 'course' ? 'Active courses can be chosen on the registration form and when adding sections.' : type === 'section' ? 'Active sections in an active period appear on the registration form.' : 'Sections in an active period appear on the registration form.'}</span></span></label>
+        <label className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-gray-100 p-3 dark:border-gray-700"><input type="checkbox" checked={Boolean(form.is_active)} onChange={event => onChange('is_active', event.target.checked)} disabled={locked} className="mt-0.5 h-5 w-5 shrink-0 accent-maroon-800 dark:accent-maroon-300" /><span><span className="block text-sm font-semibold">Active {academicNames[type]}</span><span className="mt-0.5 block text-xs leading-relaxed text-gray-500 dark:text-gray-400">{type === 'course' ? 'Active academic programs can be chosen on the registration form and when adding sections.' : type === 'section' ? 'Active sections in an active period appear on the registration form.' : 'Sections in an active period appear on the registration form.'}</span></span></label>
       </div>
       <footer className="flex justify-end gap-2 border-t border-gray-100 px-5 py-4 dark:border-gray-700 sm:px-6">
         <button type="button" onClick={onClose} disabled={saving} className={cancelButton}>Cancel</button>

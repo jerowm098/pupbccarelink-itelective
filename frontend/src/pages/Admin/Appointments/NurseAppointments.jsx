@@ -1,18 +1,23 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Calendar, Clock, CheckCircle, XCircle, Search, User, X, FileText, Stethoscope, ListChecks, Inbox, List, Table2 } from 'lucide-react';
+import { Calendar, Clock, CheckCircle, XCircle, Search, User, X, FileText, Stethoscope, ListChecks, Inbox, List, Table2, CalendarClock, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import api from '../../../services/api';
 import NursePageSkeleton from '../../../components/NursePageSkeleton';
 import NurseListCard, { CountChip } from '../../../components/NurseListCard';
 import useNurseSync from '../../../hooks/useNurseSync';
 import useDebouncedValue from '../../../hooks/useDebouncedValue';
-import { formatAppointmentDate } from '../../../utils/appointmentDate';
+import { clinicDate, formatAppointmentDate, isClinicSunday } from '../../../utils/appointmentDate';
+import { useNurseTimeGuardBypass } from '../../../services/devTools';
 import NursePageTitle from '../../../components/NursePageTitle';
 import { Pagination } from '../Students/StudentDirectory';
 import { NurseToast } from '../../../components/NurseFeedback';
 
 // Same services students can book on their Appointments page.
 const SERVICES = ['Consultation', 'Medical Certificate', 'Medical Clearance', 'Follow-up Checkup', 'Vaccination', 'Other'];
+const TIME_SLOTS = [
+  '8:00 AM', '8:30 AM', '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM',
+  '1:00 PM', '1:30 PM', '2:00 PM', '2:30 PM', '3:00 PM', '3:30 PM', '4:00 PM', '4:30 PM',
+];
 const fieldClass = 'w-full rounded-[10px] border border-gray-200 bg-white py-2.5 text-sm focus:border-maroon-500 focus:outline-none focus:ring-2 focus:ring-maroon-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-white';
 
 const PER_PAGE = 5;
@@ -32,11 +37,13 @@ const STATUS_TABS = [
   { key: 'rejected', label: 'Declined' },
   { key: 'cancelled', label: 'Cancelled' },
   { key: 'expired', label: 'Expired' },
+  { key: 'archived', label: 'Archived' },
 ];
 
 // This page shows the state of the booking request, plus Completed once the visit's
 // consultation is saved. Where a visit is in the queue is on the Consultation page.
 const stageOf = app => {
+  if (app.deleted_at) return 'archived';
   // Approved, but the student never made it to the clinic: the slot is over, so it reads as expired.
   if (app.status === 'approved' && app.no_show) return 'expired';
   return app.status;
@@ -50,10 +57,108 @@ const STAGE_LABELS = {
   rejected: 'Declined',
   cancelled: 'Cancelled',
   expired: 'Expired',
+  archived: 'Archived',
 };
 const badgeLabel = stage => STAGE_LABELS[stage] || stage;
 
+function nextValidClinicDate(raw) {
+  const today = clinicDate();
+  const base = raw && raw >= today ? raw : today;
+  if (!isClinicSunday(base)) return base;
+  const [y, m, d] = base.split('-').map(Number);
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
+  return next.toISOString().slice(0, 10);
+}
+
+function RescheduleCalendar({ value, onChange, disabled, bypass }) {
+  const today = clinicDate();
+  const [month, setMonth] = useState(() => (value || today).slice(0, 7));
+  useEffect(() => {
+    if (value) setMonth(value.slice(0, 7));
+  }, [value]);
+
+  const [year, monthNumber] = month.split('-').map(Number);
+  const first = new Date(Date.UTC(year, monthNumber - 1, 1));
+  const offset = (first.getUTCDay() + 6) % 7;
+  const count = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  const monthLabel = new Intl.DateTimeFormat('en-PH', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(first);
+
+  const shift = (direction) => {
+    const d = new Date(Date.UTC(year, monthNumber - 1 + direction, 1));
+    setMonth(d.toISOString().slice(0, 7));
+  };
+
+  return (
+    <div className="rounded-[10px] border border-gray-200 bg-gray-50/70 p-3 dark:border-gray-600 dark:bg-gray-900/40">
+      <div className="mb-2 flex items-center justify-between">
+        <strong className="text-xs font-bold text-gray-800 dark:text-gray-100">{monthLabel}</strong>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label="Previous month"
+            disabled={disabled || (!bypass && month <= today.slice(0, 7))}
+            onClick={() => shift(-1)}
+            className="rounded-md p-1 text-gray-600 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-40 dark:text-gray-300 dark:hover:bg-gray-700"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next month"
+            disabled={disabled}
+            onClick={() => shift(1)}
+            className="rounded-md p-1 text-gray-600 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-40 dark:text-gray-300 dark:hover:bg-gray-700"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+      <div className="grid grid-cols-7 gap-1 text-center" role="group" aria-label="Choose new appointment date">
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => (
+          <span key={day} className={`py-1 text-[11px] font-semibold ${day === 'Sun' ? 'text-red-400 dark:text-red-400/70' : 'text-gray-400 dark:text-gray-500'}`}>
+            {day}
+          </span>
+        ))}
+        {Array.from({ length: offset }, (_, i) => <span key={`empty-${i}`} />)}
+        {Array.from({ length: count }, (_, i) => {
+          const dateStr = `${month}-${String(i + 1).padStart(2, '0')}`;
+          const sunday = isClinicSunday(dateStr);
+          const unavailable = !bypass && (dateStr < today || sunday);
+          const selected = value === dateStr;
+          const isToday = dateStr === today;
+          return (
+            <button
+              key={dateStr}
+              type="button"
+              disabled={disabled || unavailable}
+              aria-pressed={selected}
+              aria-label={sunday && !bypass ? `${formatAppointmentDate(dateStr, { month: 'long', weekday: 'long' })} (Closed on Sundays)` : formatAppointmentDate(dateStr, { month: 'long', weekday: 'long' })}
+              title={sunday && !bypass ? 'Clinic is closed on Sundays' : undefined}
+              onClick={() => onChange(dateStr)}
+              className={`h-8 rounded-lg text-xs font-semibold transition-colors ${
+                selected
+                  ? 'bg-maroon-800 text-white shadow-sm'
+                  : unavailable
+                    ? 'cursor-not-allowed text-gray-300 line-through dark:text-gray-600'
+                    : isToday
+                      ? 'border border-maroon-400 bg-maroon-50 text-maroon-800 hover:bg-maroon-100 dark:border-maroon-500 dark:bg-maroon-900/30 dark:text-maroon-200'
+                      : 'text-gray-700 hover:bg-gray-200/80 dark:text-gray-200 dark:hover:bg-gray-700'
+              }`}
+            >
+              {i + 1}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-[11px] text-gray-500 dark:text-gray-400">
+        {bypass ? 'Time guard off (Developer Tools) · Asia/Manila' : 'Closed on Sundays · Asia/Manila'}
+      </p>
+    </div>
+  );
+}
+
 const NurseAppointments = () => {
+  const nurseTimeGuardBypassed = useNurseTimeGuardBypass();
   const [appointments, setAppointments] = useState([]);
   const [page, setPage] = useState(1);
   // Table view every time the page opens; List is a switch for this visit only.
@@ -74,6 +179,12 @@ const NurseAppointments = () => {
   const [rejectReason, setRejectReason] = useState('');
   const [cancelModal, setCancelModal] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
+  const [rescheduleModal, setRescheduleModal] = useState(null);
+  const [rescheduleForm, setRescheduleForm] = useState({ appointment_date: '', time_slot: '' });
+  const [rescheduleSlots, setRescheduleSlots] = useState([]);
+  const [rescheduleSlotsLoading, setRescheduleSlotsLoading] = useState(false);
+  const [rescheduling, setRescheduling] = useState(false);
+  const rescheduleSlotsReqRef = useRef(0);
   const actionLoadingRef = useRef(0);
   const requestId = useRef(0);
 
@@ -84,7 +195,8 @@ const NurseAppointments = () => {
       const res = await api.get('/nurse/appointments', {
         signal: signal instanceof AbortSignal ? signal : undefined,
         params: {
-          status: filter !== 'all' ? filter : undefined,
+          status: filter !== 'all' && filter !== 'archived' ? filter : undefined,
+          archived: filter === 'archived' ? 1 : undefined,
           search: searchTerm || undefined,
           service: service || undefined,
           date: date || undefined,
@@ -145,7 +257,7 @@ const NurseAppointments = () => {
       fetchAppointments();
     } catch (err) {
       if (loadingId !== actionLoadingRef.current) return;
-      showMessage(err.response?.data?.message || 'Failed to reject', 'error');
+      showMessage(err.response?.data?.message || 'Failed to decline', 'error');
     }
   };
 
@@ -163,6 +275,107 @@ const NurseAppointments = () => {
     } catch (err) {
       if (loadingId !== actionLoadingRef.current) return;
       showMessage(err.response?.data?.message || 'Failed to cancel', 'error');
+    }
+  };
+
+  const fetchRescheduleSlots = useCallback(async (targetDate, excludeId, signal, silent = false) => {
+    if (!targetDate || (!nurseTimeGuardBypassed && isClinicSunday(targetDate))) {
+      setRescheduleSlots([]);
+      setRescheduleSlotsLoading(false);
+      return;
+    }
+    const req = ++rescheduleSlotsReqRef.current;
+    if (!silent) setRescheduleSlotsLoading(true);
+    try {
+      const res = await api.get('/nurse/appointments/available-slots', {
+        signal,
+        params: {
+          date: targetDate,
+          exclude_appointment_id: excludeId || undefined,
+        },
+      });
+      if (req !== rescheduleSlotsReqRef.current) return;
+      setRescheduleSlots(res.data?.data?.slots || []);
+    } catch (err) {
+      if (err.code === 'ERR_CANCELED' || err.name === 'CanceledError') return;
+      if (req === rescheduleSlotsReqRef.current) setRescheduleSlots([]);
+    } finally {
+      if (!silent && req === rescheduleSlotsReqRef.current) setRescheduleSlotsLoading(false);
+    }
+  }, [nurseTimeGuardBypassed]);
+
+  useEffect(() => {
+    if (!rescheduleModal || !rescheduleForm.appointment_date) return;
+    const controller = new AbortController();
+    fetchRescheduleSlots(rescheduleForm.appointment_date, rescheduleModal.id, controller.signal, false);
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchRescheduleSlots(rescheduleForm.appointment_date, rescheduleModal.id, undefined, true);
+      }
+    }, 15000);
+    return () => {
+      controller.abort();
+      clearInterval(interval);
+    };
+  }, [rescheduleModal, rescheduleForm.appointment_date, fetchRescheduleSlots]);
+
+  const openReschedule = (app) => {
+    const rawDate = String(app.appointment_date || '').slice(0, 10);
+    const initialDate = nurseTimeGuardBypassed ? (rawDate || clinicDate()) : nextValidClinicDate(rawDate);
+    setRescheduleSlots([]);
+    setRescheduleForm({
+      appointment_date: initialDate,
+      time_slot: TIME_SLOTS.includes(app.time_slot) ? app.time_slot : '',
+    });
+    setRescheduleModal(app);
+  };
+
+  const handleRescheduleDateChange = (nextDate) => {
+    setRescheduleForm(prev => ({
+      ...prev,
+      appointment_date: nextDate,
+      time_slot: prev.appointment_date === nextDate ? prev.time_slot : '',
+    }));
+  };
+
+  const selectedRescheduleSlot = rescheduleSlots.find(s => s.time === rescheduleForm.time_slot);
+  const rescheduleSlotValid = Boolean(
+    rescheduleForm.appointment_date
+    && rescheduleForm.time_slot
+    && selectedRescheduleSlot
+    && !selectedRescheduleSlot.isFull
+    && (nurseTimeGuardBypassed || !selectedRescheduleSlot.is_past)
+    && !rescheduleSlotsLoading
+  );
+
+  const handleReschedule = async (e) => {
+    e.preventDefault();
+    if (!rescheduleModal || !rescheduleForm.appointment_date || !rescheduleForm.time_slot || rescheduling) return;
+    if (!nurseTimeGuardBypassed && isClinicSunday(rescheduleForm.appointment_date)) {
+      showMessage('The clinic is closed on Sundays. Please select Monday to Saturday.', 'error');
+      return;
+    }
+    if (!rescheduleSlotValid) {
+      showMessage('Please choose an available time slot.', 'error');
+      return;
+    }
+    setRescheduling(true);
+    try {
+      await api.patch(
+        `/nurse/appointments/${rescheduleModal.id}/reschedule`,
+        rescheduleForm,
+        rescheduleModal.sync_version ? { headers: { 'If-Match': rescheduleModal.sync_version } } : undefined
+      );
+      showMessage('Appointment rescheduled and student notified.', 'success');
+      setRescheduleModal(null);
+      setSelectedAppointment(null);
+      fetchAppointments();
+    } catch (err) {
+      const errors = err.response?.data?.errors;
+      const firstErr = errors ? Object.values(errors).flat()[0] : null;
+      showMessage(firstErr || err.response?.data?.message || 'Failed to reschedule appointment.', 'error');
+    } finally {
+      setRescheduling(false);
     }
   };
 
@@ -219,27 +432,32 @@ const NurseAppointments = () => {
     );
   };
 
-  // Row buttons: a normal button size on desktop, icon only on phones.
-  const primaryBtn = `${BTN} ${BTN_PRIMARY} p-2 sm:px-3.5 sm:py-2`;
-  const declineBtn = `${BTN} ${BTN_DANGER} p-2 sm:px-3.5 sm:py-2`;
+  // Row buttons: compact on desktop so Approve and Decline fit cleanly without scrolling.
+  const primaryBtn = `${BTN} ${BTN_PRIMARY} px-2.5 py-1.5 text-xs`;
+  const declineBtn = `${BTN} ${BTN_DANGER} px-2.5 py-1.5 text-xs`;
   const actionBtn = (className, Icon, label, onClick, disabled = false) => (
     <button type="button" onClick={onClick} disabled={disabled} className={className} title={label} aria-label={label}>
-      <Icon className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">{label}</span>
+      <Icon className="h-3.5 w-3.5" aria-hidden="true" /><span className="hidden sm:inline">{label}</span>
     </button>
   );
 
+  const canReschedule = app => !app.deleted_at && ['pending', 'approved'].includes(app.status) && !app.checked_in_at && !app.no_show;
+
   /*
-   * Shared by the list cards and the table rows. Only a pending request has buttons (Approve / Decline);
-   * every other row just shows its status. The row itself opens the details.
+   * Shared by the list cards and the table rows. Pending requests show Approve / Decline only;
+   * Reschedule is inside the details popup modal when clicking a row.
    */
   const rowActions = app => {
-    if (app.status !== 'pending') return null;
-    return (
-      <div className="flex items-center gap-2" onClick={e => e.stopPropagation()}>
-        {actionBtn(primaryBtn, CheckCircle, 'Approve', () => handleApprove(app.id))}
-        {actionBtn(declineBtn, X, 'Decline', () => setRejectModal(app.id))}
-      </div>
-    );
+    if (app.deleted_at) return null;
+    if (app.status === 'pending') {
+      return (
+        <div className="flex flex-wrap items-center gap-1.5" onClick={e => e.stopPropagation()}>
+          {actionBtn(primaryBtn, CheckCircle, 'Approve', () => handleApprove(app.id))}
+          {actionBtn(declineBtn, X, 'Decline', () => setRejectModal(app.id))}
+        </div>
+      );
+    }
+    return null;
   };
 
   return (
@@ -298,7 +516,7 @@ const NurseAppointments = () => {
         aria-busy={loading}
         icon={ListChecks}
         title={<>Appointment requests<CountChip>{loading ? '…' : meta.total}</CountChip></>}
-        description="Newest bookings first. Open one to review it, or approve and decline pending requests right here."
+        description="Pending approval requests appear at the top, followed by newest bookings. Approve, reschedule, or decline requests right here."
         actions={
           <div role="group" aria-label="Choose how to view appointments" className="flex rounded-[10px] bg-gray-100 p-1 dark:bg-gray-700/60">
             {[{ key: 'table', label: 'Table', icon: Table2 }, { key: 'list', label: 'List', icon: List }].map(({ key, label, icon: Icon }) => (
@@ -418,21 +636,20 @@ const NurseAppointments = () => {
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
               transition={{ duration: 0.2 }}
-              className="bg-white dark:bg-gray-800 rounded-[10px] w-full max-w-md shadow-2xl overflow-hidden"
-              style={{ maxHeight: '90vh' }}
+              className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-[10px] bg-white shadow-2xl dark:bg-gray-800"
               onClick={e => e.stopPropagation()}>
 
-              <div className="flex items-center justify-between px-5 pt-5 pb-3">
+              <div className="flex shrink-0 items-center justify-between px-5 pt-5 pb-3">
                 <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold border ${statusColors[stageOf(selectedAppointment)]}`}>
                   {(() => { const Icon = (statusConfig[stageOf(selectedAppointment)] || statusConfig.pending).icon; return <Icon className="w-3.5 h-3.5" />; })()}
                   {badgeLabel(stageOf(selectedAppointment))}
                 </span>
-                <button onClick={() => setSelectedAppointment(null)} className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-[10px]">
+                <button type="button" onClick={() => setSelectedAppointment(null)} aria-label="Close" className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-[10px]">
                   <X className="w-5 h-5 text-gray-400" />
                 </button>
               </div>
 
-              <div className="overflow-y-auto px-5 pb-5" style={{ WebkitOverflowScrolling: 'touch' }}>
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4" style={{ WebkitOverflowScrolling: 'touch' }}>
 
                 <div className="flex items-start gap-3 mb-4">
                   <div className="w-10 h-10 bg-maroon-50 dark:bg-maroon-900/20 rounded-[10px] flex items-center justify-center flex-shrink-0">
@@ -452,18 +669,18 @@ const NurseAppointments = () => {
                 </div>
 
                 {selectedAppointment.status === 'pending' && (
-                  <div className="bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-200 dark:border-yellow-800/20 rounded-[10px] p-4 mb-4">
+                  <div className="bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-200 dark:border-yellow-800/20 rounded-[10px] p-3.5 mb-4">
                     <div className="flex items-start gap-2">
-                      <Clock className="w-5 h-5 text-yellow-500 mt-0.5 flex-shrink-0" />
+                      <Clock className="w-4 h-4 text-yellow-600 mt-0.5 flex-shrink-0" />
                       <div>
-                        <p className="text-sm font-semibold text-yellow-800 dark:text-yellow-400">⏳ Pending Review</p>
-                        <p className="text-xs text-yellow-600 dark:text-yellow-500 mt-1">This appointment needs you to approve or decline it.</p>
+                        <p className="text-sm font-semibold text-yellow-800 dark:text-yellow-400">Pending Review</p>
+                        <p className="text-xs text-yellow-700 dark:text-yellow-500 mt-0.5">This appointment needs you to approve, reschedule, or decline it.</p>
                       </div>
                     </div>
                   </div>
                 )}
 
-                <div className="bg-gray-50 dark:bg-gray-700/30 rounded-[10px] p-4 space-y-3 mb-4">
+                <div className="bg-gray-50 dark:bg-gray-700/30 rounded-[10px] p-4 space-y-3">
                   <div className="flex items-center gap-3">
                     <Stethoscope className="w-4 h-4 text-gray-400 flex-shrink-0" />
                     <div>
@@ -493,31 +710,48 @@ const NurseAppointments = () => {
                     </div>
                   </div>
                 </div>
+              </div>
 
-                <div className="space-y-2">
-                  {selectedAppointment.status === 'pending' ? (
-                    <>
+              <div className="shrink-0 space-y-2 border-t border-gray-100 bg-white px-5 py-4 dark:border-gray-700 dark:bg-gray-800">
+                {selectedAppointment.status === 'pending' && !selectedAppointment.deleted_at ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleApprove(selectedAppointment.id)}
+                      className={`${BTN} ${BTN_PRIMARY} w-full py-2.5`}>
+                      <CheckCircle className="w-4 h-4" aria-hidden="true" />
+                      Approve Appointment
+                    </button>
+                    <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        onClick={() => handleApprove(selectedAppointment.id)}
-                        className={`${BTN} ${BTN_PRIMARY} w-full py-2.5`}>
-                        <CheckCircle className="w-4 h-4" aria-hidden="true" />
-                        Approve Appointment
+                        onClick={() => openReschedule(selectedAppointment)}
+                        className={`${BTN} ${BTN_SECONDARY} py-2.5`}>
+                        <CalendarClock className="w-4 h-4" aria-hidden="true" />
+                        Reschedule
                       </button>
                       <button
                         type="button"
                         onClick={() => { setRejectModal(selectedAppointment.id); }}
-                        className={`${BTN} ${BTN_DANGER} w-full py-2.5`}>
-                        <X className="w-4 h-4" aria-hidden="true" />
-                        Decline Appointment
+                        className={`${BTN} ${BTN_DANGER} py-2.5`}>
+                        <XCircle className="w-4 h-4" aria-hidden="true" />
+                        Decline
                       </button>
-                    </>
-                  ) : null}
-                  <button type="button" onClick={() => setSelectedAppointment(null)}
-                    className={`${BTN} ${BTN_SECONDARY} w-full py-2.5`}>
-                    Close
+                    </div>
+                  </>
+                ) : canReschedule(selectedAppointment) ? (
+                  <button
+                    type="button"
+                    onClick={() => openReschedule(selectedAppointment)}
+                    className={`${BTN} ${BTN_PRIMARY} w-full py-2.5`}>
+                    <CalendarClock className="w-4 h-4" aria-hidden="true" />
+                    Reschedule Appointment
                   </button>
-                </div>
+                ) : null}
+                <button type="button" onClick={() => setSelectedAppointment(null)}
+                  className={`${BTN} ${BTN_SECONDARY} w-full py-2`}>
+                  Close
+                </button>
               </div>
             </motion.div>
           </motion.div>
@@ -528,7 +762,7 @@ const NurseAppointments = () => {
         {rejectModal && (
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
             onClick={() => setRejectModal(null)}>
 
             <motion.div
@@ -541,12 +775,12 @@ const NurseAppointments = () => {
                 <XCircle className="w-6 h-6 text-red-500" />
               </div>
               <h3 className="text-base font-bold text-gray-900 dark:text-white text-center">Decline Appointment</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400 text-center mt-1">Please provide a reason for rejection.</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400 text-center mt-1">Please provide a reason for declining.</p>
 
               <textarea
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="Enter reason for rejection..."
+                placeholder="Enter reason for declining..."
                 rows={3}
                 className="w-full mt-4 border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-[10px] px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 resize-none"
               />
@@ -565,6 +799,119 @@ const NurseAppointments = () => {
                   Decline
                 </button>
               </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {rescheduleModal && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
+            onClick={() => !rescheduling && setRescheduleModal(null)}>
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
+              transition={{ duration: 0.2 }}
+              className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[10px] bg-white shadow-2xl dark:bg-gray-800"
+              onClick={e => e.stopPropagation()}>
+              <div className="shrink-0 border-b border-gray-100 px-6 pt-5 pb-4 dark:border-gray-700">
+                <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-[10px] bg-maroon-50 dark:bg-maroon-900/20">
+                  <CalendarClock className="h-5 w-5 text-maroon-800 dark:text-maroon-400" />
+                </div>
+                <h3 className="text-center text-base font-bold text-gray-900 dark:text-white">Reschedule Appointment</h3>
+                <p className="mt-1 text-center text-xs text-gray-500 dark:text-gray-400">
+                  {rescheduleModal.user?.first_name} {rescheduleModal.user?.last_name} · {rescheduleModal.reference_number}
+                </p>
+              </div>
+
+              <form onSubmit={handleReschedule} className="flex min-h-0 flex-1 flex-col">
+                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <label className="text-xs font-semibold text-gray-600 dark:text-gray-300">New Date (Mon–Sat)</label>
+                      {rescheduleForm.appointment_date && (
+                        <span className="text-xs font-semibold text-maroon-700 dark:text-maroon-300">
+                          {formatAppointmentDate(rescheduleForm.appointment_date, { weekday: 'short' })}
+                        </span>
+                      )}
+                    </div>
+                    <RescheduleCalendar
+                      value={rescheduleForm.appointment_date}
+                      onChange={handleRescheduleDateChange}
+                      disabled={rescheduling}
+                      bypass={nurseTimeGuardBypassed}
+                    />
+                  </div>
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <label className="text-xs font-semibold text-gray-600 dark:text-gray-300">Available Time Slots</label>
+                      <span className="text-[11px] text-gray-400">Live slot availability</span>
+                    </div>
+                    {rescheduleSlotsLoading ? (
+                      <div className="flex items-center justify-center gap-2 rounded-[10px] border border-gray-200 py-6 text-xs text-gray-500 dark:border-gray-600 dark:text-gray-400">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Loading slot availability…
+                      </div>
+                    ) : rescheduleSlots.length === 0 ? (
+                      <div className="rounded-[10px] border border-dashed border-gray-200 px-3 py-5 text-center text-xs text-gray-500 dark:border-gray-600 dark:text-gray-400">
+                        No slots available for this date.{' '}
+                        <button
+                          type="button"
+                          onClick={() => fetchRescheduleSlots(rescheduleForm.appointment_date, rescheduleModal.id)}
+                          className="font-semibold text-maroon-700 underline dark:text-maroon-300"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Choose new time slot">
+                        {TIME_SLOTS.map((time) => {
+                          const slot = rescheduleSlots.find(s => s.time === time);
+                          const isPast = !nurseTimeGuardBypassed && Boolean(slot?.is_past);
+                          const isFull = Boolean(slot?.isFull) && !isPast;
+                          const unavailable = !slot || isPast || isFull;
+                          const selected = rescheduleForm.time_slot === time;
+                          const capacity = slot ? (slot.max || (slot.available + (slot.booked || 0)) || 10) : 10;
+                          const statusText = !slot ? 'Unavailable' : isPast ? 'Past' : isFull ? 'Full' : `${slot.available}/${capacity} slots`;
+                          return (
+                            <button
+                              key={time}
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              disabled={rescheduling || unavailable}
+                              onClick={() => setRescheduleForm(prev => ({ ...prev, time_slot: time }))}
+                              className={`flex flex-col items-center justify-center rounded-[10px] border px-2 py-2 text-center transition-colors ${
+                                selected
+                                  ? 'border-maroon-800 bg-maroon-800 text-white shadow-sm'
+                                  : unavailable
+                                    ? 'cursor-not-allowed border-gray-200 bg-gray-100 text-gray-400 dark:border-gray-700 dark:bg-gray-900/50 dark:text-gray-500'
+                                    : 'border-gray-200 bg-white text-gray-800 hover:border-maroon-400 hover:bg-maroon-50/40 dark:border-gray-600 dark:bg-gray-700/50 dark:text-gray-100 dark:hover:border-maroon-400'
+                              }`}
+                            >
+                              <span className="text-xs font-bold">{time}</span>
+                              <span className={`mt-0.5 text-[10px] font-medium ${selected ? 'text-white/85' : isFull ? 'text-red-500 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>
+                                {statusText}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="flex shrink-0 gap-3 border-t border-gray-100 px-6 py-4 dark:border-gray-700">
+                  <button type="button" disabled={rescheduling} onClick={() => setRescheduleModal(null)}
+                    className={`${BTN} ${BTN_SECONDARY} flex-1 py-2.5`}>
+                    Cancel
+                  </button>
+                  <button type="submit" disabled={rescheduling || !rescheduleSlotValid}
+                    className={`${BTN} ${BTN_PRIMARY} flex-1 py-2.5`}>
+                    {rescheduling ? 'Saving…' : 'Save Schedule'}
+                  </button>
+                </div>
+              </form>
             </motion.div>
           </motion.div>
         )}

@@ -15,7 +15,7 @@ return [
     |
     */
 
-    'enabled' => (bool) env('DEV_TOOLS_ENABLED', true),
+    'enabled' => false,
 
-    'password' => env('DEV_TOOLS_PASSWORD', 'admin'),
+    'password' => env('DEV_TOOLS_PASSWORD', ''),
 ];

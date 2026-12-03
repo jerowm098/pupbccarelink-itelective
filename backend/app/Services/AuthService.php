@@ -383,6 +383,8 @@ class AuthService
             );
         }
 
+        $this->attachOnDutyStaffAttributes($user);
+
         $token = JWTAuth::fromUser($user);
 
         $ttl = JWTAuth::factory()
@@ -633,12 +635,36 @@ class AuthService
 
     public function getAuthenticatedUser()
     {
-        return auth()
-            ->user()
-            ->load(
-                'profile',
-                'qrCode'
-            );
+        $user = auth()->user();
+        if ($user) {
+            $this->attachOnDutyStaffAttributes($user);
+        }
+
+        return $user->load(
+            'profile',
+            'qrCode'
+        );
+    }
+
+    private function attachOnDutyStaffAttributes(User $user): void
+    {
+        if ($user->role !== 'nurse') {
+            return;
+        }
+        $onDuty = \App\Models\ClinicStaffProfile::onDuty();
+        if (!$onDuty) {
+            return;
+        }
+        if (trim((string) $onDuty->full_name) !== '') {
+            $parts = preg_split('/\s+/', trim($onDuty->full_name)) ?: [];
+            $lastName = count($parts) > 1 ? array_pop($parts) : '';
+            $firstName = implode(' ', $parts) ?: $onDuty->full_name;
+            if ($user->first_name !== $firstName || $user->last_name !== $lastName) {
+                $user->forceFill(['first_name' => $firstName, 'last_name' => $lastName])->save();
+            }
+        }
+        $user->setAttribute('license_number', $onDuty->license_number ?: null);
+        $user->setAttribute('role_title', $onDuty->role_title ?: 'Campus Nurse');
     }
 
     protected function verifyPassword(

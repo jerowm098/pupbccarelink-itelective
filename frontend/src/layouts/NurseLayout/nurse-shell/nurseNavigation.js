@@ -41,7 +41,8 @@ export const NURSE_NAV_ITEMS = [
   { path: '/nurse/students', icon: Users, label: 'Students', dock: true, group: 'records' },
   { path: '/nurse/faculty', icon: GraduationCap, label: 'Faculty', group: 'records' },
   { path: '/nurse/medicines', icon: Pill, label: 'Medicines', group: 'records' },
-  { path: '/nurse/academic', icon: BookOpen, label: 'Courses', group: 'records' },
+  { path: '/nurse/academic', icon: BookOpen, label: 'Academic Programs', group: 'records' },
+  { path: '/nurse/reports', icon: FileText, label: 'Reports', group: 'records' },
   { path: '/nurse/announcements', icon: Megaphone, label: 'Announcements', group: 'admin' },
   { path: '/nurse/settings', icon: Settings, label: 'Settings', group: 'admin' },
 ];

@@ -29,7 +29,7 @@ class VerifyEmail extends Mailable
 
         return $this->from(config('mail.from.address'), config('mail.from.name'))
                     ->subject('Email Verification - PUPBC CareLink')
-                    ->markdown('emails.verify-email')
+                    ->view('emails.verify-email')
                     ->with([
                         'user' => $this->user,
                         'otp' => $this->otp,

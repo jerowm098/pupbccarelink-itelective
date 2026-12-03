@@ -20,8 +20,9 @@ export const NURSE_PAGE_HEADERS = {
   '/nurse/students': { title: 'Students', note: 'Records of each student profile and the health history from their past clinic visits.' },
   '/nurse/faculty': { title: 'Faculty', note: 'Records of the faculty members and the medicines the clinic has given to them.' },
   '/nurse/medicines': { title: 'Medicine Inventory', note: 'Manage the clinic medicines and keep track of the stock that is running low.' },
-  '/nurse/academic': { title: 'Course Management', note: 'Manage the courses and sections that students pick when they sign up.' },
+  '/nurse/academic': { title: 'Academic Programs', note: 'Manage academic programs, sections, and academic periods available to students.' },
   '/nurse/announcements': { title: 'Announcements', note: 'Manage the news for students and post reminders that they see on their portal.' },
+  '/nurse/reports': { title: 'Reports', note: 'Generate consultation, appointment, and daily summary reports for the clinic.' },
   '/nurse/settings': { title: 'Settings', note: 'Manage your account details and choose how the portal works for you.' },
 };
 
