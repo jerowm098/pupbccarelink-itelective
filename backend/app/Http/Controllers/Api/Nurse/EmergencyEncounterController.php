@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Nurse;
 use App\Http\Controllers\Controller;
 use App\Models\EmergencyEncounter;
 use App\Models\User;
+use App\Support\TextRules;
 use Illuminate\Http\Request;
 
 class EmergencyEncounterController extends Controller
@@ -31,6 +32,7 @@ class EmergencyEncounterController extends Controller
             'disposition' => 'nullable|string|max:255',
             'notes' => 'nullable|string|max:2000',
         ]);
+        TextRules::check($data, array_fill_keys(['reason', 'symptoms', 'assessment', 'intervention', 'disposition', 'notes'], TextRules::TEXT));
 
         $student = User::where('role', 'student')->findOrFail($data['student_id']);
         $data['user_id'] = $student->id;

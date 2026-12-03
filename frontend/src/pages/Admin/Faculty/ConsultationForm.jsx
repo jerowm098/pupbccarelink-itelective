@@ -3,7 +3,7 @@ import { Loader2, Stethoscope, X } from 'lucide-react';
 import api from '../../../services/api';
 import { Modal } from '../Students/StudentDetailsModal';
 import { focus } from '../Students/directoryOptions';
-import { bloodPressureOnly, decimalOnly, digitsOnly } from '../../../utils/inputFilters';
+import { bloodPressureOnly, decimalOnly, digitsOnly, textOnly } from '../../../utils/inputFilters';
 
 /*
  * A clinic consultation for a faculty member: the complaint, optional vital signs, what the nurse
@@ -22,7 +22,8 @@ export default function ConsultationForm({ faculty = null, facultyOptions = [], 
   const [error, setError] = useState('');
   const VITAL_FILTERS = { blood_pressure: bloodPressureOnly, temperature: v => decimalOnly(v, 2, 1), pulse_rate: v => digitsOnly(v, 3) };
   const set = key => event => {
-    const value = VITAL_FILTERS[key] ? VITAL_FILTERS[key](event.target.value) : event.target.value;
+    const value = VITAL_FILTERS[key] ? VITAL_FILTERS[key](event.target.value) : textOnly(event.target.value);
+    if (VITAL_FILTERS[key] && /(^|\/)0/.test(value)) return; // no leading 0, on either side of the BP slash
     setForm(current => ({ ...current, [key]: value })); setError('');
   };
   const valid = facultyId && form.chief_complaint.trim();

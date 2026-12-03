@@ -5,9 +5,12 @@ namespace App\Services\Chatbot;
 use App\Models\Announcement;
 use App\Models\Appointment;
 use App\Models\AppointmentCheckin;
+use App\Models\Consultation;
+use App\Models\EmergencyEncounter;
 use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Collects the signed-in student's own clinic data for the assistant prompt.
@@ -50,14 +53,279 @@ class StudentContext
         $lines[] = 'Today: ' . $this->today()->toDateString() . ' (' . $this->today()->format('l') . ')';
         $lines[] = '';
 
+        $lines = array_merge($lines, $this->profile($user));
+        $lines = array_merge($lines, $this->healthProfile($user));
         $lines = array_merge($lines, $this->appointments($user));
         $lines = array_merge($lines, $this->queue($user));
+        $lines = array_merge($lines, $this->qrStatus($user));
+        $lines = array_merge($lines, $this->clinicVisits($user));
         $lines = array_merge($lines, $this->announcements());
         $lines = array_merge($lines, $this->notifications($user));
 
         $lines[] = 'END STUDENT RECORD';
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Basic academic and contact profile of the signed-in student.
+     *
+     * @return array<int, string>
+     */
+    private function profile(User $user): array
+    {
+        $profile = $user->studentProfile;
+
+        $course = $this->clean($profile?->course ?: $user->course, 100);
+        $year = $this->clean($profile?->year ?: $user->year, 30);
+        $section = $this->clean($profile?->section ?: $user->section, 30);
+        $gender = $this->clean($profile?->gender ?: $user->gender, 30);
+        $birthday = $profile?->birthday
+            ? (string) $profile->birthday
+            : ($user->birthday ? $user->birthday->toDateString() : '');
+        $mobile = $this->clean($profile?->mobile_number ?: $user->mobile_number, 30);
+        $address = $this->clean($profile?->address, 200);
+
+        $academic = trim(implode(' ', array_filter([$course, trim(implode('-', array_filter([$year, $section])))])));
+
+        $lines = ['Student profile:'];
+        $lines[] = '- Course / Year / Section: ' . ($academic !== '' ? $academic : 'not on file');
+        $lines[] = '- Email: ' . ($user->email ? $this->clean($user->email, 120) : 'not on file');
+        if ($gender !== '') {
+            $lines[] = '- Gender: ' . $gender;
+        }
+        if ($birthday !== '') {
+            $lines[] = '- Birthday: ' . $this->clean($birthday, 20);
+        }
+        if ($mobile !== '') {
+            $lines[] = '- Mobile number: ' . $mobile;
+        }
+        if ($address !== '') {
+            $lines[] = '- Address: ' . $address;
+        }
+
+        $guardianName = $this->clean($profile?->guardian_name, 100);
+        $guardianRel = $this->clean($profile?->guardian_relationship, 60);
+        $guardianPhone = $this->clean($profile?->guardian_contact, 30);
+        if ($guardianName !== '') {
+            $guardian = $guardianName
+                . ($guardianRel !== '' ? " ({$guardianRel})" : '')
+                . ($guardianPhone !== '' ? " - {$guardianPhone}" : '');
+            $lines[] = '- Guardian contact: ' . $guardian;
+        }
+
+        $lines[] = '';
+
+        return $lines;
+    }
+
+    /**
+     * Health Profile completion status and key medical background.
+     *
+     * @return array<int, string>
+     */
+    private function healthProfile(User $user): array
+    {
+        $hp = $user->healthProfile;
+        $lines = ['Health profile:'];
+
+        if (!$hp) {
+            $lines[] = '- Status: Incomplete (not yet filled out — student must complete their Health Profile before booking appointments or activating their QR code).';
+            $lines[] = '';
+
+            return $lines;
+        }
+
+        $lines[] = '- Status: ' . ($hp->isComplete()
+            ? 'Complete'
+            : 'Incomplete (missing required emergency contact or consent fields — must be completed before booking appointments)');
+
+        $emergencyName = $this->clean($hp->emergency_name, 100);
+        if ($emergencyName !== '') {
+            $rel = $this->clean($hp->emergency_relationship, 60);
+            $phone = $this->clean($hp->emergency_phone, 30);
+            $lines[] = '- Emergency contact: ' . $emergencyName
+                . ($rel !== '' ? " ({$rel})" : '')
+                . ($phone !== '' ? " - {$phone}" : '');
+        }
+
+        $conditions = array_values(array_filter(array_map(
+            fn ($item) => $this->clean((string) $item, 80),
+            is_array($hp->medical_history) ? $hp->medical_history : []
+        )));
+        $otherConditions = $this->clean($hp->other_medical_history, 160);
+        if ($otherConditions !== '') {
+            $conditions[] = $otherConditions;
+        }
+        $lines[] = '- Medical conditions: ' . ($conditions !== [] ? implode(', ', $conditions) : 'None reported');
+
+        $allergies = $this->clean($hp->allergy_details, 200);
+        $lines[] = '- Allergies: ' . ($allergies !== '' ? $allergies : 'None reported');
+
+        $medications = $this->clean($hp->medications, 200);
+        $lines[] = '- Current medications: ' . ($medications !== '' ? $medications : 'None reported');
+
+        $familyHistory = array_values(array_filter(array_map(
+            fn ($item) => $this->clean((string) $item, 80),
+            is_array($hp->family_history) ? $hp->family_history : []
+        )));
+        if ($familyHistory !== []) {
+            $lines[] = '- Family medical history: ' . implode(', ', $familyHistory);
+        }
+
+        if ($hp->has_disability) {
+            $details = $this->clean($hp->disability_details, 160);
+            $lines[] = '- PWD / Disability: Yes' . ($details !== '' ? " ({$details})" : '');
+        }
+
+        if ($hp->hospitalized) {
+            $diag = $this->clean($hp->hospitalization_diagnosis, 120);
+            $lines[] = '- Past hospitalization: Yes' . ($diag !== '' ? " ({$diag})" : '');
+        }
+
+        if ($hp->surgery) {
+            $diag = $this->clean($hp->surgery_diagnosis, 120);
+            $lines[] = '- Past surgery: Yes' . ($diag !== '' ? " ({$diag})" : '');
+        }
+
+        $lines[] = '';
+
+        return $lines;
+    }
+
+    /**
+     * Whether the student's QR code is active for check-in today.
+     *
+     * @return array<int, string>
+     */
+    private function qrStatus(User $user): array
+    {
+        $hp = $user->healthProfile;
+        $today = $this->today()->toDateString();
+
+        $lines = ['QR code status today:'];
+
+        if (!$hp || !$hp->isComplete()) {
+            $lines[] = '- Not ready yet (Health Profile must be completed first).';
+            $lines[] = '';
+
+            return $lines;
+        }
+
+        $approvedToday = Appointment::where('user_id', $user->id)
+            ->whereDate('appointment_date', $today)
+            ->where('status', 'approved')
+            ->orderBy('time_slot')
+            ->first();
+
+        if ($approvedToday) {
+            $lines[] = '- Active today for approved ' . ($approvedToday->service ?: 'clinic')
+                . ' appointment at ' . ($approvedToday->time_slot ?: 'scheduled time')
+                . ' (Reference ' . ($approvedToday->reference_number ?: 'n/a') . '). Ready to scan at the clinic kiosk.';
+        } else {
+            $lines[] = '- Health Profile is complete. No approved appointment scheduled for today (QR code activates automatically on the day of an approved appointment).';
+        }
+
+        $lines[] = '';
+
+        return $lines;
+    }
+
+    /**
+     * Recent completed consultations, follow-ups, issued certificates, and
+     * emergency visits belonging to the signed-in student.
+     *
+     * @return array<int, string>
+     */
+    private function clinicVisits(User $user): array
+    {
+        $limit = (int) config('chatbot.context.consultations_limit', 5);
+        $lines = ['Recent clinic visits & health records:'];
+
+        $consultations = Consultation::where('user_id', $user->id)
+            ->where('status', 'completed')
+            ->orderByDesc('created_at')
+            ->limit($limit)
+            ->get();
+
+        $emergencies = Schema::hasTable('emergency_encounters')
+            ? EmergencyEncounter::where('user_id', $user->id)
+                ->orderByDesc('incident_datetime')
+                ->limit(3)
+                ->get()
+            : collect();
+
+        if ($consultations->isEmpty() && $emergencies->isEmpty()) {
+            $lines[] = '- No past clinic visits recorded yet.';
+            $lines[] = '';
+
+            return $lines;
+        }
+
+        foreach ($consultations as $consultation) {
+            $date = $consultation->created_at
+                ? $consultation->created_at->timezone(config('app.timezone', 'Asia/Manila'))->toDateString()
+                : 'n/a';
+
+            $parts = ['Date ' . $date];
+
+            if ($consultation->chief_complaint) {
+                $parts[] = 'complaint: ' . $this->clean($consultation->chief_complaint, 140);
+            }
+            if ($consultation->attending_nurse_name) {
+                $parts[] = 'nurse: ' . $this->clean($consultation->attending_nurse_name, 80);
+            }
+            if ($consultation->nursing_assessment) {
+                $parts[] = 'assessment: ' . $this->clean($consultation->nursing_assessment, 160);
+            } elseif ($consultation->general_remarks) {
+                $parts[] = 'remarks: ' . $this->clean($consultation->general_remarks, 160);
+            }
+
+            if ($consultation->follow_up_required && $consultation->follow_up_date) {
+                $parts[] = 'follow-up on ' . $consultation->follow_up_date->toDateString();
+            }
+
+            $certs = [];
+            if ($consultation->medical_certificate) {
+                $ref = $this->clean($consultation->medical_certificate_ref, 60);
+                $certs[] = 'Medical Certificate' . ($ref !== '' ? " ({$ref})" : '');
+            }
+            if ($consultation->sick_certificate) {
+                $ref = $this->clean($consultation->sick_certificate_ref, 60);
+                $days = $consultation->sick_rest_days ? " {$consultation->sick_rest_days}d rest" : '';
+                $certs[] = 'Sick/Excuse Certificate' . ($ref !== '' ? " ({$ref})" : '') . $days;
+            }
+            if ($consultation->ojt_certificate) {
+                $ref = $this->clean($consultation->ojt_certificate_ref, 60);
+                $certs[] = 'OJT Clearance Certificate' . ($ref !== '' ? " ({$ref})" : '');
+            }
+            if ($consultation->liability_form) {
+                $certs[] = 'Liability Form';
+            }
+            if ($certs !== []) {
+                $parts[] = 'issued: ' . implode(', ', $certs);
+            }
+
+            $lines[] = '- Consultation: ' . implode('; ', $parts) . '.';
+        }
+
+        foreach ($emergencies as $encounter) {
+            $date = $encounter->incident_datetime
+                ? $encounter->incident_datetime->timezone(config('app.timezone', 'Asia/Manila'))->toDateString()
+                : 'n/a';
+            $parts = ['Date ' . $date];
+            if ($encounter->reason) {
+                $parts[] = 'reason: ' . $this->clean($encounter->reason, 120);
+            }
+            if ($encounter->disposition) {
+                $parts[] = 'disposition: ' . $this->clean($encounter->disposition, 120);
+            }
+            $lines[] = '- Emergency visit: ' . implode('; ', $parts) . '.';
+        }
+
+        $lines[] = '';
+
+        return $lines;
     }
 
     /**
@@ -148,7 +416,10 @@ class StudentContext
         $position = $this->queuePosition($checkin);
 
         if ($position !== null) {
-            $lines[] = '- Position in queue: ' . $position;
+            $rankNumber = $position + 1;
+            $lines[] = $position === 0
+                ? '- Position in queue: #1 (0 students ahead of you — you are next in line)'
+                : "- Position in queue: #{$rankNumber} ({$position} " . ($position === 1 ? 'student' : 'students') . ' ahead of you)';
         }
 
         $lines[] = '';

@@ -149,17 +149,23 @@ const NurseQueue = () => {
     if (lastViewed.current?.status === 'called') setMissed({ ...lastViewed.current, status: 'no_show' });
     setViewId(null);
   }, [checkedInStudents, viewId]);
-  // Ticks the waiting times and the "now calling" timer.
+  // Ticks the waiting times and the "now calling" timer only while visible with active patients.
+  const hasQueuedStudents = checkedInStudents.length > 0;
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    if (!hasQueuedStudents) return undefined;
+    const timer = setInterval(() => {
+      if (!document.hidden) setNow(Date.now());
+    }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [hasQueuedStudents]);
   const serverNow = now + clockOffset;
   const hasOverdueCall = checkedInStudents.some(s => s.status === 'called' && secondsLeft(s.called_at, serverNow, callTimeout) === 0);
   useEffect(() => {
     if (!hasOverdueCall) return undefined;
     // The server skips the student on its next queue request; look until the row changes.
-    const timer = setInterval(() => { fetchCheckedInStudents(true).catch(() => {}); }, 2000);
+    const timer = setInterval(() => {
+      if (!document.hidden) fetchCheckedInStudents(true).catch(() => {});
+    }, 2000);
     fetchCheckedInStudents(true).catch(() => {});
     return () => clearInterval(timer);
   }, [hasOverdueCall]);
@@ -298,7 +304,7 @@ const NurseQueue = () => {
           aria-label="Clinic queue"
           icon={ListOrdered}
           title={<>Queue list<CountChip>{queueRows.length}</CountChip></>}
-          description={`${new Date(now).toLocaleDateString('en-US', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} · Priority students are called first. A called student has ${formatDuration(callTimeout)} to arrive, otherwise their visit is closed${autoQueue ? ', and the next student is called automatically' : ''}.`}
+          description={`${new Date(now).toLocaleDateString('en-US', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} · Priority students are called first.`}
           actions={<div className="flex items-center gap-2">
             {/* Auto call next: on = the next student is called by itself whenever the desk is free (this page open). Off by default. */}
             {!autoQueue && (

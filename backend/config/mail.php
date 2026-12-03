@@ -3,7 +3,7 @@
 return [
 
 
-    'default' => env('MAIL_MAILER', 'array'),
+    'default' => env('MAIL_MAILER', 'log'),
 
     // Explicit staging switch; independent of Railway's environment name.
     'test_mode' => env('EMAIL_TEST_MODE', false),
@@ -63,8 +63,8 @@ return [
 
 
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-        'name' => env('MAIL_FROM_NAME', 'Example'),
+        'address' => env('MAIL_FROM_ADDRESS', 'pupbinancarelink@gmail.com'),
+        'name' => env('MAIL_FROM_NAME', 'PUPBC CareLink'),
     ],
 
 

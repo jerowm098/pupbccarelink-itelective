@@ -164,6 +164,14 @@ class DashboardController extends Controller
         $startStr = $validated['start_date'] ?? $today->copy()->subDays(29)->toDateString();
         $endStr = $validated['end_date'] ?? $today->toDateString();
 
+        if (Carbon::parse($startStr, 'Asia/Manila')->diffInDays(Carbon::parse($endStr, 'Asia/Manila')) > 366) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Date range cannot exceed 366 days.',
+                'errors' => ['end_date' => ['Date range cannot exceed 366 days.']],
+            ], 422);
+        }
+
         $zone = config('app.timezone');
         $startAt = Carbon::parse($startStr, 'Asia/Manila')->startOfDay()->setTimezone($zone);
         $endAt = Carbon::parse($endStr, 'Asia/Manila')->endOfDay()->setTimezone($zone);
@@ -291,10 +299,18 @@ class DashboardController extends Controller
         $endStr = $validated['end_date'] ?? $today->toDateString();
         $statusFilter = $validated['status'] ?? 'all';
 
+        if (Carbon::parse($startStr, 'Asia/Manila')->diffInDays(Carbon::parse($endStr, 'Asia/Manila')) > 366) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Date range cannot exceed 366 days.',
+                'errors' => ['end_date' => ['Date range cannot exceed 366 days.']],
+            ], 422);
+        }
+
         $appointments = Appointment::withTrashed()
             ->with(['user:id,student_id,first_name,last_name,course', 'user.profile:id,user_id,course'])
-            ->whereDate('appointment_date', '>=', $startStr)
-            ->whereDate('appointment_date', '<=', $endStr)
+            ->where('appointment_date', '>=', $startStr)
+            ->where('appointment_date', '<=', $endStr)
             ->when($statusFilter !== 'all', function ($q) use ($statusFilter) {
                 if ($statusFilter === 'expired') {
                     $q->where(fn ($sub) => $sub->where('status', 'expired')

@@ -4,6 +4,7 @@ import api from '../../../services/api';
 import { Modal } from '../Students/StudentDetailsModal';
 import { focus } from '../Students/directoryOptions';
 import { UNITS } from './medicineOptions';
+import { filterTyped, textOnly } from '../../../utils/inputFilters';
 
 /*
  * Add Medicine / Edit Medicine popup. A new medicine starts with its quantity (which becomes the first
@@ -12,7 +13,8 @@ import { UNITS } from './medicineOptions';
  */
 const NOTES_MAX = 200;
 const field = 'h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-maroon-500 focus:outline-none focus:ring-2 focus:ring-maroon-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:ring-maroon-300/30';
-const isWhole = value => /^\d*$/.test(value);
+const isWhole = value => /^([1-9]\d*)?$/.test(value);
+const TEXT_KEYS = ['name', 'generic_name', 'dosage', 'manufacturer', 'description'];
 
 const blank = { name: '', generic_name: '', category: '', unit: '', quantity: '', minimum_stock: '', dosage: '', expiry_date: '', manufacturer: '', description: '' };
 const fromMedicine = medicine => ({
@@ -30,7 +32,10 @@ export default function MedicineFormModal({ medicine = null, categories, timeGua
   const [form, setForm] = useState(editing ? fromMedicine(medicine) : blank);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const set = key => event => setForm(current => ({ ...current, [key]: event.target.value }));
+  const set = key => event => {
+    const { value } = event.target;
+    setForm(current => ({ ...current, [key]: TEXT_KEYS.includes(key) ? filterTyped(current[key], value, textOnly) : value }));
+  };
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
   const categoryOptions = form.category && !categories.includes(form.category) ? [form.category, ...categories] : categories;
   const unitOptions = form.unit && !UNITS.some(([key]) => key === form.unit) ? [[form.unit, form.unit], ...UNITS] : UNITS;

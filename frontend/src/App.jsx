@@ -358,6 +358,11 @@ function App() {
             }
           >
             <Route
+              index
+              element={<Navigate to="/nurse/dashboard" replace />}
+            />
+
+            <Route
               path="dashboard"
               element={<NurseDashboard />}
             />

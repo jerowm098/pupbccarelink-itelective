@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Nurse;
 
 use App\Http\Controllers\Controller;
 use App\Support\DatabaseSearch;
+use App\Support\TextRules;
 use App\Support\TimeGuard;
 use App\Models\Medicine;
 use App\Models\MedicineBatch;
@@ -184,7 +185,7 @@ class MedicineController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'generic_name' => 'nullable|string|max:255',
             'manufacturer' => 'nullable|string|max:150',
@@ -196,13 +197,14 @@ class MedicineController extends Controller
             'expiry_date' => TimeGuard::nursePortalBypassed() ? 'nullable|date' : 'nullable|date|after_or_equal:today',
             'description' => 'nullable|string|max:200',
         ]);
+        TextRules::check($request->all(), array_fill_keys(['name', 'generic_name', 'manufacturer', 'dosage', 'description'], TextRules::TEXT));
 
-        $this->ensureUniqueName($request->name);
+        $this->ensureUniqueName($validated['name']);
 
         // The starting stock is the first line of the stock history (0 → quantity), so the history is complete.
-        $medicine = DB::transaction(function () use ($request) {
+        $medicine = DB::transaction(function () use ($validated) {
             $medicine = Medicine::create([
-                ...$request->all(),
+                ...$validated,
                 'added_by' => auth()->id(),
             ]);
             $this->recordMovement($medicine, null, 'stock_in', (int) $medicine->quantity, 'Initial stock');
@@ -251,33 +253,62 @@ class MedicineController extends Controller
             'page' => 'nullable|integer|min:1',
         ]);
 
+        // Compute exact running balances using lightweight ledger columns first,
+        // then hydrate full models + 4 relations ONLY for the requested page.
         $running = (int) $medicine->quantity;
-        $rows = MedicineStockMovement::with(['batch', 'performer:id,first_name,last_name', 'student:id,student_id,first_name,last_name', 'faculty:id,full_name,course'])
-            ->where('medicine_id', $id)
+        $ledger = MedicineStockMovement::where('medicine_id', $id)
             ->orderByDesc('created_at')->orderByDesc('id')
-            ->get()
-            ->map(function ($movement) use (&$running) {
-                $change = $movement->movement_type === 'stock_in' ? (int) $movement->quantity : -(int) $movement->quantity;
-                $movement->quantity_change = $change;
-                $movement->stock_after = $running;
-                $movement->stock_before = $running - $change;
-                $running = $movement->stock_before;
-                return $movement;
+            ->get(['id', 'movement_type', 'quantity', 'created_at'])
+            ->map(function ($row) use (&$running) {
+                $change = $row->movement_type === 'stock_in' ? (int) $row->quantity : -(int) $row->quantity;
+                $after = $running;
+                $before = $running - $change;
+                $running = $before;
+
+                return [
+                    'id' => $row->id,
+                    'movement_type' => $row->movement_type,
+                    'day' => $row->created_at->copy()->timezone('Asia/Manila')->toDateString(),
+                    'quantity_change' => $change,
+                    'stock_after' => $after,
+                    'stock_before' => $before,
+                ];
             });
 
-        $day = fn ($movement) => $movement->created_at->copy()->timezone('Asia/Manila')->toDateString();
         $from = $request->filled('from') ? Carbon::parse($request->from)->toDateString() : null;
         $to = $request->filled('to') ? Carbon::parse($request->to)->toDateString() : null;
-        $rows = $rows
+        $filtered = $ledger
             ->when($request->filled('type'), fn ($list) => $list->where('movement_type', $request->type))
-            ->when($from, fn ($list) => $list->filter(fn ($movement) => $day($movement) >= $from))
-            ->when($to, fn ($list) => $list->filter(fn ($movement) => $day($movement) <= $to))
+            ->when($from, fn ($list) => $list->filter(fn ($entry) => $entry['day'] >= $from))
+            ->when($to, fn ($list) => $list->filter(fn ($entry) => $entry['day'] <= $to))
             ->values();
 
         $everything = $request->boolean('all');
-        $perPage = $everything ? max(1, min($rows->count(), 5000)) : (int) $request->input('per_page', 50);
+        $perPage = $everything ? max(1, min($filtered->count(), 5000)) : (int) $request->input('per_page', 50);
         $page = $everything ? 1 : max(1, (int) $request->input('page', 1));
-        $paginator = new LengthAwarePaginator($rows->forPage($page, $perPage)->values(), $rows->count(), $perPage, $page, ['path' => $request->url()]);
+        $pageEntries = $filtered->forPage($page, $perPage)->values();
+
+        $pageIds = $pageEntries->pluck('id')->all();
+        $hydrated = $pageIds
+            ? MedicineStockMovement::with(['batch', 'performer:id,first_name,last_name', 'student:id,student_id,first_name,last_name', 'faculty:id,full_name,course'])
+                ->whereIn('id', $pageIds)
+                ->get()
+                ->keyBy('id')
+            : collect();
+
+        $pageModels = $pageEntries->map(function ($entry) use ($hydrated) {
+            $movement = $hydrated->get($entry['id']);
+            if (!$movement) {
+                return null;
+            }
+            $movement->quantity_change = $entry['quantity_change'];
+            $movement->stock_after = $entry['stock_after'];
+            $movement->stock_before = $entry['stock_before'];
+
+            return $movement;
+        })->filter()->values();
+
+        $paginator = new LengthAwarePaginator($pageModels, $filtered->count(), $perPage, $page, ['path' => $request->url()]);
 
         return response()->json(['success' => true, 'data' => $paginator]);
     }
@@ -292,6 +323,7 @@ class MedicineController extends Controller
             'supplier' => 'nullable|string|max:150',
             'reference' => 'nullable|string|max:150',
         ]);
+        TextRules::check($data, array_fill_keys(['lot_number', 'supplier', 'reference'], TextRules::TEXT));
 
         return DB::transaction(function () use ($data, $id) {
             $medicine = Medicine::lockForUpdate()->findOrFail($id);
@@ -499,6 +531,7 @@ class MedicineController extends Controller
             'expiry_date' => TimeGuard::nursePortalBypassed() ? 'nullable|date' : 'nullable|date|after_or_equal:today',
             'description' => 'nullable|string|max:200',
         ]);
+        TextRules::check($data, array_fill_keys(['name', 'generic_name', 'manufacturer', 'dosage', 'description'], TextRules::TEXT), $medicine);
 
         if (isset($data['name'])) {
             $this->ensureUniqueName($data['name'], $medicine->id);
@@ -533,6 +566,7 @@ class MedicineController extends Controller
             // Shown as the Reference / Reason of the restock line in the stock history (e.g. a delivery number).
             'reason' => 'nullable|string|max:500',
         ]);
+        TextRules::check($request->only('reason'), ['reason' => TextRules::TEXT]);
 
         $medicine = DB::transaction(function () use ($request, $id) {
             $medicine = Medicine::lockForUpdate()->findOrFail($id);
@@ -661,15 +695,6 @@ class MedicineController extends Controller
             });
         }
 
-        // Summary breakdown across the date/search scope (before recipient filter).
-        $studentScope = (clone $baseQuery)->whereNull('faculty_member_id');
-        $facultyScope = (clone $baseQuery)->whereNotNull('faculty_member_id');
-
-        $studentReleases = (clone $studentScope)->count();
-        $studentUnits = (int) (clone $studentScope)->selectRaw('COALESCE(SUM(ABS(quantity)), 0) as total')->value('total');
-        $facultyReleases = (clone $facultyScope)->count();
-        $facultyUnits = (int) (clone $facultyScope)->selectRaw('COALESCE(SUM(ABS(quantity)), 0) as total')->value('total');
-
         // Per-medicine overall summary across the active date/search scope.
         $summaryRows = (clone $baseQuery)
             ->selectRaw('medicine_id,
@@ -682,6 +707,12 @@ class MedicineController extends Controller
             ->groupBy('medicine_id')
             ->orderByDesc('total_units')
             ->get();
+
+        // Derive totals from the grouped summary instead of 4 extra table scans.
+        $studentReleases = (int) $summaryRows->sum('student_releases');
+        $studentUnits = (int) $summaryRows->sum('student_units');
+        $facultyReleases = (int) $summaryRows->sum('faculty_releases');
+        $facultyUnits = (int) $summaryRows->sum('faculty_units');
 
         $summaryMedicineIds = $summaryRows->pluck('medicine_id')->filter()->unique()->all();
         $summaryMedicines = $summaryMedicineIds

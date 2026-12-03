@@ -260,6 +260,7 @@ const RecordExtras = ({ record, onDocument }) => {
         ? `Required${record.followUpDate ? ` — ${formatLongDate(record.followUpDate)}` : ''}`
         : 'Not required')}
       {record.recordType === 'emergency' && field(record.notesLabel, record.notesValue)}
+      {record.recordType !== 'emergency' && record.interventions && field('Nursing Interventions', record.interventions)}
       {record.symptoms && field('Symptoms', record.symptoms)}
       {record.disposition && field('Disposition', record.disposition)}
       {record.appointment?.service && field('Appointment Service', record.appointment.service)}
@@ -311,8 +312,7 @@ const HealthRecords = () => {
         const rows = Array.isArray(data) ? data : (data?.data || []);
         setRecords(rows.map(toRecord).sort((a, b) => new Date(b.date) - new Date(a.date)));
       }
-    } catch (err) {
-      console.log('Records error:', err);
+    } catch {
       setError('Unable to load health records.');
     } finally {
       setLoading(false);

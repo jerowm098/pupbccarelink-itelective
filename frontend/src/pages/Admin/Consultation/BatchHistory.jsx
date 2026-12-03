@@ -5,6 +5,7 @@ import api from '../../../services/api';
 import { getUser } from '../../../services/session';
 import NurseListCard, { CountChip } from '../../../components/NurseListCard';
 import { inputStyle, primary, secondary } from '../Students/directoryOptions';
+import { searchOnly } from '../../../utils/inputFilters';
 import { buildRecordDocument } from '../../Student/HealthRecords/recordDocuments';
 import { BATCH_DOCUMENTS, findBatchDocument, formatDay, nurseLabel, savedRecord } from './batchDocuments';
 import BatchPreview from './BatchPreview';
@@ -88,7 +89,7 @@ export default function BatchHistory({ issued, loading, loadError, onReload, onN
           <div className="flex flex-wrap gap-2">
             <div className="relative min-w-0 flex-1 sm:max-w-xs">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
-              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search activity, venue, group" aria-label="Search issued documents" className={`${inputStyle} pl-9`} />
+              <input type="search" value={search} onChange={(e) => setSearch(searchOnly(e.target.value))} placeholder="Search activity, venue, group" aria-label="Search issued documents" className={`${inputStyle} pl-9`} />
             </div>
             {BATCH_DOCUMENTS.length > 1 && (
               <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Filter by document" className={`${inputStyle} sm:!w-56`}>

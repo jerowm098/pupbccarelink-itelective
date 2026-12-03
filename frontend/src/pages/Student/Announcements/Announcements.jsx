@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Bell, Calendar, ChevronDown, Megaphone, AlertTriangle, Heart, GraduationCap, Siren, Loader2 } from 'lucide-react';
+import { Bell, Calendar, ChevronDown, Megaphone, Heart, GraduationCap, Siren } from 'lucide-react';
 import api from '../../../services/api';
 import { SearchField, FilterMenu } from '../../../components/StudentSearchFilter';
 
@@ -30,6 +30,7 @@ const Announcements = () => {
     try {
       const response = await api.get('/announcements?limit=50');
       if (response.data.success) {
+        setError('');
         const data = response.data.data;
         const items = Array.isArray(data) ? data : (data?.data || []);
         setAnnouncementCount(Number(data?.total) || items.length);
@@ -48,8 +49,7 @@ const Announcements = () => {
         setAnnouncements(normalizedAnnouncements);
         localStorage.setItem('carelink.student.announcements', JSON.stringify(normalizedAnnouncements));
       }
-    } catch (err) {
-      console.log('Announcements error:', err);
+    } catch {
       setError('Failed to load announcements.');
     } finally {
       setLoading(false);
@@ -58,7 +58,9 @@ const Announcements = () => {
 
   useEffect(() => {
     fetchAnnouncements();
-    const interval = setInterval(fetchAnnouncements, 10000);
+    const interval = setInterval(() => {
+      if (!document.hidden) fetchAnnouncements();
+    }, 15000);
     const handleFocus = () => fetchAnnouncements();
     window.addEventListener('focus', handleFocus);
     return () => { 

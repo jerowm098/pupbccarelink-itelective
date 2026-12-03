@@ -455,7 +455,6 @@ export default function ApprovedAppointmentsView({ appointments, filteredAppoint
             <span role="columnheader">Actions</span>
           </div>
           {rows.map(appointment => {
-            const date = appointmentDate(appointment.appointment_date);
             return <div key={appointment.id} className="ap-history-row" role="row" onClick={event => openFromRow(event, appointment)}>
               <span role="cell" className="ap-history-row-date"><strong>{formatAppointmentDate(appointment.appointment_date)}</strong><small>{appointment.time_slot || 'Time not set'}</small></span>
               <span role="cell" className="ap-history-row-service"><strong>{serviceTitle(appointment.service)}</strong>{appointment.concern && <small>“{appointment.concern}”</small>}</span>

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -18,10 +19,15 @@ class ChatbotTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Cache::flush();
 
         // Simulate a configured key so the client reaches the (faked) HTTP layer.
         config([
+            'services.ollama.base_url' => 'https://ollama.com/v1',
             'services.ollama.key' => 'test-ollama-key',
+            'services.ollama.model' => 'test-model',
+            'services.ollama.fallback_models' => [],
+            'services.gemini.key' => '',
             'chatbot.enabled' => true,
         ]);
     }
@@ -118,7 +124,7 @@ class ChatbotTest extends TestCase
 
     public function test_successful_reply_is_returned(): void
     {
-        $this->fakeGeminiSuccess('The clinic is open from 8:00 AM to 5:00 PM.');
+        $this->fakeOllamaSuccess('The clinic is open from 8:00 AM to 5:00 PM.');
 
         $this->actingAs($this->student(), 'api')
             ->postJson(self::ENDPOINT, ['message' => 'What time does the clinic open?'])
@@ -134,22 +140,22 @@ class ChatbotTest extends TestCase
 
     public function test_api_key_is_sent_as_a_header_not_in_the_url(): void
     {
-        $this->fakeGeminiSuccess();
+        $this->fakeOllamaSuccess();
 
         $this->actingAs($this->student(), 'api')
             ->postJson(self::ENDPOINT, ['message' => 'Hello'])
             ->assertStatus(200);
 
         Http::assertSent(function ($request) {
-            return $request->hasHeader('x-goog-api-key', 'test-gemini-key')
-                && !str_contains($request->url(), 'test-gemini-key');
+            return $request->hasHeader('Authorization', 'Bearer test-ollama-key')
+                && !str_contains($request->url(), 'test-ollama-key');
         });
     }
 
     public function test_provider_failure_returns_a_graceful_fallback(): void
     {
         Http::fake([
-            'generativelanguage.googleapis.com/*' => Http::response(['error' => 'boom'], 500),
+            'ollama.com/v1/*' => Http::response(['error' => 'boom'], 500),
         ]);
 
         $response = $this->actingAs($this->student(), 'api')
@@ -165,7 +171,10 @@ class ChatbotTest extends TestCase
 
     public function test_missing_api_key_returns_a_graceful_fallback(): void
     {
-        config(['services.gemini.key' => '']);
+        config([
+            'services.ollama.key' => '',
+            'services.gemini.key' => '',
+        ]);
         Http::fake();
 
         $this->actingAs($this->student(), 'api')
@@ -178,7 +187,7 @@ class ChatbotTest extends TestCase
 
     public function test_rate_limit_is_enforced(): void
     {
-        $this->fakeGeminiSuccess();
+        $this->fakeOllamaSuccess();
 
         $student = $this->student();
         $limit = (int) config('chatbot.rate_limit', 20);
@@ -196,7 +205,7 @@ class ChatbotTest extends TestCase
 
     public function test_reply_includes_three_follow_up_questions(): void
     {
-        $this->fakeGeminiSuccess();
+        $this->fakeOllamaSuccess();
 
         $response = $this->actingAs($this->student(), 'api')
             ->postJson(self::ENDPOINT, ['message' => 'Hello'])
@@ -215,7 +224,7 @@ class ChatbotTest extends TestCase
 
     public function test_follow_up_questions_reflect_the_topic(): void
     {
-        $this->fakeGeminiSuccess();
+        $this->fakeOllamaSuccess();
 
         $suggestions = $this->actingAs($this->student(), 'api')
             ->postJson(self::ENDPOINT, ['message' => 'How do I book an appointment?'])
@@ -230,7 +239,7 @@ class ChatbotTest extends TestCase
 
     public function test_short_reply_reuses_the_previous_topic(): void
     {
-        $this->fakeGeminiSuccess();
+        $this->fakeOllamaSuccess();
 
         $history = [
             ['role' => 'user', 'text' => 'How do I book an appointment?'],
@@ -251,7 +260,7 @@ class ChatbotTest extends TestCase
     public function test_degraded_reply_still_returns_follow_ups(): void
     {
         Http::fake([
-            'generativelanguage.googleapis.com/*' => Http::response(['error' => 'boom'], 500),
+            'ollama.com/v1/*' => Http::response(['error' => 'boom'], 500),
         ]);
 
         $response = $this->actingAs($this->student(), 'api')
@@ -264,7 +273,7 @@ class ChatbotTest extends TestCase
 
     public function test_follow_up_questions_default_to_english(): void
     {
-        $this->fakeGeminiSuccess();
+        $this->fakeOllamaSuccess();
 
         $suggestions = $this->actingAs($this->student(), 'api')
             ->postJson(self::ENDPOINT, ['message' => 'Hello'])
@@ -276,7 +285,7 @@ class ChatbotTest extends TestCase
 
     public function test_reply_and_follow_ups_use_the_students_language(): void
     {
-        $this->fakeGeminiSuccess(json_encode([
+        $this->fakeOllamaSuccess(json_encode([
             'reply' => 'Bukas ang clinic mula 8:00 AM hanggang 5:00 PM.',
             'suggestions' => [
                 'Paano ako mag-book ng appointment?',
@@ -306,7 +315,7 @@ class ChatbotTest extends TestCase
 
     public function test_reply_unwraps_json_inside_a_markdown_fence(): void
     {
-        $this->fakeGeminiSuccess(
+        $this->fakeOllamaSuccess(
             "```json\n" . json_encode([
                 'reply' => 'The clinic is open from 8:00 AM to 5:00 PM.',
                 'suggestions' => [
@@ -329,7 +338,7 @@ class ChatbotTest extends TestCase
     {
         // A MAX_TOKENS finish can cut the JSON mid-string; the reply text must
         // still reach the student instead of a raw JSON fragment.
-        $this->fakeGeminiSuccess('{"reply": "The clinic is open from 8:00 AM');
+        $this->fakeOllamaSuccess('{"reply": "The clinic is open from 8:00 AM');
 
         $this->actingAs($this->student(), 'api')
             ->postJson(self::ENDPOINT, ['message' => 'What time does the clinic open?'])
@@ -341,20 +350,20 @@ class ChatbotTest extends TestCase
 
     public function test_json_response_mode_is_requested_from_gemini(): void
     {
-        $this->fakeGeminiSuccess();
+        $this->fakeOllamaSuccess();
 
         $this->actingAs($this->student(), 'api')
             ->postJson(self::ENDPOINT, ['message' => 'Hello'])
             ->assertStatus(200);
 
         Http::assertSent(function ($request) {
-            return ($request->data()['generationConfig']['responseMimeType'] ?? null) === 'application/json';
+            return ($request->data()['response_format']['type'] ?? null) === 'json_object';
         });
     }
 
     public function test_system_prompt_asks_the_model_to_refuse_in_the_students_language(): void
     {
-        $this->fakeGeminiSuccess();
+        $this->fakeOllamaSuccess();
 
         $this->actingAs($this->student(), 'api')
             ->postJson(self::ENDPOINT, ['message' => 'Who was the president of the Philippines in 2010?'])
@@ -363,22 +372,25 @@ class ChatbotTest extends TestCase
         $prompt = '';
 
         Http::assertSent(function ($request) use (&$prompt) {
-            $prompt = $request['systemInstruction']['parts'][0]['text'] ?? '';
+            $prompt = $request['messages'][0]['content'] ?? '';
 
             return true;
         });
 
         // The refusal must be written in the student's language rather than a
         // single hardcoded English sentence.
-        $this->assertStringContainsString("in the same language as the student's message", $prompt);
-        $this->assertStringNotContainsString('put exactly this text in', $prompt);
+        $normalized = preg_replace('/\s+/', ' ', $prompt) ?? $prompt;
+        $this->assertStringContainsString("in the same language as the student's message", $normalized);
+        $this->assertStringNotContainsString('put exactly this text in', $normalized);
     }
 
     public function test_blocked_fallback_is_bilingual(): void
     {
         Http::fake([
-            'generativelanguage.googleapis.com/*' => Http::response([
-                'promptFeedback' => ['blockReason' => 'PROHIBITED_CONTENT'],
+            'ollama.com/v1/*' => Http::response([
+                'choices' => [
+                    ['message' => ['content' => ''], 'finish_reason' => 'content_filter'],
+                ],
             ]),
         ]);
 
@@ -393,7 +405,7 @@ class ChatbotTest extends TestCase
 
     public function test_previously_offered_follow_ups_are_sent_back_to_the_model(): void
     {
-        $this->fakeGeminiSuccess();
+        $this->fakeOllamaSuccess();
 
         $history = [
             ['role' => 'user', 'text' => 'How do I book an appointment?'],
@@ -418,7 +430,7 @@ class ChatbotTest extends TestCase
         $prompt = '';
 
         Http::assertSent(function ($request) use (&$prompt) {
-            $prompt = $request['systemInstruction']['parts'][0]['text'] ?? '';
+            $prompt = $request['messages'][0]['content'] ?? '';
 
             return true;
         });
@@ -430,7 +442,7 @@ class ChatbotTest extends TestCase
 
     public function test_too_many_follow_ups_in_history_are_rejected(): void
     {
-        $this->fakeGeminiSuccess();
+        $this->fakeOllamaSuccess();
 
         $this->actingAs($this->student(), 'api')
             ->postJson(self::ENDPOINT, [
@@ -447,9 +459,9 @@ class ChatbotTest extends TestCase
             ->assertJsonValidationErrors('history.0.suggestions');
     }
 
-    public function test_third_follow_up_reuses_a_skipped_question(): void
+    public function test_third_follow_up_keeps_all_three_fresh_on_topic_suggestions(): void
     {
-        $this->fakeGeminiSuccess(
+        $this->fakeOllamaSuccess(
             '{"reply":"Here you go.","suggestions":["Fresh one?","Fresh two?","Fresh three?"]}'
         );
 
@@ -476,15 +488,15 @@ class ChatbotTest extends TestCase
             ->assertStatus(200);
 
         $this->assertSame(
-            ['Fresh one?', 'Fresh two?', 'Old A?'],
+            ['Fresh one?', 'Fresh two?', 'Fresh three?'],
             $response->json('data.suggestions')
         );
     }
 
-    public function test_third_follow_up_does_not_reuse_an_asked_question(): void
+    public function test_follow_ups_never_repeat_an_already_asked_question(): void
     {
-        $this->fakeGeminiSuccess(
-            '{"reply":"Here you go.","suggestions":["Fresh one?","Fresh two?","Fresh three?"]}'
+        $this->fakeOllamaSuccess(
+            '{"reply":"Here you go.","suggestions":["Old A?","Fresh one?","Fresh two?"]}'
         );
 
         $history = [
@@ -509,15 +521,16 @@ class ChatbotTest extends TestCase
             ])
             ->assertStatus(200);
 
-        $this->assertSame(
-            ['Fresh one?', 'Fresh two?', 'Old B?'],
-            $response->json('data.suggestions')
-        );
+        $suggestions = $response->json('data.suggestions');
+        $this->assertCount(3, $suggestions);
+        $this->assertSame('Fresh one?', $suggestions[0]);
+        $this->assertSame('Fresh two?', $suggestions[1]);
+        $this->assertNotContains('Old A?', $suggestions);
     }
 
     public function test_reference_data_carries_the_clinic_schedule(): void
     {
-        $this->fakeGeminiSuccess();
+        $this->fakeOllamaSuccess();
 
         $this->actingAs($this->student(), 'api')
             ->postJson(self::ENDPOINT, ['message' => 'What is the schedule of the clinic campus?'])
@@ -526,7 +539,7 @@ class ChatbotTest extends TestCase
         $prompt = '';
 
         Http::assertSent(function ($request) use (&$prompt) {
-            $prompt = $request['systemInstruction']['parts'][0]['text'] ?? '';
+            $prompt = $request['messages'][0]['content'] ?? '';
 
             return true;
         });

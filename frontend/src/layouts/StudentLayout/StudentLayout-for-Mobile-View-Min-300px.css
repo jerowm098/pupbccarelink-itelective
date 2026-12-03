@@ -25,7 +25,7 @@
   .student-bottom-nav>div { max-width:500px;margin:auto;padding:6px 4px; }
   .student-bottom-nav a { min-height:56px; }
   .student-approved-shell .carelink-assistant-dock { right:14px;width:48px;height:48px;bottom:calc(70px + env(safe-area-inset-bottom) + 11px); }
-  .student-approved-shell .carelink-assistant-panel { right:12px;width:calc(100vw - 24px); }
+  .student-approved-shell .carelink-assistant-panel { right:12px;width:calc(100vw - 24px);bottom:calc(var(--sp-nav-height) + env(safe-area-inset-bottom) + 12px);height:min(520px, calc(100dvh - var(--sp-header-height) - var(--sp-nav-height) - 28px));min-height:260px; }
 
   /*
    * Hide the page scrollbar on the Student shell while still allowing scroll

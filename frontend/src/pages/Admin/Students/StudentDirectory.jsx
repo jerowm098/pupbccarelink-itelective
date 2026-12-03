@@ -3,6 +3,7 @@ import { CalendarDays, Eye, Trash2, Search, SlidersHorizontal, Users, X, Chevron
 import { mediaUrl } from '../../../utils/mediaUrl';
 import { pageWindow } from '../../../utils/pageWindow';
 import { academic, appliedDirectoryFilters, directoryCourses, directoryDefaultFilters, directoryStatusOptions, years, directorySectionsForYear, fullName, focus, inputStyle, secondary } from './directoryOptions';
+import { searchOnly } from '../../../utils/inputFilters';
 import useAcademicCatalog from '../../../hooks/useAcademicCatalog';
 
 export function Avatar({ student }) {
@@ -41,7 +42,7 @@ export function StudentFilters({ filters, onChange, onClear, filterDefinitions, 
   ];
   return <section aria-label={label} className={embedded ? "" : "rounded-[10px] border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"}>
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-[minmax(240px,2fr)_repeat(4,minmax(110px,1fr))]">
-      <label className="col-span-2 lg:col-span-4 xl:col-span-1"><span className="sr-only">{searchLabel}</span><span className="relative block"><Search size={18} aria-hidden="true" className="absolute left-3 top-3 text-gray-400" /><input type="search" className={`${inputStyle} pl-10`} placeholder={searchPlaceholder} value={filters.search} onChange={e => onChange('search', e.target.value)} /></span></label>
+      <label className="col-span-2 lg:col-span-4 xl:col-span-1"><span className="sr-only">{searchLabel}</span><span className="relative block"><Search size={18} aria-hidden="true" className="absolute left-3 top-3 text-gray-400" /><input type="search" className={`${inputStyle} pl-10`} placeholder={searchPlaceholder} value={filters.search} onChange={e => onChange('search', searchOnly(e.target.value))} /></span></label>
       {definitions.map(([key, label, all, options]) => <label key={key} className="relative block"><span className="sr-only">{label}</span><select aria-label={label} value={filters[key]} onChange={e => onChange(key, e.target.value)} className={`${inputStyle} cursor-pointer appearance-none truncate pr-10 ${isApplied(key) ? 'border-maroon-500 bg-maroon-50 dark:bg-maroon-950' : ''}`}>{all !== null && <option value="">{all}</option>}{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select><ChevronDown size={16} aria-hidden="true" className={`pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 ${isApplied(key) ? 'text-maroon-700 dark:text-maroon-300' : 'text-gray-400'}`} /></label>)}
     </div>
     {'date_from' in filters && <div className="mt-3 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center">

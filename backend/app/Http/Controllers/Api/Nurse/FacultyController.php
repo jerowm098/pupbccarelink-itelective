@@ -9,6 +9,7 @@ use App\Models\FacultyDispensing;
 use App\Models\FacultyMember;
 use App\Models\Medicine;
 use App\Support\DatabaseSearch;
+use App\Support\TextRules;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -165,6 +166,7 @@ class FacultyController extends Controller
             'intervention' => 'nullable|string|max:2000',
             'notes' => 'nullable|string|max:2000',
         ], ['blood_pressure.regex' => 'Enter the blood pressure like 120/80.']);
+        TextRules::check($data, array_fill_keys(['chief_complaint', 'assessment', 'intervention', 'notes'], TextRules::TEXT));
         $faculty = FacultyMember::findOrFail($id);
         abort_unless($faculty->status === 'active', 422, 'This faculty member is inactive. Make them active before recording a consultation.');
         $data = array_map(fn ($value) => is_string($value) ? (trim($value) === '' ? null : trim($value)) : $value, $data);
@@ -212,29 +214,34 @@ class FacultyController extends Controller
             'quantity' => 'required|integer|min:1|max:100000',
             'reason' => 'required|string|max:500',
         ]);
+        TextRules::check($data, ['reason' => TextRules::TEXT]);
         $faculty = FacultyMember::findOrFail($id);
         abort_unless($faculty->status === 'active', 422, 'This faculty member is inactive. Make them active before dispensing.');
         $reason = trim($data['reason']);
         abort_if($reason === '', 422, 'Enter the reason for dispensing.');
 
-        [$medicine, $allocations] = app(MedicineController::class)->dispenseToFaculty($data['medicine_id'], (int) $data['quantity'], $reason, $faculty->id);
+        [$medicine, $allocations, $dispensing] = \Illuminate\Support\Facades\DB::transaction(function () use ($data, $reason, $faculty, $request) {
+            [$medicine, $allocations] = app(MedicineController::class)->dispenseToFaculty($data['medicine_id'], (int) $data['quantity'], $reason, $faculty->id);
 
-        $dispensing = FacultyDispensing::create([
-            'faculty_member_id' => $faculty->id,
-            'medicine_id' => $medicine->id,
-            'medicine_name' => $medicine->name,
-            'quantity' => (int) $data['quantity'],
-            'unit' => $medicine->unit,
-            'reason' => $reason,
-            'dispensed_by' => auth()->id(),
-        ]);
+            $dispensing = FacultyDispensing::create([
+                'faculty_member_id' => $faculty->id,
+                'medicine_id' => $medicine->id,
+                'medicine_name' => $medicine->name,
+                'quantity' => (int) $data['quantity'],
+                'unit' => $medicine->unit,
+                'reason' => $reason,
+                'dispensed_by' => auth()->id(),
+            ]);
 
-        AuditLog::create([
-            'user_id' => auth()->id(),
-            'action' => 'faculty_dispensed',
-            'description' => "Dispensed {$dispensing->quantity} {$dispensing->unit} of {$medicine->name} to faculty member {$faculty->id}",
-            'ip_address' => $request->ip(),
-        ]);
+            AuditLog::create([
+                'user_id' => auth()->id(),
+                'action' => 'faculty_dispensed',
+                'description' => "Dispensed {$dispensing->quantity} {$dispensing->unit} of {$medicine->name} to faculty member {$faculty->id}",
+                'ip_address' => $request->ip(),
+            ]);
+
+            return [$medicine, $allocations, $dispensing];
+        }, 3);
 
         return response()->json([
             'success' => true,

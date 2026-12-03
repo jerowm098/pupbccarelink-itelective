@@ -48,7 +48,6 @@ Route::get('/health', function () {
         'status' => 'healthy',
         'version' => '1.0.0',
         'timestamp' => now()->toDateTimeString(),
-        'environment' => app()->environment(),
         'database' => $database,
         'database_error' => $databaseError,
     ]);
@@ -61,21 +60,6 @@ Route::get('/media/student-avatars/{path}', [ProfileController::class, 'avatar']
     ->where('path', '[A-Za-z0-9._-]+')
     ->withoutMiddleware(['throttle:api', \App\Http\Middleware\ExpireStaleAppointments::class]);
 
-
-Route::get('/test', function () {
-    return response()->json([
-        'success' => true,
-        'message' => 'PUPBC CareLink API is working!',
-        'version' => '1.0.0',
-        'timestamp' => now()->toDateTimeString(),
-    ]);
-});
-
-
-// Hidden /kiosk/dev demo mode password check (read-only, no DB writes).
-Route::post('/kiosk/dev-verify', [KioskDevToolsController::class, 'verifyPassword'])
-    ->middleware('throttle:10,1,kiosk-dev:');
-
 // Separate group counters; all groups still share the outer throttle:api limit.
 Route::prefix('kiosk')
     ->middleware([
@@ -83,6 +67,9 @@ Route::prefix('kiosk')
         'throttle:120,1,kiosk:',
     ])
     ->group(function () {
+
+        Route::post('/dev-verify', [KioskDevToolsController::class, 'verifyPassword'])
+            ->middleware('throttle:10,1,kiosk-dev:');
 
         Route::post(
             '/lookup',
@@ -268,15 +255,23 @@ Route::middleware([
                     | Duplicate notifications are prevented per nurse + medicine.
                     |
                     */
-                    if ($user && $user->role === 'nurse') {
+                    if ($user && $user->role === 'nurse' && \Illuminate\Support\Facades\Cache::add("medicine_expiry_alerts:{$user->id}", 1, 60)) {
                         $today = today('Asia/Manila');
                         $expiryLimit = $today->copy()->addMonths(3);
+
+                        // Preload earliest stocked batch expiry per medicine in one grouped query (no N+1).
+                        $batchExpiries = \App\Models\MedicineBatch::where('quantity', '>', 0)
+                            ->whereNotNull('expiry_date')
+                            ->selectRaw('medicine_id, MIN(expiry_date) as nearest_expiry')
+                            ->groupBy('medicine_id')
+                            ->pluck('nearest_expiry', 'medicine_id');
 
                         // Stocked batches count before the medicine's own date (first-expiry rule).
                         $expiringMedicines = \App\Models\Medicine::expiringSoon()
                             ->get(['id', 'name', 'expiry_date'])
-                            ->map(function ($medicine) {
-                                $medicine->nearest_expiry = $medicine->nearestExpiry();
+                            ->map(function ($medicine) use ($batchExpiries) {
+                                $raw = $batchExpiries->get($medicine->id) ?? $medicine->expiry_date;
+                                $medicine->nearest_expiry = $raw ? \Illuminate\Support\Carbon::parse($raw) : null;
                                 return $medicine;
                             })
                             ->filter(fn ($medicine) => $medicine->nearest_expiry
@@ -560,7 +555,7 @@ Route::middleware([
                 Route::post(
                     '/reset-data',
                     [DataResetController::class, 'store']
-                );
+                )->middleware('throttle:5,1,reset-data:');
 
 
                 /*

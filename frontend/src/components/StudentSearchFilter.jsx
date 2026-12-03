@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Filter, Search } from 'lucide-react';
+import { searchOnly } from '../utils/inputFilters';
 
 /*
  * The one search box + "Filter" menu used across the student portal
@@ -13,7 +14,7 @@ export const SearchField = ({ value, onChange, placeholder = 'Search...', label 
     <input
       type="search"
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(e) => onChange(searchOnly(e.target.value))}
       placeholder={placeholder}
       aria-label={label}
       className="h-10 w-full rounded-[10px] border border-[var(--sp-border)] bg-gray-50 pl-10 pr-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-maroon-500 dark:bg-gray-900/30 dark:text-white"

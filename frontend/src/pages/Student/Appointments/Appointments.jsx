@@ -16,9 +16,10 @@ import {
 } from 'lucide-react';
 import api from '../../../services/api';
 import { sessionId } from '../../../services/session';
-import { clinicDate, appointmentDate as normalizeDateValue, appointmentTime as parseAppointmentDateTime, isClinicSunday, formatAppointmentDate as formatDate } from '../../../utils/appointmentDate';
+import { appointmentDate as normalizeDateValue, appointmentTime as parseAppointmentDateTime, isClinicSunday, formatAppointmentDate as formatDate } from '../../../utils/appointmentDate';
 import { isTimeGuardBypassed, useTimeGuardBypass } from '../../../services/devTools';
 import useVisiblePolling from '../../../hooks/useVisiblePolling';
+import { filterTyped, textOnly } from '../../../utils/inputFilters';
 import HealthProfileVerifyError from '../../../components/HealthProfileVerifyError';
 import { useStudentHealthProfileStatus } from '../../../hooks/useStudentHealthProfileStatus';
 
@@ -249,10 +250,6 @@ const Appointments = () => {
         }
       } catch (err) {
         if (err.name === 'CanceledError') return;
-        console.log(
-          'Fetch appointments error:',
-          err
-        );
       } finally {
         setPageLoading(false);
       }
@@ -298,10 +295,6 @@ const Appointments = () => {
           }
         } catch (err) {
           if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
-          console.log(
-            'Fetch slots error:',
-            err
-          );
         } finally {
           if (!silent && requestId === slotRequestIdRef.current) {
             setSlotsLoading(false);
@@ -406,7 +399,7 @@ const Appointments = () => {
 
     setForm((current) => ({
       ...current,
-      [name]: value,
+      [name]: name === 'concern' ? filterTyped(current.concern, value, textOnly) : value,
       ...(name === 'date'
         ? { time: '' }
         : {}),

@@ -116,7 +116,7 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
     refreshAnnouncementSummary();
     const timer = window.setInterval(() => {
       if (!document.hidden) refreshAnnouncementSummary();
-    }, 30000);
+    }, 10000);
     return () => window.clearInterval(timer);
   }, [refreshAnnouncementSummary]);
 

@@ -43,7 +43,7 @@ return [
         // backend's graceful fallback instead of a raw network error.
         'timeout' => (int) env('OLLAMA_TIMEOUT', 30),
 
-        'max_output_tokens' => (int) env('OLLAMA_MAX_OUTPUT_TOKENS', 1024),
+        'max_output_tokens' => (int) env('OLLAMA_MAX_OUTPUT_TOKENS', 2048),
     ],
 
     // Gemini: the clinic assistant's fallback when Ollama cannot answer (no

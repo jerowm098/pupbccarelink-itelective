@@ -32,9 +32,10 @@ class DevToolsController extends Controller
         ]);
 
         // Only turning the bypass ON needs the password; turning it off is always allowed.
+        $expectedPassword = (string) config('dev_tools.password', '');
         if (
             $data['time_guard_bypass'] &&
-            !hash_equals((string) config('dev_tools.password'), (string) ($data['password'] ?? ''))
+            ($expectedPassword === '' || !hash_equals($expectedPassword, (string) ($data['password'] ?? '')))
         ) {
             return response()->json([
                 'success' => false,

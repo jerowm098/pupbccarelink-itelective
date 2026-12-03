@@ -327,8 +327,13 @@ export default function ChatWidget() {
         ]);
 
         setSuggestions(shown);
-        setIsTyping(true);
+        setIsTyping(!degraded);
       } catch (requestError) {
+        // Remove the unsent user message and restore it into the composer so
+        // the student can retry cleanly without leaving duplicate user turns.
+        setMessages((current) => current.slice(0, -1));
+        setInput(text);
+
         const status = requestError?.response?.status;
         const timedOut =
           requestError?.code === 'ECONNABORTED' ||
@@ -355,9 +360,14 @@ export default function ChatWidget() {
     send(input);
   };
 
+  const handleTypingDone = useCallback(() => {
+    setIsTyping(false);
+  }, []);
+
   const clearConversation = () => {
     setMessages([]);
     setError('');
+    setIsTyping(false);
     setSuggestions(STARTER_SUGGESTIONS);
     inputRef.current?.focus();
   };
@@ -485,7 +495,7 @@ const lastAssistantIndex = messages.reduce(
                     index === lastAssistantIndex &&
                     !message.degraded
                   }
-                  onTypingDone={() => setIsTyping(false)}
+                  onTypingDone={handleTypingDone}
                 />
               ))}
 

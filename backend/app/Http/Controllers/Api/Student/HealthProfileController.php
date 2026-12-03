@@ -3,6 +3,7 @@ namespace App\Http\Controllers\Api\Student;
 use App\Http\Controllers\Controller;
 use App\Models\HealthProfile;
 use App\Models\User;
+use App\Support\TextRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -14,6 +15,12 @@ class HealthProfileController extends Controller
         'emergency_name.regex' => 'Enter a valid name.',
         'emergency_phone.string' => 'Use +639XXXXXXXXX.',
         'emergency_phone.regex' => 'Use +639XXXXXXXXX.',
+    ];
+    private const TEXT_FIELDS = [
+        'consent_signature' => TextRules::NAME, 'occupation' => TextRules::WORDS, 'allergy_details' => TextRules::WORDS,
+        'other_medical_history' => TextRules::TEXT, 'hospitalization_diagnosis' => TextRules::TEXT, 'surgery_diagnosis' => TextRules::TEXT,
+        'covid_diagnosis' => TextRules::TEXT, 'medications' => TextRules::TEXT, 'tobacco_amount' => TextRules::TEXT,
+        'tobacco_duration' => TextRules::TEXT, 'other_substance_use' => TextRules::TEXT, 'disability_details' => TextRules::TEXT,
     ];
 
     public function show() { return response()->json(['success' => true, 'data' => $this->profileData(auth()->user()->healthProfile()->first())]); }
@@ -29,6 +36,7 @@ class HealthProfileController extends Controller
             $user = User::whereKey(auth()->id())->lockForUpdate()->firstOrFail()->load('profile');
             abort_if(HealthProfile::where('user_id', auth()->id())->exists(), 409, 'Health profile already exists. Reload before editing.');
             $data = $request->validate(HealthProfile::validationRules(), self::FIELD_MESSAGES);
+            TextRules::check($data, self::TEXT_FIELDS);
             $this->rejectInvalidSignature($data['consent_signature'], $user);
             $this->rejectOwnMobile($data['emergency_phone'], $user);
             return HealthProfile::create(array_merge($data, ['user_id' => auth()->id(), 'completed_at' => now()]));
@@ -40,6 +48,7 @@ class HealthProfileController extends Controller
         $profile = HealthProfile::where('user_id', auth()->id())->firstOrFail();
         // Dapat valid pa rin ang buong record at consent pagkatapos ng partial edit.
         $data = Validator::make(array_merge($this->profileData($profile), $request->all()), HealthProfile::validationRules(), self::FIELD_MESSAGES)->validate();
+        TextRules::check($data, self::TEXT_FIELDS, $profile);
         if (array_key_exists('emergency_phone', $request->all())) {
             $this->rejectOwnMobile($data['emergency_phone'], User::with('profile')->findOrFail(auth()->id()));
         }

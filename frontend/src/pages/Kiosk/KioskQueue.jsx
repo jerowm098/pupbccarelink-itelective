@@ -22,20 +22,24 @@ const KioskQueue = ({ checkin, onDone, demoMode = false }) => {
   useEffect(() => {
     if (demoMode) {
       setQueueData(DEMO_QUEUE_DATA);
-      const cInterval = setInterval(() => setCountdown(prev => {
-        if (prev <= 1) { onDone(); return 0; }
-        return prev - 1;
-      }), 1000);
+      const cInterval = setInterval(() => {
+        setCountdown((prev) => Math.max(0, prev - 1));
+      }, 1000);
       return () => clearInterval(cInterval);
     }
     fetchQueue();
     const qInterval = setInterval(fetchQueue, 10000);
-    const cInterval = setInterval(() => setCountdown(prev => {
-      if (prev <= 1) { onDone(); return 0; }
-      return prev - 1;
-    }), 1000);
+    const cInterval = setInterval(() => {
+      setCountdown((prev) => Math.max(0, prev - 1));
+    }, 1000);
     return () => { clearInterval(qInterval); clearInterval(cInterval); };
   }, [demoMode]);
+
+  useEffect(() => {
+    if (countdown <= 0) {
+      onDone();
+    }
+  }, [countdown, onDone]);
 
   const fetchQueue = async () => {
     if (queueRequestPending.current || document.hidden) return;

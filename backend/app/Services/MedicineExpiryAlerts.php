@@ -26,17 +26,27 @@ class MedicineExpiryAlerts
     public static function generateFor(User $nurse): int
     {
         $today = today('Asia/Manila');
+        $todayStr = $today->toDateString();
+
+        // Preload earliest stocked batch expiry per medicine in a single grouped query (no N+1).
+        $batchExpiries = \App\Models\MedicineBatch::where('quantity', '>', 0)
+            ->whereNotNull('expiry_date')
+            ->selectRaw('medicine_id, MIN(expiry_date) as nearest_expiry')
+            ->groupBy('medicine_id')
+            ->pluck('nearest_expiry', 'medicine_id');
+
         $found = [];
         foreach ([self::EXPIRES_TODAY => Medicine::expiresToday(), self::EXPIRED => Medicine::expired()] as $type => $query) {
             foreach ($query->where('medicines.quantity', '>', 0)->get(['id', 'name', 'expiry_date', 'quantity']) as $medicine) {
-                $expiry = $medicine->nearestExpiry();
+                $rawExpiry = $batchExpiries->get($medicine->id) ?? $medicine->expiry_date;
+                $expiry = $rawExpiry ? \Illuminate\Support\Carbon::parse($rawExpiry) : null;
                 if (!$expiry) {
                     continue;
                 }
                 $expiryDay = $expiry->toDateString();
                 // Checked again in clinic time, in case the server clock and the clinic's differ.
-                $isToday = $expiryDay === $today->toDateString();
-                if ($type === self::EXPIRES_TODAY ? !$isToday : $expiryDay >= $today->toDateString()) {
+                $isToday = $expiryDay === $todayStr;
+                if ($type === self::EXPIRES_TODAY ? !$isToday : $expiryDay >= $todayStr) {
                     continue;
                 }
                 $found[] = [$type, $medicine, $expiry];

@@ -38,7 +38,7 @@ return new class extends Migration
             if (Schema::hasColumn('appointment_checkins', 'appointment_id')) {
                 if (DB::connection()->getDriverName() === 'pgsql') {
                     DB::statement('ALTER TABLE appointment_checkins ALTER COLUMN appointment_id DROP NOT NULL');
-                } else {
+                } elseif (DB::connection()->getDriverName() === 'mysql') {
                     DB::statement('ALTER TABLE appointment_checkins MODIFY appointment_id CHAR(36) NULL');
                 }
             }
@@ -46,7 +46,7 @@ return new class extends Migration
             if (Schema::hasColumn('appointment_checkins', 'checked_in_at')) {
                 if (DB::connection()->getDriverName() === 'pgsql') {
                     DB::statement('ALTER TABLE appointment_checkins ALTER COLUMN checked_in_at DROP NOT NULL');
-                } else {
+                } elseif (DB::connection()->getDriverName() === 'mysql') {
                     DB::statement('ALTER TABLE appointment_checkins MODIFY checked_in_at TIMESTAMP NULL');
                 }
             }
@@ -54,7 +54,7 @@ return new class extends Migration
                 if (DB::connection()->getDriverName() === 'pgsql') {
                     DB::statement('ALTER TABLE appointment_checkins ALTER COLUMN checkin_status DROP NOT NULL');
                     DB::statement('ALTER TABLE appointment_checkins ALTER COLUMN checkin_status DROP DEFAULT');
-                } else {
+                } elseif (DB::connection()->getDriverName() === 'mysql') {
                     DB::statement("ALTER TABLE appointment_checkins MODIFY checkin_status ENUM('confirmed','no_show') NULL DEFAULT NULL");
                 }
             }

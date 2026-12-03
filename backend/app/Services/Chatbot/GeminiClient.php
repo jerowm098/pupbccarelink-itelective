@@ -62,7 +62,7 @@ class GeminiClient
      */
     public function generate(string $systemPrompt, array $messages, bool $json = false): array
     {
-        $key = (string) config('services.gemini.key');
+        $key = trim((string) config('services.gemini.key'), " \t\n\r\0\x0B\"'");
 
         if ($key === '') {
             return $this->failure('unconfigured', 'Gemini API key is not configured.');
@@ -190,7 +190,20 @@ class GeminiClient
         }
 
         if (! $response->successful()) {
-            return $this->failure('http', 'Gemini request failed (HTTP ' . $status . ').');
+            $detail = $response->json('error.message')
+                ?? $response->json('0.error.message')
+                ?? trim(mb_substr((string) $response->body(), 0, 200));
+
+            // Some fallback models (e.g. Gemma) reject OpenAI JSON response_format; retry once as plain text.
+            if ($status === 400 && $json && is_string($detail) && preg_match('/json|response_format|mime/i', $detail)) {
+                return $this->attempt($key, $model, $systemPrompt, $messages, false, $timeout);
+            }
+
+            return $this->failure(
+                'http',
+                'Gemini request failed (HTTP ' . $status . ')'
+                    . (is_string($detail) && $detail !== '' ? ': ' . $detail : '.')
+            );
         }
 
         $payload = $response->json();

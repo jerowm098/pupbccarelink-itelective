@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { AlertCircle, ArrowLeft, CheckCircle, Info } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle } from 'lucide-react';
 import api from '../../services/api';
 import KioskLayout from '../../layouts/KioskLayout';
 import KioskErrorModal from './KioskErrorModal';
@@ -205,7 +205,7 @@ const KioskConfirm = ({ data, onCheckedIn, onBack, onDone, demoMode = false }) =
   };
 
   return <KioskLayout><form onSubmit={submit} noValidate className="w-full max-w-lg mx-auto space-y-4 pb-10 text-white">
-    <button type="button" onClick={onBack} className="p-3 bg-white/5 rounded-[15px]"><ArrowLeft className="w-5 h-5 text-white/70" /></button>
+    <button type="button" aria-label="Go back" onClick={onBack} className="p-3 bg-white/5 rounded-[15px]"><ArrowLeft className="w-5 h-5 text-white/70" /></button>
     <div>
       <h1 className="text-2xl font-bold">Confirm Today&apos;s Appointment</h1>
       <p className="mt-1 text-sm text-white/60">{triage ? 'Review your appointment, then tell us how you are feeling.' : 'Review your appointment, then check in.'}</p>

@@ -35,7 +35,7 @@ import { mediaUrl } from '../../../utils/mediaUrl';
 import { clinicDate } from '../../../utils/appointmentDate';
 import { StudentToast } from '../../../components/StudentFeedback';
 import { contactNameError, contactPhoneError, formatContactPhone, ownMobileContactError } from '../../../utils/contactValidation';
-import { nameOnly } from '../../../utils/inputFilters';
+import { filterTyped, HEALTH_TEXT_FIELDS, nameOnly, textOnly, wordsOnly } from '../../../utils/inputFilters';
 import PhilippineMobileInput from '../../../components/PhilippineMobileInput';
 import { useStudentBreadcrumbTab } from '../../../utils/studentBreadcrumb';
 
@@ -468,7 +468,7 @@ const Overview = () => {
 
   const setDraftField = (name, value) => {
     setHealthErrors((current) => ({ ...current, [name]: '' }));
-    setDraft((current) => ({ ...current, [name]: value }));
+    setDraft((current) => ({ ...current, [name]: HEALTH_TEXT_FIELDS.includes(name) ? filterTyped(current[name], value, textOnly) : value }));
   };
   const toggleDraftItem = (name, item) => {
     const list = draft[name] || [];
@@ -545,9 +545,11 @@ const Overview = () => {
           ? nameOnly(value)
           : value;
     if (next === null) return;
+    // Only newly typed characters are filtered, so saved text stays as it is.
+    const typedFilter = { address: textOnly, allergy_details: wordsOnly, medications: textOnly }[name];
     setDraft((current) => ({
       ...current,
-      [name]: next,
+      [name]: typedFilter ? filterTyped(current[name], next, typedFilter) : next,
       ...(name === 'year' ? { section: '' } : {}),
     }));
   };

@@ -272,7 +272,7 @@ const Settings = () => {
                 onChange={(e) => setPasswordForm({...passwordForm, current_password: e.target.value})}
                 className="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-[10px] pl-10 pr-12 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-maroon-500"
                 placeholder="Enter current password" required />
-              <button type="button" onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+              <button type="button" aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'} onClick={() => setShowCurrentPassword(!showCurrentPassword)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 p-1.5 rounded-[10px] hover:bg-gray-100 dark:hover:bg-gray-600">
                 {showCurrentPassword ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
               </button>
@@ -289,7 +289,7 @@ const Settings = () => {
                 onChange={(e) => setPasswordForm({...passwordForm, new_password: e.target.value})}
                 className="w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-[10px] pl-10 pr-12 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-maroon-500"
                 placeholder="Min 8 characters" required />
-              <button type="button" onClick={() => setShowNewPassword(!showNewPassword)}
+              <button type="button" aria-label={showNewPassword ? 'Hide new password' : 'Show new password'} onClick={() => setShowNewPassword(!showNewPassword)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 p-1.5 rounded-[10px] hover:bg-gray-100 dark:hover:bg-gray-600">
                 {showNewPassword ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
               </button>

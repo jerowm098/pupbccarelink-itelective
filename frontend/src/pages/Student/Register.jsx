@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   CheckCircle2, ChevronDown, Circle, Eye, EyeOff,
   GraduationCap, Loader2, LockKeyhole, Mail,
-  ShieldCheck, UserRound, UserRoundX, X, XCircle,
+  UserRound, UserRoundX, X, XCircle,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import authService from '../../services/authService';

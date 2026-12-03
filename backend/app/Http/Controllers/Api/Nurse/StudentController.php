@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Nurse;
 use App\Http\Controllers\Controller;
 use App\Services\ClinicQueue;
 use App\Support\DatabaseSearch;
+use App\Support\TextRules;
 use App\Models\User;
 use App\Models\Appointment;
 use App\Models\Notification;
@@ -35,16 +36,21 @@ class StudentController extends Controller
             });
         }
 
+        $profileFilters = [];
         if (!empty($filters['course'])) {
-            $course = $filters['course'];
-            $query->whereHas('studentProfile', fn($q) => $q->where('course', $course));
+            $profileFilters['course'] = $filters['course'];
         }
-
         foreach (['year', 'section'] as $field) {
             if (isset($filters[$field]) && $filters[$field] !== '' && $filters[$field] !== null) {
-                $value = $filters[$field];
-                $query->whereHas('studentProfile', fn($q) => $q->where($field, $value));
+                $profileFilters[$field] = $filters[$field];
             }
+        }
+        if ($profileFilters !== []) {
+            $query->whereHas('studentProfile', function ($q) use ($profileFilters) {
+                foreach ($profileFilters as $column => $value) {
+                    $q->where($column, $value);
+                }
+            });
         }
 
         $status = $filters['status'] ?? null;
@@ -141,6 +147,7 @@ class StudentController extends Controller
     public function archive(Request $request, $id)
     {
         $data = $request->validate(['reason' => 'required|string|max:500']);
+        TextRules::check($data, ['reason' => TextRules::TEXT]);
 
         return DB::transaction(function () use ($data, $id) {
             ClinicQueue::lock();
@@ -271,6 +278,7 @@ class StudentController extends Controller
             'excluded_ids' => 'nullable|array',
             'excluded_ids.*' => 'string',
         ]);
+        TextRules::check($data, ['reason' => TextRules::TEXT]);
 
         $result = DB::transaction(function () use ($request, $data) {
             ClinicQueue::lock();
@@ -566,6 +574,7 @@ class StudentController extends Controller
         return DB::transaction(function () use ($data, $id) {
             $student = User::where('role', 'student')->findOrFail($id);
             $profile = HealthProfile::firstOrNew(['user_id' => $student->id]);
+            TextRules::check($data, ['medical_history' => TextRules::TEXT, 'medications' => TextRules::TEXT], $profile);
             $before = [
                 'medical_history' => $profile->medical_history,
                 'medications' => $profile->medications,

@@ -529,7 +529,7 @@ const NurseSettings = () => {
                 placeholder="Enter current password"
                 required
               />
-              <button type="button" onClick={() => setShowCurrentPass(!showCurrentPass)}
+              <button type="button" aria-label={showCurrentPass ? 'Hide current password' : 'Show current password'} onClick={() => setShowCurrentPass(!showCurrentPass)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 rounded-[10px] p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-600">
                 {showCurrentPass ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
               </button>
@@ -548,7 +548,7 @@ const NurseSettings = () => {
                 placeholder="Min 8 characters"
                 required
               />
-              <button type="button" onClick={() => setShowNewPass(!showNewPass)}
+              <button type="button" aria-label={showNewPass ? 'Hide new password' : 'Show new password'} onClick={() => setShowNewPass(!showNewPass)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 rounded-[10px] p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-600">
                 {showNewPass ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
               </button>
