@@ -260,6 +260,7 @@ const RecordExtras = ({ record, onDocument }) => {
         ? `Required${record.followUpDate ? ` — ${formatLongDate(record.followUpDate)}` : ''}`
         : 'Not required')}
       {record.recordType === 'emergency' && field(record.notesLabel, record.notesValue)}
+      {record.recordType !== 'emergency' && record.interventions && field('Nursing Interventions', record.interventions)}
       {record.symptoms && field('Symptoms', record.symptoms)}
       {record.disposition && field('Disposition', record.disposition)}
       {record.appointment?.service && field('Appointment Service', record.appointment.service)}

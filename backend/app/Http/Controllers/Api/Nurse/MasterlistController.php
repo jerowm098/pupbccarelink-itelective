@@ -9,6 +9,7 @@ use App\Models\Course;
 use App\Services\NurseSync;
 use App\Support\Masterlist;
 use App\Support\MasterlistReader;
+use App\Support\TextRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -219,6 +220,7 @@ class MasterlistController extends Controller
         ], [
             'student_id.regex' => 'Student ID must look like 2023-00000-BN-0.',
         ]);
+        TextRules::check($data, ['last_name' => TextRules::NAME, 'first_name' => TextRules::NAME, 'section' => TextRules::CODE], $row);
 
         $studentId = strtoupper(preg_replace('/\s+/', '', trim($data['student_id'])));
         $duplicate = DB::table('student_masterlist')

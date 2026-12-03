@@ -9,6 +9,7 @@ use App\Models\FacultyDispensing;
 use App\Models\FacultyMember;
 use App\Models\Medicine;
 use App\Support\DatabaseSearch;
+use App\Support\TextRules;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -165,6 +166,7 @@ class FacultyController extends Controller
             'intervention' => 'nullable|string|max:2000',
             'notes' => 'nullable|string|max:2000',
         ], ['blood_pressure.regex' => 'Enter the blood pressure like 120/80.']);
+        TextRules::check($data, array_fill_keys(['chief_complaint', 'assessment', 'intervention', 'notes'], TextRules::TEXT));
         $faculty = FacultyMember::findOrFail($id);
         abort_unless($faculty->status === 'active', 422, 'This faculty member is inactive. Make them active before recording a consultation.');
         $data = array_map(fn ($value) => is_string($value) ? (trim($value) === '' ? null : trim($value)) : $value, $data);
@@ -212,6 +214,7 @@ class FacultyController extends Controller
             'quantity' => 'required|integer|min:1|max:100000',
             'reason' => 'required|string|max:500',
         ]);
+        TextRules::check($data, ['reason' => TextRules::TEXT]);
         $faculty = FacultyMember::findOrFail($id);
         abort_unless($faculty->status === 'active', 422, 'This faculty member is inactive. Make them active before dispensing.');
         $reason = trim($data['reason']);

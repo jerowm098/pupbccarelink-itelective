@@ -4,6 +4,7 @@ import api from '../../../services/api';
 import { openRecordDocument, studentDetails } from '../../Student/HealthRecords/recordDocuments';
 import { academic, focus, inputStyle, primary, secondary } from './directoryOptions';
 import { IMAGE_MAX_BYTES, isImageFile, shrinkImage } from '../../../utils/shrinkImage';
+import { textOnly } from '../../../utils/inputFilters';
 
 /*
  * The "Documents" tab of a student's record:
@@ -386,7 +387,7 @@ export default function StudentDocuments({ student, history = [] }) {
             </select>
           </label>
           <label className="block"><span className="mb-1 block text-xs font-semibold text-gray-600 dark:text-gray-300">Description (optional)</span>
-            <input className={inputStyle} maxLength={255} value={form.description} onChange={event => setForm(current => ({ ...current, description: event.target.value }))} placeholder="e.g. Chest x-ray, PA view" />
+            <input className={inputStyle} maxLength={255} value={form.description} onChange={event => setForm(current => ({ ...current, description: textOnly(event.target.value) }))} placeholder="e.g. Chest x-ray, PA view" />
           </label>
         </div>
         <div className="flex justify-end">

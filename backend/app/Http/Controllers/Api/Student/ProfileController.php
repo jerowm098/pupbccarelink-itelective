@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\AvatarStore;
 use App\Support\ClinicSettings;
 use App\Support\RegistrationAcademics;
+use App\Support\TextRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -80,6 +81,7 @@ class ProfileController extends Controller
             'year.in' => 'Please select a valid year level for your academic program.',
             'section.in' => 'Please select a valid section for your academic program and year level.',
         ]);
+        TextRules::check($data, ['address' => TextRules::TEXT], $user->profile);
 
         $mobile = self::canonicalPhone($data['mobile_number'] ?? ($user->profile?->mobile_number ?? $user->mobile_number));
         $guardian = array_key_exists('guardian_contact', $data) ? $data['guardian_contact'] : $user->profile?->guardian_contact;

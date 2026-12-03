@@ -908,38 +908,6 @@ const ConsultationVisit = ({ visit, onBack, onDone = onBack, doneLabel = 'Back t
                       </table>
                     </div>
                   </section>
-
-                  {prescribed.length > 0 && (
-                    <section aria-labelledby="inventory-title">
-                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <h3 id="inventory-title" className="font-bold text-gray-900 dark:text-white">Medicine Inventory <span className="text-sm font-normal text-gray-600 dark:text-gray-300">(deducted on save)</span></h3>
-                        <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${allInStock
-                          ? 'border-green-200 bg-green-50 text-green-800 dark:border-green-800/30 dark:bg-green-900/20 dark:text-green-400'
-                          : 'border-red-200 bg-red-50 text-red-800 dark:border-red-800/30 dark:bg-red-900/20 dark:text-red-400'}`}>
-                          {allInStock ? <CheckCircle className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}{allInStock ? 'Sufficient stock' : 'Insufficient stock'}
-                        </span>
-                      </div>
-                      <div className="overflow-x-auto rounded-[10px] border border-gray-100 dark:border-gray-700">
-                        <table className="w-full text-left text-sm">
-                          <thead className="bg-gray-50 text-xs font-medium text-gray-600 dark:bg-gray-900/50 dark:text-gray-300">
-                            <tr>{['Medicine', 'In Stock', 'Needed', 'Unit', 'Status'].map(h => <th key={h} scope="col" className="whitespace-nowrap px-4 py-2.5">{h}</th>)}</tr>
-                          </thead>
-                          <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                            {stockRows.map(row => (
-                              <tr key={row.id}>
-                                <td className="px-4 py-2.5 font-medium text-gray-900 dark:text-white">{row.name}</td>
-                                <td className="px-4 py-2.5 tabular-nums text-gray-700 dark:text-gray-300">{row.stock ?? '…'}</td>
-                                <td className="px-4 py-2.5 tabular-nums text-gray-700 dark:text-gray-300">{row.needed}</td>
-                                <td className="px-4 py-2.5 text-gray-700 dark:text-gray-300">{row.unit || '—'}</td>
-                                <td className="px-4 py-2.5">{row.enough === null ? <span className="text-xs text-gray-600">Checking…</span>
-                                  : row.enough ? <CheckCircle className="h-4 w-4 text-green-700" aria-label="Enough stock" /> : <XCircle className="h-4 w-4 text-red-700" aria-label="Not enough stock" />}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </section>
-                  )}
                 </>)}
 
                 {mode === 'prescription' && (

@@ -101,10 +101,10 @@ class ClinicHistory
                         ? $item->general_remarks
                         : $item->nursing_assessment;
                 }
+                $record['nursing_interventions'] = $item->nursing_interventions;
                 if (!$studentView) {
                     // The nurse's own clinical notes: shown to nurses, never to the student.
                     $record['history_present_illness'] = $item->history_present_illness;
-                    $record['nursing_interventions'] = $item->nursing_interventions;
                     $record['treatment_plan'] = $item->treatment_plan;
                     $record['sync_version'] = $item->sync_version;
                     $record['archived_at'] = $item->deleted_at;

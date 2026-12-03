@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 class CourseManagementController extends Controller
 {
     private const FORMAT_MESSAGES = [
-        'code.regex' => 'Course abbreviation can only contain letters, numbers and hyphens (no spaces).',
+        'code.regex' => 'Course abbreviation can only contain letters and hyphens (no numbers, spaces or symbols).',
         'name.regex' => 'Course name can only contain letters and basic punctuation.',
         'section_code.regex' => 'Section code can only contain letters, numbers and hyphens, like 1-1.',
     ];
@@ -55,14 +55,14 @@ class CourseManagementController extends Controller
 
     public function storeCourse(Request $request)
     {
-        $data = $request->validate(['code' => ['required', 'string', 'max:50', 'unique:courses,code', 'regex:/^[\pL\d-]+$/u'], 'name' => ['required', 'string', 'max:150', 'regex:/^[\pL\s.,\'\-\/&]+$/u'], 'is_active' => 'sometimes|boolean'], self::FORMAT_MESSAGES);
+        $data = $request->validate(['code' => ['required', 'string', 'max:50', 'unique:courses,code', 'regex:/^[\pL-]+$/u'], 'name' => ['required', 'string', 'max:150', 'regex:/^[\pL\s.,\'\-\/&]+$/u'], 'is_active' => 'sometimes|boolean'], self::FORMAT_MESSAGES);
         return response()->json(['success' => true, 'data' => Course::create($data)->fresh()], 201);
     }
 
     public function updateCourse(Request $request, $id)
     {
         $course = Course::findOrFail($id);
-        $data = $request->validate(['code' => ['sometimes', 'string', 'max:50', 'unique:courses,code,' . $course->id, 'regex:/^[\pL\d-]+$/u'], 'name' => ['sometimes', 'string', 'max:150', 'regex:/^[\pL\s.,\'\-\/&]+$/u'], 'is_active' => 'sometimes|boolean'], self::FORMAT_MESSAGES);
+        $data = $request->validate(['code' => ['sometimes', 'string', 'max:50', 'unique:courses,code,' . $course->id, 'regex:/^[\pL-]+$/u'], 'name' => ['sometimes', 'string', 'max:150', 'regex:/^[\pL\s.,\'\-\/&]+$/u'], 'is_active' => 'sometimes|boolean'], self::FORMAT_MESSAGES);
         return DB::transaction(function () use ($course, $data) {
             $oldCode = $course->code;
             $course->update($data);

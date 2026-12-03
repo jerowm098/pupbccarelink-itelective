@@ -3,7 +3,7 @@ import { AlertTriangle, ClipboardList, Loader2, PackagePlus, Trash2, X } from 'l
 import api from '../../../services/api';
 import { Modal } from '../Students/StudentDetailsModal';
 import { focus } from '../Students/directoryOptions';
-import { formatStudentId } from '../../../utils/inputFilters';
+import { formatStudentId, textOnly } from '../../../utils/inputFilters';
 
 /*
  * The popups for the other things a nurse does to a medicine: Restock (add stock, optionally as a batch
@@ -64,17 +64,17 @@ export function RestockModal({ medicine, timeGuardOff, onClose, onDone }) {
       <div className="space-y-4 px-5 pb-5 pt-3 sm:px-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <label><Label required>Quantity to add</Label><input className={field} inputMode="numeric" value={quantity} onChange={event => { if (isWhole(event.target.value)) setQuantity(event.target.value); }} required /></label>
-          <label><Label>Reference <span className="font-normal text-gray-400">(Optional)</span></Label><input className={field} value={batch.reference} onChange={event => setBatch({ ...batch, reference: event.target.value })} placeholder="e.g. Supplier Delivery #SD-2026-1015" maxLength={150} /></label>
+          <label><Label>Reference <span className="font-normal text-gray-400">(Optional)</span></Label><input className={field} value={batch.reference} onChange={event => setBatch({ ...batch, reference: textOnly(event.target.value) })} placeholder="e.g. Supplier Delivery #SD-2026-1015" maxLength={150} /></label>
         </div>
         <label className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-gray-200 p-3 dark:border-gray-600">
           <input type="checkbox" className="mt-1 h-4 w-4 cursor-pointer accent-maroon-800" checked={byBatch} onChange={event => setByBatch(event.target.checked)} />
           <span><span className="block text-sm font-semibold">Track this stock by batch</span><span className="block text-xs text-gray-600 dark:text-gray-300">Record the lot number and expiry date. Stock that expires first is used first.</span></span>
         </label>
         {byBatch && <div className="grid gap-4 sm:grid-cols-2">
-          <label className="sm:col-span-2"><Label required>Lot / batch number</Label><input className={field} value={batch.lot_number} onChange={event => setBatch({ ...batch, lot_number: event.target.value })} maxLength={100} required /></label>
+          <label className="sm:col-span-2"><Label required>Lot / batch number</Label><input className={field} value={batch.lot_number} onChange={event => setBatch({ ...batch, lot_number: textOnly(event.target.value) })} maxLength={100} required /></label>
           <label><Label>Expiry date</Label><input className={field} type="date" min={timeGuardOff ? undefined : today} value={batch.expiry_date} onChange={event => setBatch({ ...batch, expiry_date: event.target.value })} /></label>
           <label><Label>Received date</Label><input className={field} type="date" value={batch.received_at} onChange={event => setBatch({ ...batch, received_at: event.target.value })} /></label>
-          <label className="sm:col-span-2"><Label>Supplier <span className="font-normal text-gray-400">(Optional)</span></Label><input className={field} value={batch.supplier} onChange={event => setBatch({ ...batch, supplier: event.target.value })} maxLength={150} /></label>
+          <label className="sm:col-span-2"><Label>Supplier <span className="font-normal text-gray-400">(Optional)</span></Label><input className={field} value={batch.supplier} onChange={event => setBatch({ ...batch, supplier: textOnly(event.target.value) })} maxLength={150} /></label>
         </div>}
         {error && <p role="alert" className="rounded-[10px] bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">{error}</p>}
       </div>
@@ -123,7 +123,7 @@ export function MovementModal({ medicine, onClose, onDone }) {
           <label><Label required>Quantity</Label><input className={field} inputMode="numeric" value={form.quantity} onChange={event => { if (isWhole(event.target.value)) setForm({ ...form, quantity: event.target.value }); }} required /></label>
         </div>
         {dispensing && <label className="block"><Label required>Student ID</Label><input className={field} value={form.student_id} onChange={event => { setForm({ ...form, student_id: formatStudentId(event.target.value) }); setError(''); }} placeholder="2023-00000-BN-0" required /></label>}
-        <label className="block"><Label required>Reason</Label><textarea className={`${field} h-auto resize-none py-2.5`} rows={3} maxLength={500} value={form.reason} onChange={event => setForm({ ...form, reason: event.target.value })} placeholder="e.g. Damaged stock" required /></label>
+        <label className="block"><Label required>Reason</Label><textarea className={`${field} h-auto resize-none py-2.5`} rows={3} maxLength={500} value={form.reason} onChange={event => setForm({ ...form, reason: textOnly(event.target.value) })} placeholder="e.g. Damaged stock" required /></label>
         {error && <p role="alert" className="rounded-[10px] bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">{error}</p>}
       </div>
       <Footer>

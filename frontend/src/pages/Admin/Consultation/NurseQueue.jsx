@@ -304,7 +304,7 @@ const NurseQueue = () => {
           aria-label="Clinic queue"
           icon={ListOrdered}
           title={<>Queue list<CountChip>{queueRows.length}</CountChip></>}
-          description={`${new Date(now).toLocaleDateString('en-US', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} · Priority students are called first. A called student has ${formatDuration(callTimeout)} to arrive, otherwise their visit is closed${autoQueue ? ', and the next student is called automatically' : ''}.`}
+          description={`${new Date(now).toLocaleDateString('en-US', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} · Priority students are called first.`}
           actions={<div className="flex items-center gap-2">
             {/* Auto call next: on = the next student is called by itself whenever the desk is free (this page open). Off by default. */}
             {!autoQueue && (

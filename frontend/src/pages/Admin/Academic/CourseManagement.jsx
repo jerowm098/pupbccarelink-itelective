@@ -6,6 +6,7 @@ import NursePageTitle from '../../../components/NursePageTitle';
 import NurseListCard, { CountChip } from '../../../components/NurseListCard';
 import { Pagination } from '../Students/StudentDirectory';
 import { inputStyle, primary, secondary, focus } from '../Students/directoryOptions';
+import { searchOnly } from '../../../utils/inputFilters';
 import AcademicFormModal, { AcademicDeleteModal } from './AcademicFormModal';
 import useNurseSync from '../../../hooks/useNurseSync';
 import { periodLabel, academicNames } from './academicOptions';
@@ -283,7 +284,7 @@ export default function CourseManagement() {
                     type="text"
                     role="searchbox"
                     value={search}
-                    onChange={event => { setSearch(event.target.value); setPage(1); }}
+                    onChange={event => { setSearch(searchOnly(event.target.value)); setPage(1); }}
                     placeholder={tab === 'course' ? 'Search program abbreviation or name…' : tab === 'section' ? 'Search program or section…' : 'Search academic year or semester…'}
                     className={`${inputStyle} h-10 pl-10 pr-10`}
                   />

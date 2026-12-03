@@ -34,6 +34,28 @@ export const bloodPressureOnly = (value) => {
 // Codes such as BSIT, BSED-English or 1-1: letters, digits and hyphens, no spaces.
 export const codeOnly = (value) => String(value ?? '').replace(/[^\p{L}\d-]/gu, '');
 
+// Free text such as notes and reasons: letters, digits, spaces, new lines and everyday punctuation (also emails and links).
+export const textOnly = (value) => String(value ?? '').replace(/[^\p{L}\d\s.,'"\-/&():;!?%#+°@_=×’“”–—½¼¾]/gu, '');
+
+// Search boxes: letters, digits, spaces and - ' . , @ _ + ( ) /
+export const searchOnly = (value) => String(value ?? '').replace(/[^\p{L}\d\s\-'.,@_+()/]/gu, '');
+
+// Health profile answers that take free text (HealthProfile.jsx and the student Overview editors).
+export const HEALTH_TEXT_FIELDS = ['other_medical_history', 'medications', 'hospitalization_diagnosis', 'surgery_diagnosis', 'covid_diagnosis',
+  'tobacco_amount', 'tobacco_duration', 'other_substance_use', 'disability_details'];
+
+// Runs `filter` only on what was just typed or pasted, so characters already saved are never removed.
+export const filterTyped = (previous, next, filter) => {
+  const before = String(previous ?? '');
+  const after = String(next ?? '');
+  let start = 0;
+  while (start < before.length && start < after.length && before[start] === after[start]) start += 1;
+  let end = 0;
+  while (end < before.length - start && end < after.length - start
+    && before[before.length - 1 - end] === after[after.length - 1 - end]) end += 1;
+  return after.slice(0, start) + filter(after.slice(start, after.length - end)) + after.slice(after.length - end);
+};
+
 // Student ID as YYYY-NNNNN-BN-D, built as it is typed (same as the registration form).
 export const STUDENT_ID_MIN_YEAR = 2000;
 

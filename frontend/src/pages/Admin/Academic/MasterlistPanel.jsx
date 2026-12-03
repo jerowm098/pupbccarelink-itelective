@@ -5,7 +5,7 @@ import NurseListCard, { CountChip } from '../../../components/NurseListCard';
 import NursePageSkeleton from '../../../components/NursePageSkeleton';
 import { NurseToast } from '../../../components/NurseFeedback';
 import useNurseSync from '../../../hooks/useNurseSync';
-import { formatStudentId } from '../../../utils/inputFilters';
+import { codeOnly, filterTyped, formatStudentId, nameOnly, searchOnly } from '../../../utils/inputFilters';
 import { Pagination } from '../Students/StudentDirectory';
 import { inputStyle, primary, secondary, focus } from '../Students/directoryOptions';
 import { ModalShell, cancelButton } from './AcademicFormModal';
@@ -165,7 +165,8 @@ export default function MasterlistPanel() {
   };
 
   const changeEdit = (key, value) => {
-    setEditing(previous => previous && { ...previous, [key]: key === 'student_id' ? formatStudentId(value) : value });
+    const filter = { last_name: nameOnly, first_name: nameOnly, section: codeOnly }[key];
+    setEditing(previous => previous && { ...previous, [key]: key === 'student_id' ? formatStudentId(value) : filter ? filterTyped(previous[key], value, filter) : value });
     setEditErrors(previous => (previous[key] ? { ...previous, [key]: null } : previous));
     setEditError('');
   };
@@ -297,7 +298,7 @@ export default function MasterlistPanel() {
           <Select label="Academic period" value={periodId} onChange={value => { setPeriodId(value); setPage(1); }}>
             {periods.map(item => <option key={item.id} value={item.id}>{periodLabel(item)}{item.is_active ? ' (active)' : ''}</option>)}
           </Select>
-          <label className="relative block min-w-0"><span className="sr-only">Search the masterlist</span><Search size={17} className="absolute left-3 top-3.5 text-gray-400" aria-hidden="true" /><input type="search" value={filters.q} onChange={event => changeFilter('q', event.target.value)} placeholder="Search name or Student ID…" className={`${inputStyle} min-h-11 pl-10 pr-10`} />{filters.q && <button type="button" onClick={() => changeFilter('q', '')} aria-label="Clear search" className={`absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-[10px] text-gray-500 dark:text-gray-300 ${focus}`}><X size={16} /></button>}</label>
+          <label className="relative block min-w-0"><span className="sr-only">Search the masterlist</span><Search size={17} className="absolute left-3 top-3.5 text-gray-400" aria-hidden="true" /><input type="search" value={filters.q} onChange={event => changeFilter('q', searchOnly(event.target.value))} placeholder="Search name or Student ID…" className={`${inputStyle} min-h-11 pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden`} />{filters.q && <button type="button" onClick={() => changeFilter('q', '')} aria-label="Clear search" className={`absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-[10px] text-gray-500 dark:text-gray-300 ${focus}`}><X size={16} /></button>}</label>
           <Select label="Filter by course" value={filters.course_id} onChange={value => changeFilter('course_id', value)}>
             <option value="">All courses</option>
             {(list?.courses || []).map(item => <option key={item.course_id} value={item.course_id}>{item.course_code} ({item.total})</option>)}
