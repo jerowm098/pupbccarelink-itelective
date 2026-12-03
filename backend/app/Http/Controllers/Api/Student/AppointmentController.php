@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\AppointmentExpiry;
 use App\Services\ClinicQueue;
 use App\Services\StudentAppointmentMail;
+use App\Support\TextRules;
 use App\Support\TimeGuard;
 use Carbon\Carbon;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -187,6 +188,7 @@ class AppointmentController extends Controller
                 'concern' =>
                     'required|string|max:1000',
             ], ['concern.required' => 'Please give a short reason for this appointment.']);
+            TextRules::check($validated, ['concern' => TextRules::TEXT]);
 
             $date = $validated['appointment_date'];
             $time = $validated['time_slot'];
@@ -364,6 +366,7 @@ class AppointmentController extends Controller
                         ->findOrFail(
                             $id
                         );
+                TextRules::check($validated, ['concern' => TextRules::TEXT], $appointment);
 
                 if (
                     $appointment->status !==

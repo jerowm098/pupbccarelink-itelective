@@ -3,6 +3,7 @@ import { Link2, Search, X } from 'lucide-react';
 import api from '../../../services/api';
 import { CountChip } from '../../../components/NurseListCard';
 import { inputStyle } from '../Students/directoryOptions';
+import { searchOnly } from '../../../utils/inputFilters';
 import { fieldLabel } from './BatchFieldsForm';
 
 /*
@@ -81,7 +82,7 @@ export default function BatchStudentList({ text, linked, students, error, onText
               id="batch-student-search"
               type="search"
               value={query}
-              onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+              onChange={(e) => { setQuery(searchOnly(e.target.value)); setOpen(true); }}
               onFocus={() => setOpen(true)}
               onBlur={() => setTimeout(() => setOpen(false), 150)}
               onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); if (e.key === 'Enter' && results[0]) { e.preventDefault(); pick(results[0]); } }}

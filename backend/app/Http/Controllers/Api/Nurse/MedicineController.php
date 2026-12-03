@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Nurse;
 
 use App\Http\Controllers\Controller;
 use App\Support\DatabaseSearch;
+use App\Support\TextRules;
 use App\Support\TimeGuard;
 use App\Models\Medicine;
 use App\Models\MedicineBatch;
@@ -196,6 +197,7 @@ class MedicineController extends Controller
             'expiry_date' => TimeGuard::nursePortalBypassed() ? 'nullable|date' : 'nullable|date|after_or_equal:today',
             'description' => 'nullable|string|max:200',
         ]);
+        TextRules::check($request->all(), array_fill_keys(['name', 'generic_name', 'manufacturer', 'dosage', 'description'], TextRules::TEXT));
 
         $this->ensureUniqueName($validated['name']);
 
@@ -292,6 +294,7 @@ class MedicineController extends Controller
             'supplier' => 'nullable|string|max:150',
             'reference' => 'nullable|string|max:150',
         ]);
+        TextRules::check($data, array_fill_keys(['lot_number', 'supplier', 'reference'], TextRules::TEXT));
 
         return DB::transaction(function () use ($data, $id) {
             $medicine = Medicine::lockForUpdate()->findOrFail($id);
@@ -499,6 +502,7 @@ class MedicineController extends Controller
             'expiry_date' => TimeGuard::nursePortalBypassed() ? 'nullable|date' : 'nullable|date|after_or_equal:today',
             'description' => 'nullable|string|max:200',
         ]);
+        TextRules::check($data, array_fill_keys(['name', 'generic_name', 'manufacturer', 'dosage', 'description'], TextRules::TEXT), $medicine);
 
         if (isset($data['name'])) {
             $this->ensureUniqueName($data['name'], $medicine->id);
@@ -533,6 +537,7 @@ class MedicineController extends Controller
             // Shown as the Reference / Reason of the restock line in the stock history (e.g. a delivery number).
             'reason' => 'nullable|string|max:500',
         ]);
+        TextRules::check($request->only('reason'), ['reason' => TextRules::TEXT]);
 
         $medicine = DB::transaction(function () use ($request, $id) {
             $medicine = Medicine::lockForUpdate()->findOrFail($id);

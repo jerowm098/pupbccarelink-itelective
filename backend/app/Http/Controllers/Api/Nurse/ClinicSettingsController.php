@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class ClinicSettingsController extends Controller
 {
@@ -109,6 +110,26 @@ class ClinicSettingsController extends Controller
         ]);
     }
 
+    // A nurse name (case-insensitive, trimmed) or a license number belongs to one profile only.
+    // On edit only a changed value is checked, so profiles that are already duplicates can still be saved.
+    private function rejectDuplicateStaff(array $data, ?ClinicStaffProfile $profile = null): void
+    {
+        $errors = [];
+        $name = mb_strtolower(trim($data['full_name']));
+        if ((!$profile || $name !== mb_strtolower(trim((string) $profile->full_name)))
+            && ClinicStaffProfile::whereRaw('LOWER(TRIM(full_name)) = ?', [$name])->exists()) {
+            $errors['full_name'] = 'A nurse with this name already exists.';
+        }
+        $license = trim((string) ($data['license_number'] ?? ''));
+        if ($license !== '' && (!$profile || $license !== trim((string) $profile->license_number))
+            && ClinicStaffProfile::whereRaw('TRIM(license_number) = ?', [$license])->exists()) {
+            $errors['license_number'] = 'A nurse with this license number already exists.';
+        }
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
     public function staffStore(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -122,6 +143,7 @@ class ClinicSettingsController extends Controller
             'full_name.required' => 'Nurse name is required.',
             'full_name.regex' => 'Name may contain letters, spaces, apostrophes, periods, and hyphens only.',
         ]);
+        $this->rejectDuplicateStaff($data);
 
         $profile = DB::transaction(function () use ($data) {
             $hasAny = ClinicStaffProfile::query()->exists();
@@ -167,6 +189,7 @@ class ClinicSettingsController extends Controller
             'full_name.required' => 'Nurse name is required.',
             'full_name.regex' => 'Name may contain letters, spaces, apostrophes, periods, and hyphens only.',
         ]);
+        $this->rejectDuplicateStaff($data, $profile);
 
         DB::transaction(function () use ($profile, $data) {
             if (!empty($data['is_on_duty'])) {

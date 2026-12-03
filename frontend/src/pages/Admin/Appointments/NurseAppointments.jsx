@@ -11,6 +11,7 @@ import { useNurseTimeGuardBypass } from '../../../services/devTools';
 import NursePageTitle from '../../../components/NursePageTitle';
 import { Pagination } from '../Students/StudentDirectory';
 import { NurseToast } from '../../../components/NurseFeedback';
+import { searchOnly, textOnly } from '../../../utils/inputFilters';
 
 // Same services students can book on their Appointments page.
 const SERVICES = ['Consultation', 'Medical Certificate', 'Medical Clearance', 'Follow-up Checkup', 'Vaccination', 'Other'];
@@ -475,7 +476,7 @@ const NurseAppointments = () => {
               aria-label="Search appointments"
               className={`${fieldClass} pl-10 pr-4`}
               value={search}
-              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              onChange={(e) => { setSearch(searchOnly(e.target.value)); setPage(1); }}
               placeholder="Search student name or student number..."
             />
           </div>
@@ -779,7 +780,7 @@ const NurseAppointments = () => {
 
               <textarea
                 value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
+                onChange={(e) => setRejectReason(textOnly(e.target.value))}
                 placeholder="Enter reason for declining..."
                 rows={3}
                 className="w-full mt-4 border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-[10px] px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 resize-none"
@@ -931,7 +932,7 @@ const NurseAppointments = () => {
               <p className="text-sm text-gray-500 dark:text-gray-400 text-center mt-1">Please provide a cancellation reason.</p>
               <textarea
                 value={cancelReason}
-                onChange={e => setCancelReason(e.target.value)}
+                onChange={e => setCancelReason(textOnly(e.target.value))}
                 placeholder="Enter reason for cancellation..."
                 rows={3}
                 className="w-full mt-4 border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-[10px] px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-gray-500/20 resize-none"

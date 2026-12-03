@@ -5,6 +5,7 @@ import useNurseSync from '../../../hooks/useNurseSync';
 import useDebouncedValue from '../../../hooks/useDebouncedValue';
 import { Pagination } from '../Students/StudentDirectory';
 import { focus } from '../Students/directoryOptions';
+import { searchOnly } from '../../../utils/inputFilters';
 import DeleteFacultyModal from './DeleteFacultyModal';
 import FacultyFormModal from './FacultyFormModal';
 import { STATUSES, avatarColor, initials } from './facultyOptions';
@@ -73,7 +74,7 @@ export default function FacultyDirectory({ onView, onChanged, onNotify }) {
     <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center lg:p-5">
       <div className="relative min-w-0 flex-1">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
-        <input type="search" aria-label="Search faculty" className={`${control} pl-10 pr-10`} value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} placeholder="Search faculty by name or email" />
+        <input type="search" aria-label="Search faculty" className={`${control} pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden`} value={search} onChange={event => { setSearch(searchOnly(event.target.value)); setPage(1); }} placeholder="Search faculty by name or email" />
         {search && <button type="button" onClick={() => { setSearch(''); setPage(1); }} aria-label="Clear search" className={`absolute right-2 top-1/2 -translate-y-1/2 rounded p-1.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 ${focus}`}><X className="h-4 w-4" /></button>}
       </div>
       <button type="button" onClick={() => setDialog({ kind: 'form', member: null })}

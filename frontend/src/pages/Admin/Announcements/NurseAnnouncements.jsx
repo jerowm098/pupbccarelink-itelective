@@ -8,6 +8,7 @@ import { ModalShell, cancelButton } from '../Academic/AcademicFormModal';
 import { focus } from '../Students/directoryOptions';
 import useNurseSync from '../../../hooks/useNurseSync';
 import { NurseToast } from '../../../components/NurseFeedback';
+import { filterTyped, searchOnly, textOnly } from '../../../utils/inputFilters';
 
 const CATEGORIES = ['General', 'Clinic Advisory', 'Health Advisory', 'School Events', 'Emergency'];
 
@@ -181,7 +182,7 @@ const NurseAnnouncements = () => {
                 type="search"
                 className="h-10 w-full rounded-[10px] border border-gray-200 bg-white pl-10 pr-4 text-sm text-gray-900 focus:border-maroon-500 focus:outline-none focus:ring-2 focus:ring-maroon-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => setSearch(searchOnly(e.target.value))}
                 placeholder="Search announcements by title, content, or category..."
                 aria-label="Search announcements"
               />
@@ -267,7 +268,7 @@ const NurseAnnouncements = () => {
               <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_220px]">
                 <div>
                   <label htmlFor="ann-title" className={labelClass}>Title *</label>
-                  <input id="ann-title" className={inputClass} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Clinic Schedule Advisory" autoFocus required />
+                  <input id="ann-title" className={inputClass} value={form.title} onChange={(e) => setForm({ ...form, title: filterTyped(form.title, e.target.value, textOnly) })} placeholder="e.g. Clinic Schedule Advisory" autoFocus required />
                 </div>
                 <div>
                   <label htmlFor="ann-category" className={labelClass}>Category</label>
@@ -281,7 +282,7 @@ const NurseAnnouncements = () => {
               </div>
               <div>
                 <label htmlFor="ann-content" className={labelClass}>Content *</label>
-                <textarea id="ann-content" className={inputClass} rows={5} value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} placeholder="Write the full announcement details..." required />
+                <textarea id="ann-content" className={inputClass} rows={5} value={form.content} onChange={(e) => setForm({ ...form, content: filterTyped(form.content, e.target.value, textOnly) })} placeholder="Write the full announcement details..." required />
               </div>
             </div>
             <footer className="flex justify-end gap-2 border-t border-gray-100 px-5 py-4 dark:border-gray-700 sm:px-6">
