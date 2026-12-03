@@ -15,6 +15,7 @@ class ClinicHistory
                     'id' => $item->id, 'record_type' => 'consultation', 'occurred_at' => $item->created_at,
                     'status' => 'completed', 'chief_complaint' => $item->chief_complaint,
                     'vital_signs' => $item->vital_signs, 'general_remarks' => $item->general_remarks,
+                    'nursing_assessment' => $item->nursing_assessment,
                     'medical_certificate' => $item->medical_certificate, 'medical_certificate_ref' => $item->medical_certificate_ref,
                     'liability_form' => $item->liability_form, 'liability_activity' => $item->liability_activity,
                     'ojt_certificate' => $item->ojt_certificate, 'ojt_certificate_ref' => $item->ojt_certificate_ref, 'ojt_company' => $item->ojt_company,
@@ -28,7 +29,6 @@ class ClinicHistory
                 if (!$studentView) {
                     // The nurse's own clinical notes: shown to nurses, never to the student.
                     $record['history_present_illness'] = $item->history_present_illness;
-                    $record['nursing_assessment'] = $item->nursing_assessment;
                     $record['nursing_interventions'] = $item->nursing_interventions;
                     $record['treatment_plan'] = $item->treatment_plan;
                     $record['student'] = $item->user ? $this->studentData($item->user) : null;
