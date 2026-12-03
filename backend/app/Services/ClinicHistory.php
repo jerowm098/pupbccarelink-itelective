@@ -75,6 +75,7 @@ class ClinicHistory
                     'chief_complaint' => $item->chief_complaint,
                     'vital_signs' => $item->vital_signs,
                     'general_remarks' => $item->general_remarks,
+                    'nursing_assessment' => $item->nursing_assessment,
                     'diagnosis' => trim((string) $item->general_remarks) !== '' ? $item->general_remarks : $item->nursing_assessment,
                     'assessment' => $item->nursing_assessment ?: $item->general_remarks,
                     'medical_certificate' => $item->medical_certificate,
@@ -103,7 +104,6 @@ class ClinicHistory
                 if (!$studentView) {
                     // The nurse's own clinical notes: shown to nurses, never to the student.
                     $record['history_present_illness'] = $item->history_present_illness;
-                    $record['nursing_assessment'] = $item->nursing_assessment;
                     $record['nursing_interventions'] = $item->nursing_interventions;
                     $record['treatment_plan'] = $item->treatment_plan;
                     $record['sync_version'] = $item->sync_version;
