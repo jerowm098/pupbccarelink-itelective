@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\StudentAttachment;
 use App\Models\User;
+use App\Support\TextRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -50,6 +51,7 @@ class StudentAttachmentController extends Controller
             'category' => ['required', Rule::in(StudentAttachment::CATEGORIES)],
             'description' => 'nullable|string|max:255',
         ]);
+        TextRules::check($data, ['description' => TextRules::TEXT]);
 
         $file = $data['file'];
         if (in_array($file->getMimeType(), self::IMAGE_TYPES, true) && $file->getSize() > self::IMAGE_MAX_KB * 1024) {

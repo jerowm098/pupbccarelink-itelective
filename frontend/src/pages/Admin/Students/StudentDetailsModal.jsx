@@ -7,6 +7,7 @@ import { getUser } from '../../../services/session';
 import { openRecordDocument, studentDetails } from '../../Student/HealthRecords/recordDocuments';
 import { Avatar, StatusBadge } from './StudentDirectory';
 import { academic, fullName, focus, inputStyle, primary, secondary } from './directoryOptions';
+import { filterTyped, textOnly } from '../../../utils/inputFilters';
 
 // `contained`: a popup of fixed height, centered on the screen. The header, tabs and footer stay
 // put and only the body scrolls (see StudentDetailsModal), so the popup never grows past the screen.
@@ -182,7 +183,7 @@ function Health({ student, profile, onUpdated }) {
             <input
               type="text"
               value={customCondition}
-              onChange={e => setCustomCondition(e.target.value)}
+              onChange={e => setCustomCondition(textOnly(e.target.value))}
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCustomCondition(); } }}
               placeholder="Add another illness or condition..."
               className={inputStyle}
@@ -197,7 +198,7 @@ function Health({ student, profile, onUpdated }) {
             id="nurse-edit-medications"
             rows={3}
             value={medications}
-            onChange={e => setMedications(e.target.value)}
+            onChange={e => setMedications(filterTyped(medications, e.target.value, textOnly))}
             placeholder="List current medications or leave blank if none..."
             className={`${inputStyle} resize-y`}
           />
@@ -307,7 +308,7 @@ export function ArchiveStudentModal({ count = 1, reason, reasonError, onReasonCh
     <Modal title={isBulk ? `Archive ${label}` : 'Archive student'} onClose={close}>
       <form onSubmit={onSubmit} aria-busy={saving}>
         <header className="flex items-start justify-between border-b border-gray-200 p-5 dark:border-gray-700"><div><h2 className="text-lg font-semibold">{isBulk ? `Archive ${label}` : 'Archive Student'}</h2>{isBulk && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Selected active students will be archived while keeping all clinic records intact. Students with an upcoming appointment or active queue entry will be skipped automatically.</p>}</div><button type="button" disabled={saving} aria-label="Close archive student" onClick={close} className={`rounded-[10px] p-2 ${focus}`}><X size={20} /></button></header>
-        <div className="p-5"><label htmlFor="archive-reason" className="block text-sm font-medium">Reason <span className="text-red-600">*</span></label><textarea id="archive-reason" rows={3} value={reason} onChange={event => onReasonChange(event.target.value)} disabled={saving} placeholder={isBulk ? 'e.g. Graduated AY 2025–2026' : undefined} aria-invalid={Boolean(reasonError)} aria-describedby={reasonError ? 'archive-reason-error' : undefined} className={`${inputStyle} mt-1.5 resize-y`} />{reasonError && <p id="archive-reason-error" role="alert" className="mt-1 text-xs text-red-600">{reasonError}</p>}</div>
+        <div className="p-5"><label htmlFor="archive-reason" className="block text-sm font-medium">Reason <span className="text-red-600">*</span></label><textarea id="archive-reason" rows={3} value={reason} onChange={event => onReasonChange(textOnly(event.target.value))} disabled={saving} placeholder={isBulk ? 'e.g. Graduated AY 2025–2026' : undefined} aria-invalid={Boolean(reasonError)} aria-describedby={reasonError ? 'archive-reason-error' : undefined} className={`${inputStyle} mt-1.5 resize-y`} />{reasonError && <p id="archive-reason-error" role="alert" className="mt-1 text-xs text-red-600">{reasonError}</p>}</div>
         <footer className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/30"><button type="button" disabled={saving} onClick={close} className={secondary}>Cancel</button><button type="submit" disabled={saving} className={primary}>{saving ? 'Archiving…' : isBulk ? `Archive ${label}` : 'Archive Student'}</button></footer>
       </form>
     </Modal>
@@ -329,5 +330,5 @@ export function RestoreStudentModal({ count, onConfirm, onClose, saving }) {
   </div>;
 }
 export function EmergencyModal({ emergency, onChange, onSubmit, onClose, saving, error }) {
-  return <Modal title="Emergency encounter" onClose={() => { if (!saving) onClose(); }}><form onSubmit={onSubmit}><header className="flex items-start justify-between border-b border-gray-200 p-5 dark:border-gray-700"><div><h2 className="text-lg font-semibold">Add Emergency Encounter</h2><p className="mt-1 text-sm text-gray-500">Record the care provided to this student.</p></div><button type="button" disabled={saving} aria-label="Close emergency encounter" onClick={onClose} className={`rounded-[10px] p-2 ${focus}`}><X size={20} /></button></header><div className="space-y-4 p-5">{error && <p role="alert" className="rounded-[10px] bg-red-50 p-3 text-sm text-red-700">{error}</p>}<label className="block text-sm font-medium">Incident date and time <span className="text-red-600">*</span><input required type="datetime-local" value={emergency.incident_datetime} onChange={e => onChange('incident_datetime', e.target.value)} className={`${inputStyle} mt-1.5`} /></label><div className="grid gap-4 sm:grid-cols-2">{['reason', 'symptoms', 'assessment', 'intervention', 'disposition', 'notes'].map(field => <label key={field} className="block text-sm font-medium capitalize">{field}{field === 'reason' && <span className="text-red-600"> *</span>}<textarea rows={3} required={field === 'reason'} value={emergency[field]} onChange={e => onChange(field, e.target.value)} className={`${inputStyle} mt-1.5 resize-y`} /></label>)}</div></div><footer className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/30"><button type="button" disabled={saving} onClick={onClose} className={secondary}>Cancel</button><button disabled={saving} className={primary}>{saving ? 'Saving…' : 'Save Encounter'}</button></footer></form></Modal>;
+  return <Modal title="Emergency encounter" onClose={() => { if (!saving) onClose(); }}><form onSubmit={onSubmit}><header className="flex items-start justify-between border-b border-gray-200 p-5 dark:border-gray-700"><div><h2 className="text-lg font-semibold">Add Emergency Encounter</h2><p className="mt-1 text-sm text-gray-500">Record the care provided to this student.</p></div><button type="button" disabled={saving} aria-label="Close emergency encounter" onClick={onClose} className={`rounded-[10px] p-2 ${focus}`}><X size={20} /></button></header><div className="space-y-4 p-5">{error && <p role="alert" className="rounded-[10px] bg-red-50 p-3 text-sm text-red-700">{error}</p>}<label className="block text-sm font-medium">Incident date and time <span className="text-red-600">*</span><input required type="datetime-local" value={emergency.incident_datetime} onChange={e => onChange('incident_datetime', e.target.value)} className={`${inputStyle} mt-1.5`} /></label><div className="grid gap-4 sm:grid-cols-2">{['reason', 'symptoms', 'assessment', 'intervention', 'disposition', 'notes'].map(field => <label key={field} className="block text-sm font-medium capitalize">{field}{field === 'reason' && <span className="text-red-600"> *</span>}<textarea rows={3} required={field === 'reason'} value={emergency[field]} onChange={e => onChange(field, textOnly(e.target.value))} className={`${inputStyle} mt-1.5 resize-y`} /></label>)}</div></div><footer className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/30"><button type="button" disabled={saving} onClick={onClose} className={secondary}>Cancel</button><button disabled={saving} className={primary}>{saving ? 'Saving…' : 'Save Encounter'}</button></footer></form></Modal>;
 }

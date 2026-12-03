@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Nurse;
 use App\Http\Controllers\Controller;
 use App\Models\Announcement;
 use App\Support\DatabaseSearch;
+use App\Support\TextRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -50,6 +51,7 @@ class AnnouncementController extends Controller
             'content' => 'required|string',
             'category' => 'nullable|string|max:50',
         ]);
+        TextRules::check($request->only('title', 'content'), ['title' => TextRules::TEXT, 'content' => TextRules::TEXT]);
 
         $announcement = new Announcement();
         $announcement->title = $request->title;
@@ -76,7 +78,9 @@ class AnnouncementController extends Controller
     public function update(Request $request, $id)
     {
         $announcement = Announcement::findOrFail($id);
-        $announcement->update($request->validate(['title' => 'sometimes|required|string|max:255', 'content' => 'sometimes|required|string', 'category' => 'nullable|string|max:50', 'is_published' => 'sometimes|boolean']));
+        $data = $request->validate(['title' => 'sometimes|required|string|max:255', 'content' => 'sometimes|required|string', 'category' => 'nullable|string|max:50', 'is_published' => 'sometimes|boolean']);
+        TextRules::check($data, ['title' => TextRules::TEXT, 'content' => TextRules::TEXT], $announcement);
+        $announcement->update($data);
         $announcement->target_audience = 'students';
         $announcement->save();
         return response()->json(['success' => true, 'data' => $announcement->fresh(), 'message' => 'Announcement updated']);

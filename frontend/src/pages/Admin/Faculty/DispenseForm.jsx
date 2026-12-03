@@ -4,6 +4,7 @@ import api from '../../../services/api';
 import { Modal } from '../Students/StudentDetailsModal';
 import { focus } from '../Students/directoryOptions';
 import { isoDay, unitLabel } from '../Medicine/medicineOptions';
+import { textOnly } from '../../../utils/inputFilters';
 
 /*
  * Giving a medicine to a faculty member: who, which medicine (only ones in stock that have not expired),
@@ -84,7 +85,7 @@ export default function DispenseForm({ faculty = null, facultyOptions = [], onDo
     <div>
       <Label required>Quantity</Label>
       <div className="grid grid-cols-[minmax(0,1fr)_9rem] gap-3">
-        <input className={field} type="number" min="1" step="1" inputMode="numeric" aria-label="Quantity" value={quantity} onChange={event => { setQuantity(event.target.value); setError(''); }} required />
+        <input className={field} inputMode="numeric" aria-label="Quantity" value={quantity} onChange={event => { if (/^([1-9]\d*)?$/.test(event.target.value)) { setQuantity(event.target.value); setError(''); } }} required />
         <select className={field} aria-label="Unit" value={medicine?.unit || ''} disabled>
           <option value="">{medicine ? `${unitLabel(medicine.unit).toLowerCase()}(s)` : 'unit'}</option>
           {medicine && <option value={medicine.unit}>{`${unitLabel(medicine.unit).toLowerCase()}(s)`}</option>}
@@ -95,7 +96,7 @@ export default function DispenseForm({ faculty = null, facultyOptions = [], onDo
       </p>}
     </div>
     <label className="block"><Label required>Reason for Dispensing</Label>
-      <textarea className={`${field} h-auto resize-none py-2.5`} rows={3} maxLength={500} value={reason} onChange={event => setReason(event.target.value)} placeholder="e.g. Headache, fever, muscle pain..." required />
+      <textarea className={`${field} h-auto resize-none py-2.5`} rows={3} maxLength={500} value={reason} onChange={event => setReason(textOnly(event.target.value))} placeholder="e.g. Headache, fever, muscle pain..." required />
     </label>
     {error && <p role="alert" className="rounded-[10px] bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">{error}</p>}
     <div className="flex justify-end gap-3 pt-1">

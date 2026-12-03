@@ -7,7 +7,7 @@ import api from '../../../services/api';
 import { StudentToast } from '../../../components/StudentFeedback';
 import StudentLegalModal from '../../../components/StudentLegalModal';
 import { contactNameError, contactPhoneError, formatContactPhone, ownMobileContactError, signatureNameError } from '../../../utils/contactValidation';
-import { digitsOnly, nameOnly, wordsOnly } from '../../../utils/inputFilters';
+import { digitsOnly, filterTyped, HEALTH_TEXT_FIELDS, nameOnly, textOnly, wordsOnly } from '../../../utils/inputFilters';
 import PhilippineMobileInput from '../../../components/PhilippineMobileInput';
 
 const getManilaDateString = () => {
@@ -280,6 +280,9 @@ const HealthProfile = ({ onBack }) => {
     if (name === 'emergency_name' || name === 'consent_signature') formatted = nameOnly(value);
     if (name === 'occupation') formatted = wordsOnly(value);
     if (name === 'number_of_children' || name === 'age_first_pregnancy') formatted = digitsOnly(value, name === 'number_of_children' ? 2 : 3);
+    // Free-text answers: only what is newly typed is filtered, so saved text stays as it is.
+    if (name === 'allergy_details') formatted = filterTyped(form[name], value, wordsOnly);
+    if (HEALTH_TEXT_FIELDS.includes(name)) formatted = filterTyped(form[name], value, textOnly);
 
     setForm({ ...form, [name]: formatted });
     if (errors[name]) setErrors({ ...errors, [name]: '' });

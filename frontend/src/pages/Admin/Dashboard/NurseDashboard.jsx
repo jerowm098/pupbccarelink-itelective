@@ -139,10 +139,10 @@ const NurseDashboard = () => {
   };
 
   const summaryCards = [
-    { icon: Calendar, title: "Today's Appointments", value: stats.todayAppointments, sub: `${stats.confirmedAppointments} approved`, color: 'bg-maroon-50 dark:bg-maroon-900/30', iconColor: 'text-maroon-700 dark:text-maroon-300' },
-    { icon: Users, title: 'Total Students', value: stats.totalStudents, sub: 'Registered students', color: 'bg-maroon-50 dark:bg-maroon-900/30', iconColor: 'text-maroon-700 dark:text-maroon-300' },
-    { icon: Clock, title: 'Pending Approvals', value: stats.pendingApprovals, sub: 'Needs attention', color: 'bg-maroon-50 dark:bg-maroon-900/30', iconColor: 'text-maroon-700 dark:text-maroon-300' },
-    { icon: ClipboardList, title: 'Consultations', value: stats.todayConsultations, sub: `${stats.completedConsultations} completed today`, color: 'bg-maroon-50 dark:bg-maroon-900/30', iconColor: 'text-maroon-700 dark:text-maroon-300' },
+    { icon: Calendar, title: "Today's Appointments", value: stats.todayAppointments, color: 'bg-maroon-50 dark:bg-maroon-900/30', iconColor: 'text-maroon-700 dark:text-maroon-300' },
+    { icon: Users, title: 'Total Students', value: stats.totalStudents, color: 'bg-maroon-50 dark:bg-maroon-900/30', iconColor: 'text-maroon-700 dark:text-maroon-300' },
+    { icon: Clock, title: 'Pending Approvals', value: stats.pendingApprovals, color: 'bg-maroon-50 dark:bg-maroon-900/30', iconColor: 'text-maroon-700 dark:text-maroon-300' },
+    { icon: ClipboardList, title: "Today's Consultations", value: stats.todayConsultations, color: 'bg-maroon-50 dark:bg-maroon-900/30', iconColor: 'text-maroon-700 dark:text-maroon-300' },
   ];
 
 
@@ -165,7 +165,6 @@ const NurseDashboard = () => {
             <div className="min-w-0">
               <p className="truncate text-xs font-medium text-gray-500 dark:text-gray-400">{card.title}</p>
               <p className="mt-0.5 text-2xl font-semibold tabular-nums text-gray-900 dark:text-white">{card.value}</p>
-              <p className="truncate text-xs text-gray-400">{card.sub}</p>
             </div>
           </div>
         ))}

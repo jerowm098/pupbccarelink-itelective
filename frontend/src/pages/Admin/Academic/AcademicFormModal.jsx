@@ -52,9 +52,10 @@ const Select = ({ children, ...props }) => <div className="relative">
 </div>;
 
 // Add / edit popup for courses, sections and academic periods.
-// Codes take letters, digits and hyphens; years take 4 digits; a course name takes words only.
+// A program abbreviation takes letters and hyphens; a section code also digits; years take 4 digits; a course name takes words only.
 const filterAcademic = (type, name, value) => {
-  if (name === 'code' || name === 'section_code') return codeOnly(value);
+  if (name === 'code') return String(value ?? '').replace(/[^\p{L}-]/gu, '');
+  if (name === 'section_code') return codeOnly(value);
   if (name === 'academic_year_start' || name === 'academic_year_end') return digitsOnly(value, 4);
   if (name === 'name' && type === 'course') return wordsOnly(value);
   return value;

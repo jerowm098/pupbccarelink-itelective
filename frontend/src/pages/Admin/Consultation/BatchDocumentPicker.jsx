@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, FileText, Search } from 'lucide-react';
 import { inputStyle, focus } from '../Students/directoryOptions';
+import { searchOnly } from '../../../utils/inputFilters';
 
 /*
  * Batch Release wizard → step 1: the documents as cards, grouped by category. A search box appears once
@@ -26,7 +27,7 @@ export default function BatchDocumentPicker({ documents, value, onChoose }) {
       {documents.length >= SEARCH_FROM && (
         <div className="relative max-w-sm">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search documents" aria-label="Search documents" className={`${inputStyle} pl-9`} />
+          <input type="search" value={query} onChange={(e) => setQuery(searchOnly(e.target.value))} placeholder="Search documents" aria-label="Search documents" className={`${inputStyle} pl-9`} />
         </div>
       )}
 

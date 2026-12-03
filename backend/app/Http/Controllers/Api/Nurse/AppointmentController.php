@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Nurse;
 
 use App\Http\Controllers\Controller;
 use App\Support\DatabaseSearch;
+use App\Support\TextRules;
 use App\Models\Appointment;
 use App\Services\AppointmentEventNotification;
 use App\Models\AuditLog;
@@ -96,11 +97,13 @@ class AppointmentController extends Controller
     public function reject(Request $request, $id)
     {
         $request->validate(['reason' => 'required|string|max:500']);
+        TextRules::check($request->only('reason'), ['reason' => TextRules::TEXT]);
         return $this->decide($id, 'rejected', $request->reason);
     }
     public function cancel(Request $request, $id)
     {
         $data = $request->validate(['reason' => 'required|string|max:500']);
+        TextRules::check($data, ['reason' => TextRules::TEXT]);
 
         $result = DB::transaction(function () use ($id, $data) {
             \App\Services\ClinicQueue::lock();

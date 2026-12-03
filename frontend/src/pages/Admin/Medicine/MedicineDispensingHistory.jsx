@@ -4,6 +4,7 @@ import api from '../../../services/api';
 import useDebouncedValue from '../../../hooks/useDebouncedValue';
 import { Pagination } from '../Students/StudentDirectory';
 import { focus } from '../Students/directoryOptions';
+import { searchOnly } from '../../../utils/inputFilters';
 import { downloadFile, toCsv, toXlsx } from '../../../utils/tableExport';
 import { clinicDate } from '../../../utils/appointmentDate';
 
@@ -237,9 +238,9 @@ export default function MedicineDispensingHistory() {
             type="search"
             aria-label="Search dispensing history"
             value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            onChange={(e) => { setSearch(searchOnly(e.target.value)); setPage(1); }}
             placeholder="Search recipient, student ID, medicine, or reason..."
-            className={`${control} pl-9 pr-9`}
+            className={`${control} pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden`}
           />
           {search && (
             <button type="button" onClick={() => { setSearch(''); setPage(1); }} aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600">

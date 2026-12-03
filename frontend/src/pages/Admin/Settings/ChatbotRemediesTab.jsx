@@ -5,6 +5,7 @@ import {
 import api from '../../../services/api';
 import { ModalShell, cancelButton } from '../Academic/AcademicFormModal';
 import { focus } from '../Students/directoryOptions';
+import { searchOnly } from '../../../utils/inputFilters';
 
 const EMPTY_FORM = {
   name: '',
@@ -167,7 +168,7 @@ export default function ChatbotRemediesTab({ showToast }) {
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => setSearch(searchOnly(e.target.value))}
             placeholder="Search symptom or keyword..."
             className={`${inputCls} pl-9`}
           />
