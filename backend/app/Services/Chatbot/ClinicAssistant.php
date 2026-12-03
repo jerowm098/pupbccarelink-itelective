@@ -150,16 +150,13 @@ class ClinicAssistant
             }
         };
 
-        // Keep one slot at the end for the recycled chip.
-        $reserved = $limit > 1 ? 1 : 0;
-
-        $add($fresh, $limit - $reserved);
-        $add($pool, $limit - $reserved);
-        $add($recyclable, $limit);
-
-        // Close any remaining gap (for example when there was nothing to reuse).
+        // Prefer all 3 fresh on-topic suggestions from the model first so the
+        // chips always stay directly focused on the current conversation.
+        // Only fall back to the curated pool or previously skipped chips when
+        // the model sent fewer than $limit fresh suggestions.
         $add($fresh, $limit);
         $add($pool, $limit);
+        $add($recyclable, $limit);
 
         return $result;
     }
@@ -702,7 +699,7 @@ class ClinicAssistant
     {
         $lines = [];
         $lines[] = 'BEGIN PREVIOUS FOLLOW-UP QUESTIONS';
-        $lines[] = 'These follow-up questions were already shown to this student. Avoid them in your first two suggestions; the third suggestion should reuse one the student has not already asked about, if any.';
+        $lines[] = 'These follow-up questions were already shown to this student. Do not repeat them; generate three fresh suggestions strictly about the current topic.';
         $lines[] = '';
 
         foreach ($offered as $question) {

@@ -447,7 +447,7 @@ class ChatbotTest extends TestCase
             ->assertJsonValidationErrors('history.0.suggestions');
     }
 
-    public function test_third_follow_up_reuses_a_skipped_question(): void
+    public function test_third_follow_up_keeps_all_three_fresh_on_topic_suggestions(): void
     {
         $this->fakeGeminiSuccess(
             '{"reply":"Here you go.","suggestions":["Fresh one?","Fresh two?","Fresh three?"]}'
@@ -476,15 +476,15 @@ class ChatbotTest extends TestCase
             ->assertStatus(200);
 
         $this->assertSame(
-            ['Fresh one?', 'Fresh two?', 'Old A?'],
+            ['Fresh one?', 'Fresh two?', 'Fresh three?'],
             $response->json('data.suggestions')
         );
     }
 
-    public function test_third_follow_up_does_not_reuse_an_asked_question(): void
+    public function test_follow_ups_never_repeat_an_already_asked_question(): void
     {
         $this->fakeGeminiSuccess(
-            '{"reply":"Here you go.","suggestions":["Fresh one?","Fresh two?","Fresh three?"]}'
+            '{"reply":"Here you go.","suggestions":["Old A?","Fresh one?","Fresh two?"]}'
         );
 
         $history = [
@@ -509,10 +509,11 @@ class ChatbotTest extends TestCase
             ])
             ->assertStatus(200);
 
-        $this->assertSame(
-            ['Fresh one?', 'Fresh two?', 'Old B?'],
-            $response->json('data.suggestions')
-        );
+        $suggestions = $response->json('data.suggestions');
+        $this->assertCount(3, $suggestions);
+        $this->assertSame('Fresh one?', $suggestions[0]);
+        $this->assertSame('Fresh two?', $suggestions[1]);
+        $this->assertNotContains('Old A?', $suggestions);
     }
 
     public function test_reference_data_carries_the_clinic_schedule(): void
