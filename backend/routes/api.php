@@ -48,7 +48,6 @@ Route::get('/health', function () {
         'status' => 'healthy',
         'version' => '1.0.0',
         'timestamp' => now()->toDateTimeString(),
-        'environment' => app()->environment(),
         'database' => $database,
         'database_error' => $databaseError,
     ]);
@@ -61,21 +60,6 @@ Route::get('/media/student-avatars/{path}', [ProfileController::class, 'avatar']
     ->where('path', '[A-Za-z0-9._-]+')
     ->withoutMiddleware(['throttle:api', \App\Http\Middleware\ExpireStaleAppointments::class]);
 
-
-Route::get('/test', function () {
-    return response()->json([
-        'success' => true,
-        'message' => 'PUPBC CareLink API is working!',
-        'version' => '1.0.0',
-        'timestamp' => now()->toDateTimeString(),
-    ]);
-});
-
-
-// Hidden /kiosk/dev demo mode password check (read-only, no DB writes).
-Route::post('/kiosk/dev-verify', [KioskDevToolsController::class, 'verifyPassword'])
-    ->middleware('throttle:10,1,kiosk-dev:');
-
 // Separate group counters; all groups still share the outer throttle:api limit.
 Route::prefix('kiosk')
     ->middleware([
@@ -83,6 +67,9 @@ Route::prefix('kiosk')
         'throttle:120,1,kiosk:',
     ])
     ->group(function () {
+
+        Route::post('/dev-verify', [KioskDevToolsController::class, 'verifyPassword'])
+            ->middleware('throttle:10,1,kiosk-dev:');
 
         Route::post(
             '/lookup',
@@ -560,7 +547,7 @@ Route::middleware([
                 Route::post(
                     '/reset-data',
                     [DataResetController::class, 'store']
-                );
+                )->middleware('throttle:5,1,reset-data:');
 
 
                 /*

@@ -35,13 +35,20 @@ class DataResetController extends Controller
 {
     public function store(Request $request)
     {
+        $expectedPassword = (string) config('dev_tools.password', '');
+        abort_unless(
+            config('dev_tools.enabled') && $expectedPassword !== '',
+            403,
+            'Developer Tools are disabled.'
+        );
+
         $request->validate([
             'password' => ['required', 'string'],
         ]);
 
         $user = auth()->user();
 
-        if (! hash_equals((string) config('dev_tools.password'), (string) $request->input('password'))) {
+        if (! hash_equals($expectedPassword, (string) $request->input('password'))) {
             throw ValidationException::withMessages([
                 'password' => ['Incorrect developer password.'],
             ]);

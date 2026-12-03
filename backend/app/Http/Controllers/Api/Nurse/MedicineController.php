@@ -184,7 +184,7 @@ class MedicineController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'generic_name' => 'nullable|string|max:255',
             'manufacturer' => 'nullable|string|max:150',
@@ -197,12 +197,12 @@ class MedicineController extends Controller
             'description' => 'nullable|string|max:200',
         ]);
 
-        $this->ensureUniqueName($request->name);
+        $this->ensureUniqueName($validated['name']);
 
         // The starting stock is the first line of the stock history (0 → quantity), so the history is complete.
-        $medicine = DB::transaction(function () use ($request) {
+        $medicine = DB::transaction(function () use ($validated) {
             $medicine = Medicine::create([
-                ...$request->all(),
+                ...$validated,
                 'added_by' => auth()->id(),
             ]);
             $this->recordMovement($medicine, null, 'stock_in', (int) $medicine->quantity, 'Initial stock');

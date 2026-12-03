@@ -28,6 +28,8 @@ const NurseDashboard = () => {
   const [todaySchedule, setTodaySchedule] = useState([]);
   const [recentActivity, setRecentActivity] = useState([]);
   const [upcoming, setUpcoming] = useState([]);
+  const [scheduleError, setScheduleError] = useState('');
+  const [activityError, setActivityError] = useState('');
   const requests = useRef({ stats: 0, schedule: 0, activity: 0 });
 
   useEffect(() => {
@@ -62,8 +64,7 @@ const NurseDashboard = () => {
         const nextVisits = Array.isArray(data.upcoming_appointments) ? data.upcoming_appointments : [];
         setUpcoming(nextVisits.filter(a => String(a.appointment_date).slice(0, 10) > todayKey).slice(0, UPCOMING_ROWS));
       }
-    } catch (err) {
-      console.log('Dashboard error:', err);
+    } catch {
       setError('Failed to load dashboard data.');
     } finally {
       setLoading(false);
@@ -76,6 +77,7 @@ const NurseDashboard = () => {
       const response = await api.get('/nurse/dashboard/appointments-today');
       if (request !== requests.current.schedule) return;
       if (response.data.success) {
+        setScheduleError('');
         const data = response.data.data;
         const appointments = Array.isArray(data) ? data : (data?.data || []);
         const formatted = appointments.slice(0, 5).map(a => ({
@@ -86,8 +88,10 @@ const NurseDashboard = () => {
         }));
         setTodaySchedule(formatted);
       }
-    } catch (err) {
-      console.log('Schedule error:', err);
+    } catch {
+      if (request === requests.current.schedule) {
+        setScheduleError("Couldn't load today's schedule.");
+      }
     }
   };
 
@@ -97,6 +101,7 @@ const NurseDashboard = () => {
       const response = await api.get('/nurse/dashboard/recent-activity');
       if (request !== requests.current.activity) return;
       if (response.data.success) {
+        setActivityError('');
         const data = response.data.data;
         const activities = Array.isArray(data) ? data : (data?.data || []);
         // One feed of clinic events (bookings, approvals, check-ins, consultations…).
@@ -113,8 +118,10 @@ const NurseDashboard = () => {
           };
         }));
       }
-    } catch (err) {
-      console.log('Recent activity error:', err);
+    } catch {
+      if (request === requests.current.activity) {
+        setActivityError("Couldn't load recent activity.");
+      }
     }
   };
 
@@ -183,7 +190,12 @@ const NurseDashboard = () => {
             description="Appointments booked for today, earliest time first."
             actions={<Link to="/nurse/appointments" className="inline-flex items-center gap-1 text-sm font-semibold text-maroon-700 hover:text-maroon-900 dark:text-maroon-400">View all <ChevronRight className="h-4 w-4" /></Link>}
           >
-            {todaySchedule.length === 0 ? (
+            {scheduleError ? (
+              <div className="px-4 py-10 text-center">
+                <p className="text-sm font-medium text-red-600 dark:text-red-400">{scheduleError}</p>
+                <button type="button" onClick={fetchTodaySchedule} className="mt-2 text-xs font-semibold text-maroon-700 hover:underline dark:text-maroon-400">Retry</button>
+              </div>
+            ) : todaySchedule.length === 0 ? (
               <div className="py-12 text-center">
                 <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-[10px] bg-gray-50 dark:bg-gray-700/50">
                   <CalendarCheck className="h-7 w-7 text-gray-300 dark:text-gray-500" />
@@ -260,7 +272,12 @@ const NurseDashboard = () => {
             title="Recent Activity"
             description="Latest bookings, approvals, and visits."
           >
-            {recentActivity.length === 0 ? (
+            {activityError ? (
+              <div className="px-4 py-10 text-center">
+                <p className="text-sm font-medium text-red-600 dark:text-red-400">{activityError}</p>
+                <button type="button" onClick={fetchRecentActivity} className="mt-2 text-xs font-semibold text-maroon-700 hover:underline dark:text-maroon-400">Retry</button>
+              </div>
+            ) : recentActivity.length === 0 ? (
               <div className="px-4 py-10 text-center"><p className="text-sm font-medium text-gray-500 dark:text-gray-400">No recent activity.</p><p className="mt-1 text-xs text-gray-400">Bookings, check-ins, and consultations will show up here.</p></div>
             ) : (
               /* Rows share any spare height so the panel never ends in a blank gap. */

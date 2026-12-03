@@ -311,8 +311,7 @@ const HealthRecords = () => {
         const rows = Array.isArray(data) ? data : (data?.data || []);
         setRecords(rows.map(toRecord).sort((a, b) => new Date(b.date) - new Date(a.date)));
       }
-    } catch (err) {
-      console.log('Records error:', err);
+    } catch {
       setError('Unable to load health records.');
     } finally {
       setLoading(false);

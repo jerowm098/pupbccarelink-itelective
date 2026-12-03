@@ -25,7 +25,8 @@ class DemoQueueController extends Controller
             'password' => 'nullable|string|max:255',
         ]);
         // Same rule as Settings → Developer Tools: only turning it on needs the password.
-        if ($data['enabled'] && !hash_equals((string) config('dev_tools.password'), (string) ($data['password'] ?? ''))) {
+        $expectedPassword = (string) config('dev_tools.password', '');
+        if ($data['enabled'] && ($expectedPassword === '' || !hash_equals($expectedPassword, (string) ($data['password'] ?? '')))) {
             return response()->json([
                 'success' => false,
                 'message' => 'Incorrect developer password.',
@@ -42,6 +43,7 @@ class DemoQueueController extends Controller
 
     public function reset(Request $request)
     {
+        abort_unless(config('dev_tools.enabled'), 403, 'Developer Tools are disabled.');
         abort_unless(DemoQueue::enabled(), 409, 'Turn on the demo patients first.');
         DemoQueue::reset($request->user()->id);
         return response()->json(['success' => true, 'message' => 'Demo patients reset to waiting.', 'data' => $this->state()]);
