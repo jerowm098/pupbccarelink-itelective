@@ -100,6 +100,7 @@ return [
         'lunch_start' => env('LUNCH_START', '12:00'),
         'lunch_end' => env('LUNCH_END', '13:00'),
         'email' => env('CLINIC_EMAIL', 'pupbinancarelink@gmail.com'),
+        'location' => 'Old Building, Room 101',
         'slot_max' => (int) env('SLOT_MAX', 10),
     ],
 
@@ -224,7 +225,7 @@ return [
         ],
         [
             'question' => 'How do I contact the clinic?',
-            'answer' => 'Visit the PUP Biñan Campus Clinic in person or email the clinic. The clinic email address is listed in the Contact Clinic section of the Help page.',
+            'answer' => 'The clinic is at Old Building, Room 101. Visit the PUP Biñan Campus Clinic in person or email the clinic. The clinic email address is listed in the Contact Clinic section of the Help page.',
         ],
         [
             'question' => 'What is the schedule of the clinic campus?',
