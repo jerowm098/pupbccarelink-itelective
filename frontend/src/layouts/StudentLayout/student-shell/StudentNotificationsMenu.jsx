@@ -86,10 +86,13 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
       if (tab === 'announcements') {
         const { data } = await api.get('/announcements', { params: { limit: 20 } });
         if (request !== requestId.current) return;
-        setItems(listOf(data.data));
+        setItems(listOf(data.data).map((item) => ({ ...item, isAnnouncement: true })));
         setLastPage(1); setPage(1);
         return;
       }
+      const announcementRequest = tab === 'all'
+        ? api.get('/announcements', { params: { limit: 20 } }).catch(() => null)
+        : null;
       const collected = [];
       let last = 1;
       for (let current = 1; current <= through; current += 1) {
@@ -100,7 +103,18 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
         announce(data.unread_count);
         if (current >= last) break;
       }
-      setItems(collected);
+      let announcements = [];
+      if (announcementRequest) {
+        try {
+          const { data } = await announcementRequest;
+          announcements = listOf(data.data).map((item) => ({ ...item, isAnnouncement: true }));
+        } catch {
+          if (request === requestId.current) setError('Announcements could not be loaded.');
+        }
+      }
+      const merged = [...collected, ...announcements];
+      if (tab === 'all') merged.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      setItems(merged);
       setLastPage(last);
       setPage(Math.min(through, last));
     } catch {
@@ -115,7 +129,7 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
   // Keep an open list fresh, like the bell count (which the layout polls).
   useEffect(() => {
     if (!open) return undefined;
-    const timer = window.setInterval(() => { if (!document.hidden) load(page); }, 30000);
+    const timer = window.setInterval(() => { if (!document.hidden) load(page); }, 10000);
     return () => window.clearInterval(timer);
   }, [open, load, page]);
 
@@ -148,7 +162,7 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
   }, [open]);
 
   const markRead = async (item) => {
-    if (item.read) return true;
+    if (item.isAnnouncement || item.read) return true;
     try {
       await api.patch(`/student/notifications/${item.id}/read`);
       setItems((current) => (tab === 'unread' ? current.filter((n) => n.id !== item.id) : current.map((n) => (n.id === item.id ? { ...n, read: true } : n))));
@@ -171,7 +185,7 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
   const markAll = async () => {
     try {
       await api.patch('/student/notifications/read-all');
-      setItems((current) => (tab === 'unread' ? [] : current.map((n) => ({ ...n, read: true }))));
+      setItems((current) => (tab === 'unread' ? [] : current.map((n) => n.isAnnouncement ? n : { ...n, read: true })));
       announce(0);
     } catch {
       setError('Could not mark all as read.');
@@ -179,6 +193,7 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
   };
 
   const remove = async (item) => {
+    if (item.isAnnouncement) return;
     setBusyId(item.id);
     try {
       await api.delete(`/student/notifications/${item.id}`);
@@ -322,7 +337,7 @@ const StudentNotificationsMenu = ({ unreadCount }) => {
           groups.map(([label, list]) => (
             <div key={label} className="mt-1">
               <h3 className="px-2 pb-1 pt-2 text-sm font-bold text-gray-800 dark:text-gray-200">{label}</h3>
-              <ul>{list.map(isAnnouncements ? announcementRow : notificationRow)}</ul>
+              <ul>{list.map((item) => item.isAnnouncement ? announcementRow(item) : notificationRow(item))}</ul>
             </div>
           ))
         )}
