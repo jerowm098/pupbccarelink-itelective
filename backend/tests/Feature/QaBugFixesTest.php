@@ -279,7 +279,8 @@ class QaBugFixesTest extends TestCase
         $this->assertNotNull($row);
         $this->assertSame('Viral URI', $row['diagnosis']);
         $this->assertSame('Upper respiratory tract symptoms, stable vitals', $row['assessment']);
-        $this->assertArrayNotHasKey('nursing_assessment', $row);
+        $this->assertSame('Upper respiratory tract symptoms, stable vitals', $row['nursing_assessment']);
+        $this->assertArrayNotHasKey('history_present_illness', $row);
 
         // Archive & restore with If-Match header
         $this->actingAs($nurse, 'api')
