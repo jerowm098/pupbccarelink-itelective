@@ -39,8 +39,8 @@ return [
         // disable the skip and always try the full chain in order.
         'rate_limit_cooldown' => (int) env('OLLAMA_RATE_LIMIT_COOLDOWN', 60),
 
-        // Kept below the frontend axios timeout (20s) so the student sees the
-        // backend's graceful fallback instead of a raw network error.
+        // Kept below the frontend chatbot request timeout (60s) so the student
+        // sees the backend's graceful fallback instead of a raw network error.
         'timeout' => (int) env('OLLAMA_TIMEOUT', 30),
 
         'max_output_tokens' => (int) env('OLLAMA_MAX_OUTPUT_TOKENS', 2048),

@@ -170,8 +170,8 @@ const authService = {
     try {
       // The server clears this portal's httpOnly cookie (even if the session already expired).
       await api.post('/auth/logout', {}, { headers: { 'X-Portal': portal } });
-    } catch (e) {
-      // I-clear ang local session kahit invalid na ang token.
+    } catch {
+      // Clear local session even if the server token already expired.
     }
 
     clearSession(portal);
