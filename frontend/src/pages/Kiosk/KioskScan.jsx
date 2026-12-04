@@ -397,13 +397,13 @@ const KioskScan = ({
     if (scannerRef.current) {
       try {
         await scannerRef.current.stop();
-      } catch (err) {
+      } catch {
         /* Walang camera session ang scanFile(), kaya puwedeng mag-throw ang stop(). */
       }
 
       try {
         scannerRef.current.clear();
-      } catch (err) {
+      } catch {
         // Puwedeng cleared na ang scanner habang nag-cleanup.
       }
 

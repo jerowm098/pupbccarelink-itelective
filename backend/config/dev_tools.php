@@ -3,15 +3,12 @@
 return [
     /*
     |--------------------------------------------------------------------------
-    | Developer Tools
+    | Developer Tools (Permanently Disabled)
     |--------------------------------------------------------------------------
     |
-    | Developer Tools in the Student portal (Settings), Nurse portal (Settings)
-    | and the hidden /kiosk/settings page. Each "Remove time Guard" only lifts
-    | its own portal's time rules — see App\Support\TimeGuard. Turning one on,
-    | and Student "Reset data", ask for the password below.
-    |
-    | Set DEV_TOOLS_ENABLED=false to switch the feature off entirely.
+    | Legacy staging developer tools are permanently disabled in production.
+    | All dev-tools, demo-queue, and student reset-data endpoints fail closed
+    | whenever `enabled` is false or `password` is empty.
     |
     */
 

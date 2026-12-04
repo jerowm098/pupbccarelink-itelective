@@ -225,7 +225,7 @@ const useStudentHealthProfileStatus = () => {
         exists: status.exists,
         error: '',
       });
-    } catch (error) {
+    } catch {
       /*
        * Do not expose raw Axios / SQL / Laravel messages.
        * If we have a valid completed cache or the stored user

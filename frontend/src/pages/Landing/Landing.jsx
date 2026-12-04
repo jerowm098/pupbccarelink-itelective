@@ -412,7 +412,7 @@ export default function Landing() {
 
   const currentYear = new Date().getFullYear();
 
-  const closeMenu = () => setMobileMenuOpen(false);
+  const closeMenu = useCallback(() => setMobileMenuOpen(false), []);
 
   /* Header nav tabs glide to their section. '#home' targets the page wrapper,
      which is always in view — native fragment navigation is a no-op there —

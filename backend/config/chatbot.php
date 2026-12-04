@@ -6,8 +6,8 @@
 |--------------------------------------------------------------------------
 |
 | Configuration for the student-facing AI assistant. The assistant answers
-| from the FAQ below and, from Phase 2 onward, from the signed-in student's
-| own appointments, queue status, and announcements.
+| from the clinic FAQ, nurse-approved remedies, and the signed-in student's
+| own clinic records (profile, health profile, appointments, queue, visits).
 |
 | Keep this file free of closures: `php artisan config:cache` runs on every
 | boot in the production container.
