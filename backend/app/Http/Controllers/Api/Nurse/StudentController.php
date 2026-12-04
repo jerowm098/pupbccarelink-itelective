@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Nurse;
 
 use App\Http\Controllers\Controller;
 use App\Services\ClinicQueue;
+use App\Services\NurseSync;
 use App\Support\DatabaseSearch;
 use App\Support\TextRules;
 use App\Models\User;
@@ -241,6 +242,7 @@ class StudentController extends Controller
             \App\Models\Consultation::withTrashed()->where('user_id', $student->id)->forceDelete();
             Appointment::withTrashed()->where('user_id', $student->id)->forceDelete();
             DB::table('appointment_checkins')->where('user_id', $student->id)->delete();
+            foreach (['appointments', 'consultations', 'queue', 'students'] as $topic) NurseSync::changed($topic); // Bulk deletes skip model events.
 
             $label = trim("{$student->first_name} {$student->last_name}") . " ({$student->student_id})";
             $student->forceDelete();
@@ -516,6 +518,7 @@ class StudentController extends Controller
                 Appointment::withTrashed()->whereIn('user_id', $eligibleIds)->forceDelete();
                 DB::table('appointment_checkins')->whereIn('user_id', $eligibleIds)->delete();
                 User::withTrashed()->whereIn('id', $eligibleIds)->forceDelete();
+                foreach (['appointments', 'consultations', 'queue', 'students'] as $topic) NurseSync::changed($topic); // Bulk deletes skip model events.
 
                 $sample = implode(', ', array_slice($labels, 0, 5));
                 if (count($labels) > 5) {

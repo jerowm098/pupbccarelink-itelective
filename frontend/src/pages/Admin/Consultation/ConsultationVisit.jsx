@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft, Stethoscope, ClipboardPenLine, CalendarClock, MessageSquareText, ClipboardList, UserRound, Phone, Mail, GraduationCap, CalendarRange, Users, CircleUserRound, IdCard, MapPin,
+  ArrowLeft, Stethoscope, ClipboardPenLine, CalendarClock, MessageSquareText, ClipboardList, UserRound, Mail, GraduationCap, CalendarRange, Users, CircleUserRound, IdCard,
   Heart, FileBadge, FileSignature, FileText, Pill, Search, Save, Loader2, CheckCircle, ArrowRight, Printer, Eye, Activity, Plus, Trash2, XCircle, AlertTriangle, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import api from '../../../services/api';
@@ -407,7 +407,6 @@ const ConsultationVisit = ({ visit, onBack, onDone = onBack, doneLabel = 'Back t
   };
 
   const profile = student?.student_profile || {};
-  const age = ageFrom(profile.birthday || student?.birthday);
   const appointment = visit.appointment_details || {};
   // Year may already read "4th Year"; only add the word when it is a bare "4th".
   const yearLevel = profile.year ? (/year/i.test(profile.year) ? profile.year : `${profile.year} Year`) : '';
