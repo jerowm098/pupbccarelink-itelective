@@ -38,7 +38,7 @@ class DashboardController extends Controller
         $stats = Cache::remember($cacheKey, 300, function() {
             $today = Carbon::today('Asia/Manila');
             $appointments = Appointment::selectRaw(
-                "COUNT(CASE WHEN appointment_date = ? THEN 1 END) AS today_count,
+                "COUNT(CASE WHEN appointment_date = ? AND status IN ('pending', 'approved', 'completed') THEN 1 END) AS today_count,
                 COUNT(CASE WHEN status = 'pending' THEN 1 END) AS pending_count,
                 COUNT(CASE WHEN appointment_date = ? AND status = 'approved' THEN 1 END) AS confirmed_count",
                 [$today->toDateString(), $today->toDateString()])->first();

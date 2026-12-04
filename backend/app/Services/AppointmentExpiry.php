@@ -50,10 +50,12 @@ class AppointmentExpiry
         $now = now('Asia/Manila');
         $lastClosedDay = $now->format('H:i') >= self::CLINIC_CLOSE ? $now->toDateString() : $now->copy()->subDay()->toDateString();
 
-        return Appointment::whereDate('appointment_date', '<=', $lastClosedDay)
+        $archived = Appointment::whereDate('appointment_date', '<=', $lastClosedDay)
             ->where(fn ($q) => $q->where('status', 'expired')
                 ->orWhere(fn ($q) => $q->where('status', 'approved')->where('no_show', true)))
             ->delete();
+        if ($archived > 0) NurseSync::changed('appointments'); // Bulk delete skips model events.
+        return $archived;
     }
 
     /*

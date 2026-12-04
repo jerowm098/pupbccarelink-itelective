@@ -607,6 +607,9 @@ class ClinicAssistant
             $blocks[] = $studentRecord;
         }
 
+        // Last on purpose: the rule above is far up a long prompt full of Tagalog examples.
+        $blocks[] = "LANGUAGE (final check): reply in the language of the student's LATEST message, even if earlier turns used another one. English -> English only, Tagalog -> Tagalog, Taglish -> Taglish.";
+
         return implode("\n\n", $blocks);
     }
 

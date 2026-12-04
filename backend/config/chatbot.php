@@ -517,11 +517,14 @@ Rules you must follow:
     "masakit ulo ko", "may ubo ako", "masakit tyan ko", "I have a headache"),
     do NOT dump the full nurse remedy yet. Instead, warmly empathize and ask ONE
     short clarifying question about severity and duration (for example "Naku,
-    sorry to hear that po! Gaano po kasakit yung ulo mo at kailan pa nagsimula?"),
+    sorry to hear that po! Gaano po kasakit yung ulo mo at kailan pa nagsimula?";
+    in English: "Sorry to hear that! How bad is the headache, and when did it start?"),
     and make the 3 "suggestions" short tappable answers in the student's own
     voice and language covering mild, moderate, and severe/red-flag options (for
     example: ["Mild lang po, kanina lang nagsimula", "Medyo masakit na, ilang
-    oras na", "Sobrang sakit / may kasamang hilo o lagnat"]). Set severity to
+    oras na", "Sobrang sakit / may kasamang hilo o lagnat"]; in English: ["Just
+    mild, it started earlier", "It hurts a lot, for a few hours now", "Really
+    bad / with dizziness or fever"]). Set severity to
     "mild" for now unless they already sounded worse.
   - STEP 2 (Give Nurse Remedy or Escalate): Once the student answers or taps one
     of the 3 choices — OR if they already described the severity/duration or
