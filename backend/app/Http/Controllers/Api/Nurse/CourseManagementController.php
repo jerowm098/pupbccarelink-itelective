@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\DB;
 
 class CourseManagementController extends Controller
 {
+    // Same columns as the course_section_assignment_unique index.
+    private const SECTION_KEY = ['academic_period_id', 'course_id', 'year_level', 'section_code'];
+    private const DUPLICATE_SECTION = 'This section already exists for the selected course and year level.';
     private const FORMAT_MESSAGES = [
         'code.regex' => 'Course abbreviation can only contain letters and hyphens (no numbers, spaces or symbols).',
         'name.regex' => 'Course name can only contain letters and basic punctuation.',
@@ -92,19 +95,24 @@ class CourseManagementController extends Controller
             'section_code' => ['required', 'string', 'max:10', 'regex:/^[\pL\d-]+$/u'],
             'is_active' => 'sometimes|boolean',
         ], self::FORMAT_MESSAGES);
+        // 409, not 422: the page replaces 422 messages with a generic one.
+        abort_if(CourseSection::where(array_intersect_key($data, array_flip(self::SECTION_KEY)))->exists(), 409, self::DUPLICATE_SECTION);
         return response()->json(['success' => true, 'data' => CourseSection::create($data)->fresh()], 201);
     }
 
     public function updateSection(Request $request, $id)
     {
         $section = CourseSection::findOrFail($id);
-        $section->update($request->validate([
+        $data = $request->validate([
             'academic_period_id' => 'bail|sometimes|uuid|exists:academic_periods,id',
             'course_id' => 'bail|sometimes|uuid|exists:courses,id',
             'year_level' => 'sometimes|string|max:10',
             'section_code' => ['sometimes', 'string', 'max:10', 'regex:/^[\pL\d-]+$/u'],
             'is_active' => 'sometimes|boolean',
-        ], self::FORMAT_MESSAGES));
+        ], self::FORMAT_MESSAGES);
+        $key = array_merge($section->only(self::SECTION_KEY), array_intersect_key($data, array_flip(self::SECTION_KEY)));
+        abort_if(CourseSection::where($key)->whereKeyNot($section->id)->exists(), 409, self::DUPLICATE_SECTION);
+        $section->update($data);
         return response()->json(['success' => true, 'data' => $section->fresh()]);
     }
 
