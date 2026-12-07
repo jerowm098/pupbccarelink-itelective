@@ -144,12 +144,13 @@ class CheckinAuditMigrationTest extends TestCase
         $connection->shouldReceive('getSchemaBuilder')->andReturn($schema);
         $schema->shouldReceive('hasColumn')->andReturn(false);
         $sql = [];
-        $grammar = new \Illuminate\Database\Schema\Grammars\PostgresGrammar;
+        $grammar = new \Illuminate\Database\Schema\Grammars\PostgresGrammar($connection);
+        $connection->shouldReceive('getSchemaGrammar')->andReturn($grammar);
         $schema->shouldReceive('table')->twice()->with('appointment_checkins', \Mockery::on(
-            function ($callback) use (&$sql, $connection, $grammar) {
-                $blueprint = new Blueprint('appointment_checkins');
+            function ($callback) use (&$sql, $connection) {
+                $blueprint = new Blueprint($connection, 'appointment_checkins');
                 $callback($blueprint);
-                $sql = array_merge($sql, $blueprint->toSql($connection, $grammar));
+                $sql = array_merge($sql, $blueprint->toSql());
                 return true;
             }
         ));

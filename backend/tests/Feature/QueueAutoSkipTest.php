@@ -57,7 +57,7 @@ class QueueAutoSkipTest extends TestCase
         Carbon::setTestNow(now()->addSeconds($seconds));
     }
 
-    private function status(AppointmentCheckin $checkin): string
+    private function checkinStatus(AppointmentCheckin $checkin): string
     {
         return $this->getJson('/api/nurse/queue/checkins')->assertOk()->json('data.' . $this->rowIndex($checkin) . '.status');
     }
@@ -82,10 +82,10 @@ class QueueAutoSkipTest extends TestCase
         $queueNumber = $checkin->fresh()->queue_number;
 
         $this->elapse(59);
-        $this->assertSame('called', $this->status($checkin));
+        $this->assertSame('called', $this->checkinStatus($checkin));
 
         $this->elapse(2); // 61 seconds after the call
-        $this->assertSame('skipped', $this->status($checkin));
+        $this->assertSame('skipped', $this->checkinStatus($checkin));
 
         $skipped = $checkin->fresh();
         $this->assertNull($skipped->skipped_by);
@@ -104,7 +104,7 @@ class QueueAutoSkipTest extends TestCase
         $this->act($onTime, 'arrived')->assertOk()->assertJsonPath('data.status', 'serving');
         // Serving patients are never auto-skipped.
         $this->elapse(600);
-        $this->assertSame('serving', $this->status($onTime));
+        $this->assertSame('serving', $this->checkinStatus($onTime));
     }
 
     public function test_arrival_after_the_minute_is_refused_and_recall_calls_the_student_again(): void
@@ -122,7 +122,7 @@ class QueueAutoSkipTest extends TestCase
         $this->assertSame('called', $checkin->fresh()->status);
         $this->assertNotNull($checkin->fresh()->returned_at);
         $this->elapse(30);
-        $this->assertSame('called', $this->status($checkin));
+        $this->assertSame('called', $this->checkinStatus($checkin));
         $this->act($checkin, 'arrived')->assertOk()->assertJsonPath('data.status', 'serving');
     }
 
@@ -195,9 +195,9 @@ class QueueAutoSkipTest extends TestCase
         $this->elapse(50);
         $this->act($checkin, 'recall')->assertOk();
         $this->elapse(30); // 80 seconds after the first call, 30 after the recall
-        $this->assertSame('called', $this->status($checkin));
+        $this->assertSame('called', $this->checkinStatus($checkin));
         $this->elapse(31);
-        $this->assertSame('skipped', $this->status($checkin));
+        $this->assertSame('skipped', $this->checkinStatus($checkin));
     }
 
     public function test_a_skipped_student_cannot_be_recalled_while_someone_else_is_called_or_served(): void
@@ -208,7 +208,7 @@ class QueueAutoSkipTest extends TestCase
         $first->update(['check_in_time' => now()->subMinutes(2)]);
         $this->postJson('/api/nurse/queue/call-next')->assertOk()->assertJsonPath('data.id', $first->id);
         $this->elapse(61);
-        $this->assertSame('skipped', $this->status($first));
+        $this->assertSame('skipped', $this->checkinStatus($first));
 
         // The next waiting student is called; the skipped one has to wait for them to finish.
         $this->postJson('/api/nurse/queue/call-next')->assertOk()->assertJsonPath('data.id', $second->id);
@@ -222,11 +222,11 @@ class QueueAutoSkipTest extends TestCase
         [, , $checkin] = $this->visit();
         $this->postJson('/api/nurse/queue/call-next')->assertOk();
         $this->elapse(61);
-        $this->assertSame('skipped', $this->status($checkin));
+        $this->assertSame('skipped', $this->checkinStatus($checkin));
 
         // 5:05 PM: past the 5:00 PM deadline (slot 4:30 PM + 30 minutes).
         Carbon::setTestNow($this->start->copy()->addMinutes(35));
-        $this->assertSame('no_show', $this->status($checkin));
+        $this->assertSame('no_show', $this->checkinStatus($checkin));
         $this->act($checkin, 'recall')->assertStatus(409);
     }
 

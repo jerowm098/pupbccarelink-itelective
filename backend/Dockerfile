@@ -1,9 +1,8 @@
 # Build context: backend/.
 
-# PHP 8.2: tapos na ang security support ng 8.1 (Dec 2025). Ang tag na "8.2-cli" ay laging
-# kumukuha ng pinakabagong 8.2.x patch sa bawat build. Pansamantala ito: matatapos ang 8.2 sa
-# Dec 31, 2026, at ang susunod na hakbang ay Laravel 12/13 + PHP 8.4 (hindi kaya ng Laravel 8).
-FROM php:8.2-cli
+# PHP 8.4: supported ng Laravel 13 at may security updates hanggang Dec 2028.
+# Ang tag na "8.4-cli" ay laging kumukuha ng pinakabagong 8.4.x patch sa bawat build.
+FROM php:8.4-cli
 
 RUN apt-get update && apt-get install -y \
     git \
@@ -54,8 +53,7 @@ WORKDIR /var/www/html
 COPY composer.json composer.lock ./
 
 # Wala pang .env sa build; skip muna ang Composer scripts.
-# Legacy PHP constraints ang dahilan ng platform override.
-RUN composer install --no-dev --optimize-autoloader --no-interaction --no-scripts --ignore-platform-req=php
+RUN composer install --no-dev --optimize-autoloader --no-interaction --no-scripts
 
 COPY . .
 

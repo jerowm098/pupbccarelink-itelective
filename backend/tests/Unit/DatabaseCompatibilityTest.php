@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Facades\Schema;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /** Offline SQL-plan checks only: these tests cannot open a database connection. */
@@ -85,17 +86,18 @@ class DatabaseCompatibilityTest extends TestCase
         });
 
         $this->schema = Mockery::mock();
+        Schema::swap($this->schema);
         $metadata->shouldReceive('getSchemaBuilder')->andReturn($this->schema);
         $this->schema->shouldReceive('hasColumn')->andReturn(true);
         $this->schema->shouldReceive('hasTable')->andReturn($tablesExist);
         foreach (['create', 'table'] as $method) {
             $this->schema->shouldReceive($method)->andReturnUsing(function ($table, $callback) use ($method) {
-                $blueprint = new Blueprint($table);
+                $blueprint = new Blueprint($this->connection, $table);
                 if ($method === 'create') {
                     $blueprint->create();
                 }
                 $callback($blueprint);
-                foreach ($blueprint->toSql($this->connection, $this->connection->getSchemaGrammar()) as $sql) {
+                foreach ($blueprint->toSql() as $sql) {
                     $this->sql[] = $sql;
                 }
             });
@@ -148,7 +150,7 @@ class DatabaseCompatibilityTest extends TestCase
         $this->assertSame(['appointments', 'update', ['status' => 'expired'], ['status' => 'rejected']], $this->writes[0]);
     }
 
-    /** @dataProvider drivers */
+    #[DataProvider('drivers')]
     public function test_academic_repair_recognizes_existing_keys_by_columns(string $driver): void
     {
         $indexes = [(object) ['index_name' => 'legacy_primary', 'column_name' => 'id', 'ordinal_position' => 1, 'is_primary' => 1]];
@@ -170,7 +172,7 @@ class DatabaseCompatibilityTest extends TestCase
         }
     }
 
-    /** @dataProvider drivers */
+    #[DataProvider('drivers')]
     public function test_academic_repair_adds_missing_keys(string $driver): void
     {
         $this->recordPlan($driver, true);
@@ -195,7 +197,7 @@ class DatabaseCompatibilityTest extends TestCase
         $this->assertStringContainsString('"last_number" bigint', $sql);
     }
 
-    /** @dataProvider drivers */
+    #[DataProvider('drivers')]
     public function test_search_operator_is_driver_aware_and_keeps_bound_values(string $driver): void
     {
         $this->recordPlan($driver);

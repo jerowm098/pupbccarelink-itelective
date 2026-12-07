@@ -242,7 +242,7 @@ public function test_duplicate_call_next_visit_claim_and_consultation_save()
     public function test_independent_logins_have_independent_poll_budgets()
     {
         $nurse = $this->person();
-        $tokens = [\Tymon\JWTAuth\Facades\JWTAuth::fromUser($nurse), \Tymon\JWTAuth\Facades\JWTAuth::fromUser($nurse)];
+        $tokens = [\PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth::fromUser($nurse), \PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth::fromUser($nurse)];
         foreach ($tokens as $token) {
             auth()->forgetGuards();
             $this->withToken($token);
@@ -822,8 +822,8 @@ public function test_duplicate_call_next_visit_claim_and_consultation_save()
             'checked_in_at' => now(), 'check_in_time' => now(), 'status' => 'waiting', 'queue_number' => 'R-002'
         ]);
 
-        $token1 = \Tymon\JWTAuth\Facades\JWTAuth::fromUser($nurse);
-        $token2 = \Tymon\JWTAuth\Facades\JWTAuth::fromUser($nurse);
+        $token1 = \PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth::fromUser($nurse);
+        $token2 = \PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth::fromUser($nurse);
 
         $this->actingAs($nurse, 'api')->withToken($token1);
         $this->withHeader('Idempotency-Key', (string) \Illuminate\Support\Str::uuid())
