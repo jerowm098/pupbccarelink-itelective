@@ -13,7 +13,7 @@ class Kernel extends HttpKernel
         \App\Http\Middleware\CompressResponse::class,
         \App\Http\Middleware\SecurityHeaders::class,
         \App\Http\Middleware\TrustProxies::class,
-        \Fruitcake\Cors\HandleCors::class,
+        \Illuminate\Http\Middleware\HandleCors::class,
         \App\Http\Middleware\AuthenticateFromCookie::class,
         \App\Http\Middleware\RequireJwtSecret::class,
         \App\Http\Middleware\PreventRequestsDuringMaintenance::class,
@@ -41,7 +41,7 @@ class Kernel extends HttpKernel
     ];
 
     /** @var array<string, class-string|string> */
-    protected $routeMiddleware = [
+    protected $middlewareAliases = [
         'auth' => \App\Http\Middleware\Authenticate::class,
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,
         'cache.headers' => \Illuminate\Http\Middleware\SetCacheHeaders::class,

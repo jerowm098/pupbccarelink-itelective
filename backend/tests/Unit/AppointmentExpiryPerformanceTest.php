@@ -8,11 +8,12 @@ use Illuminate\Container\Container;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Facade;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class AppointmentExpiryPerformanceTest extends TestCase
 {
-    /** @dataProvider publicPaths */
+    #[DataProvider('publicPaths')]
     public function test_public_and_auth_requests_do_not_run_clinic_maintenance(string $path): void
     {
         $previousContainer = Container::getInstance();

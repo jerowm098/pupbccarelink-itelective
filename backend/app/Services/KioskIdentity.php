@@ -127,7 +127,7 @@ class KioskIdentity
         // Check if check-in window has opened (15 minutes before)
         $checkinOpening = $expiryService->getCheckinOpening($appointment);
         if ($now->lt($checkinOpening)) {
-            $minutesUntilOpen = $now->diffInMinutes($checkinOpening, false);
+            $minutesUntilOpen = (int) $now->diffInMinutes($checkinOpening, false);
             abort_if(true, 422, 'Check-in opens ' . $minutesUntilOpen . ' minutes before your appointment at ' . $checkinOpening->format('g:i A') . '. Please wait.');
         }
 
