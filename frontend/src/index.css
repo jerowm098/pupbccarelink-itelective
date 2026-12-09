@@ -19,7 +19,7 @@ input[type="password"]::-ms-clear {
  * 500 and darker pass 4.5:1 as text on white.
  */
 @theme static {
-  --font-sans: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-signature: 'Segoe Script', 'Brush Script MT', 'Apple Chancery', Georgia, cursive;
   --color-maroon-50: #fff4f3;
   --color-maroon-100: #fde7e6;
@@ -125,6 +125,13 @@ body {
   background-color: var(--color-clinic-canvas);
   color: var(--color-clinic-ink);
   font-family: var(--font-sans);
+}
+
+/* Keep numbers aligned across tables, queue numbers, stock quantities, and KPI counters */
+table,
+time,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Fast, responsive, consistent button feel across all portals, modals, tables, and forms */

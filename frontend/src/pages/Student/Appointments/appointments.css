@@ -1,7 +1,7 @@
 .student-appointments { width:100%;min-width:0; }
 .approved-appointments-page { display:grid;gap:12px; }
-.ap-card { min-width:0;border:1px solid var(--sp-border,#eadfe1);border-radius: 10px;background:var(--sp-surface,#fff);box-shadow:0 2px 7px #5a0b2004;overflow:hidden; }
-.ap-hero { position:relative;overflow:hidden;border:1px solid var(--sp-border);border-radius: 10px;background:var(--sp-surface); }
+.ap-card { min-width:0;border:1px solid var(--sp-border,#eadfe1);border-radius: 10px;background:var(--sp-surface,#fff);box-shadow:0 1px 3px rgba(15,23,42,0.05);overflow:hidden; }
+.ap-hero { position:relative;overflow:hidden;border:1px solid var(--sp-border);border-radius: 10px;background:var(--sp-surface);box-shadow:0 1px 3px rgba(15,23,42,0.05); }
 /* The loading bar sits above the hero artwork; isolation keeps that z-index
    local to the hero. */
 .ap-hero { isolation:isolate; }
