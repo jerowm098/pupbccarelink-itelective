@@ -36,52 +36,52 @@ const KioskTerms = ({ onAgree, onBack }) => {
   return (
     <KioskLayout contentClassName="items-center py-4 pb-8">
       <div className="w-full max-w-2xl mx-auto">
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-slate-900 md:text-3xl">Terms and Privacy</h1>
-          <p className="mt-1 text-sm text-slate-600">Please review our clinic policies before proceeding.</p>
+        <div className="mb-9">
+          <h1 className="text-2xl font-bold text-white md:text-3xl">Terms and Privacy</h1>
+          <p className="mt-1 text-sm text-white/70">Please review our clinic policies before proceeding.</p>
         </div>
 
         <form
           onSubmit={handleSubmit}
-          className="rounded-[15px] border border-maroon-100 bg-white shadow-sm"
+          className="rounded-[15px] border border-white/15 bg-white/[0.06] backdrop-blur-xl"
         >
-          <div className="divide-y divide-slate-100 px-5 sm:px-6">
+          <div className="divide-y divide-white/10 px-5 sm:px-6">
             {POLICIES.map((policy) => (
-              <section key={policy.title} className="py-3.5">
-                <h2 className="text-sm font-bold text-maroon-900">{policy.title}</h2>
-                <p className="mt-0.5 text-sm leading-snug text-slate-600">{policy.text}</p>
+              <section key={policy.title} className="py-3">
+                <h2 className="text-sm font-semibold text-white">{policy.title}</h2>
+                <p className="mt-0.5 text-sm leading-snug text-white/75">{policy.text}</p>
               </section>
             ))}
           </div>
 
-          <div className="rounded-b-[15px] border-t border-maroon-100 bg-maroon-50/40 px-5 py-4 sm:px-6 space-y-5">
+          <div className="border-t border-white/15 bg-black/15 px-5 py-4 sm:px-6 rounded-b-[15px] space-y-5">
             <label className="flex cursor-pointer items-baseline gap-3.5 select-none">
               <input
                 type="checkbox"
                 checked={accepted}
                 onChange={(event) => setAccepted(event.target.checked)}
-                className="h-4 w-4 shrink-0 cursor-pointer accent-maroon-800"
+                className="h-4 w-4 shrink-0 cursor-pointer accent-yellow-400"
               />
-              <span className="text-sm leading-snug text-slate-700">
-                I have read and agree to the <strong className="font-semibold text-slate-900">Terms and Conditions</strong> and <strong className="font-semibold text-slate-900">Privacy Policy</strong>.
+              <span className="text-sm leading-snug text-white/85">
+                I have read and agree to the <strong className="font-semibold text-white">Terms and Conditions</strong> and <strong className="font-semibold text-white">Privacy Policy</strong>.
               </span>
             </label>
 
-            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-center">
+            <div className="flex flex-col-reverse gap-4 sm:flex-row sm:justify-center">
               <button
                 type="button"
                 onClick={onBack}
-                className="min-h-14 w-full sm:w-auto rounded-[15px] border border-slate-300 bg-white px-6 py-3 text-[15px] font-semibold text-slate-700 hover:bg-slate-50"
+                className="min-h-16 w-full sm:w-auto rounded-[15px] border border-white/15 bg-white/10 px-6 py-3 text-[15px] font-semibold text-white"
               >
                 Back
               </button>
               <button
                 type="submit"
                 disabled={!accepted}
-                className={`min-h-14 w-full sm:w-auto rounded-[15px] px-7 py-3 text-[15px] font-bold transition-colors ${
+                className={`min-h-16 w-full sm:w-auto rounded-[15px] px-7 py-3 text-[15px] font-bold ${
                   accepted
-                    ? 'bg-maroon-800 text-white shadow-md shadow-maroon-900/15 hover:bg-maroon-900'
-                    : 'cursor-not-allowed bg-slate-200 text-slate-400'
+                    ? 'bg-yellow-400 text-maroon-950'
+                    : 'cursor-not-allowed bg-white/10 text-white/45'
                 }`}
               >
                 Agree and Continue
