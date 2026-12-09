@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { LayoutGrid, Moon, Stethoscope, Sun, X } from 'lucide-react';
+import { LayoutGrid, Stethoscope, X } from 'lucide-react';
 
 import NurseAccountMenu from './nurse-shell/NurseAccountMenu';
 import NurseNotificationsMenu from './nurse-shell/NurseNotificationsMenu';
@@ -74,17 +74,6 @@ const NurseLayoutForMobileView = ({
 
             <div className="nurse-header-actions">
               <NurseNotificationsMenu unreadCount={unreadCount} onUnreadCount={onUnreadCount} />
-
-              <button
-                type="button"
-                onClick={toggleDarkMode}
-                aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-                aria-pressed={darkMode}
-                title={darkMode ? 'Light mode' : 'Dark mode'}
-                className="nurse-header-icon nurse-theme-toggle"
-              >
-                {darkMode ? <Sun className="h-5 w-5 text-yellow-500" /> : <Moon className="h-5 w-5" />}
-              </button>
 
               <NurseAccountMenu variant="header" unreadCount={unreadCount} {...accountMenuProps} />
             </div>

@@ -24,19 +24,19 @@ function Header({ icon: Icon, title, subtitle, onClose, tone = 'bg-maroon-800' }
     <button type="button" onClick={onClose} aria-label="Close" className={`rounded-[10px] p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 ${focus}`}><X size={18} /></button>
   </header>;
 }
-const Label = ({ children, required }) => <span className="mb-1.5 block text-xs font-semibold text-gray-600 dark:text-gray-300">{children}{required && <span className="ml-0.5 text-red-600" aria-hidden="true">*</span>}</span>;
+const Label = ({ children }) => <span className="mb-1.5 block text-xs font-semibold text-gray-600">{children}</span>;
 const Footer = ({ children }) => <footer className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 px-5 py-4 sm:px-6 dark:border-gray-700 dark:bg-gray-900/30">{children}</footer>;
 
-const emptyBatch = { lot_number: '', expiry_date: '', received_at: '', supplier: '', reference: '' };
+const emptyBatch = (today) => ({ lot_number: '', batch_date: today, expiry_date: '', received_at: today, supplier: '', reference: '' });
 
 export function RestockModal({ medicine, timeGuardOff, onClose, onDone }) {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
   const [quantity, setQuantity] = useState('1');
-  const [byBatch, setByBatch] = useState(false);
-  const [batch, setBatch] = useState(emptyBatch);
+  const [batch, setBatch] = useState(() => emptyBatch(today));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
-  const valid = Number.isInteger(Number(quantity)) && Number(quantity) >= 1 && (!byBatch || batch.lot_number.trim());
+  const expired = Boolean(medicine?.is_expired);
+  const valid = !expired && Number.isInteger(Number(quantity)) && Number(quantity) >= 1 && Boolean(batch.lot_number.trim());
   const close = () => { if (!saving) onClose(); };
 
   const submit = async event => {
@@ -44,43 +44,51 @@ export function RestockModal({ medicine, timeGuardOff, onClose, onDone }) {
     if (!valid || saving) return;
     setSaving(true); setError('');
     try {
-      if (byBatch) {
-        await api.post(`/nurse/medicines/${medicine.id}/batches`, { ...batch, quantity });
-        onDone(`Added ${quantity} ${medicine.unit} as batch ${batch.lot_number.trim()}.`);
-      } else {
-        // The reference (for example a supplier delivery number) is the Reference / Reason in the stock history.
-        const { data } = await api.post(`/nurse/medicines/${medicine.id}/add-stock`, { quantity, reason: batch.reference.trim() || undefined });
-        onDone(data.message);
-      }
+      await api.post(`/nurse/medicines/${medicine.id}/batches`, {
+        lot_number: batch.lot_number.trim(),
+        batch_date: batch.batch_date || today,
+        received_at: batch.received_at || batch.batch_date || today,
+        expiry_date: batch.expiry_date || null,
+        supplier: batch.supplier.trim() || null,
+        reference: batch.reference.trim() || null,
+        quantity: Number(quantity),
+      });
+      onDone(`Added ${quantity} ${medicine.unit} as batch ${batch.lot_number.trim()}.`);
     } catch (err) {
-      setError(errorText(err, 'Unable to restock this medicine.'));
+      setError(errorText(err, 'Unable to record this medicine batch.'));
       setSaving(false);
     }
   };
 
-  return <Modal title="Restock" onClose={close}>
+  return <Modal title="Add Medicine Batch" onClose={close}>
     <form onSubmit={submit} aria-busy={saving}>
-      <Header icon={PackagePlus} title="Restock" subtitle={`${medicine.name} · now ${medicine.quantity} ${medicine.unit}`} onClose={close} />
+      <Header icon={PackagePlus} title="Add Medicine Batch" subtitle={`${medicine.name} · current stock ${medicine.quantity} ${medicine.unit}`} onClose={close} />
       <div className="space-y-4 px-5 pb-5 pt-3 sm:px-6">
+        {expired && (
+          <p role="alert" className="rounded-[10px] border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-700">
+            This medicine is expired and cannot be updated or receive new stock.
+          </p>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <label><Label required>Quantity to add</Label><input className={field} inputMode="numeric" value={quantity} onChange={event => { if (isWhole(event.target.value)) setQuantity(event.target.value); }} required /></label>
-          <label><Label>Reference <span className="font-normal text-gray-400">(Optional)</span></Label><input className={field} value={batch.reference} onChange={event => setBatch({ ...batch, reference: textOnly(event.target.value) })} placeholder="e.g. Supplier Delivery #SD-2026-1015" maxLength={150} /></label>
+          <label><Label>Lot / Batch Number</Label><input className={field} value={batch.lot_number} onChange={event => setBatch({ ...batch, lot_number: textOnly(event.target.value) })} placeholder="e.g. LOT-2026-01" maxLength={100} required disabled={expired} /></label>
+          <label><Label>Quantity to Add</Label><input className={field} inputMode="numeric" value={quantity} onChange={event => { if (isWhole(event.target.value)) setQuantity(event.target.value); }} required disabled={expired} /></label>
         </div>
-        <label className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-gray-200 p-3 dark:border-gray-600">
-          <input type="checkbox" className="mt-1 h-4 w-4 cursor-pointer accent-maroon-800" checked={byBatch} onChange={event => setByBatch(event.target.checked)} />
-          <span><span className="block text-sm font-semibold">Track this stock by batch</span><span className="block text-xs text-gray-600 dark:text-gray-300">Record the lot number and expiry date. Stock that expires first is used first.</span></span>
-        </label>
-        {byBatch && <div className="grid gap-4 sm:grid-cols-2">
-          <label className="sm:col-span-2"><Label required>Lot / batch number</Label><input className={field} value={batch.lot_number} onChange={event => setBatch({ ...batch, lot_number: textOnly(event.target.value) })} maxLength={100} required /></label>
-          <label><Label>Expiry date</Label><input className={field} type="date" min={timeGuardOff ? undefined : today} value={batch.expiry_date} onChange={event => setBatch({ ...batch, expiry_date: event.target.value })} /></label>
-          <label><Label>Received date</Label><input className={field} type="date" value={batch.received_at} onChange={event => setBatch({ ...batch, received_at: event.target.value })} /></label>
-          <label className="sm:col-span-2"><Label>Supplier <span className="font-normal text-gray-400">(Optional)</span></Label><input className={field} value={batch.supplier} onChange={event => setBatch({ ...batch, supplier: textOnly(event.target.value) })} maxLength={150} /></label>
-        </div>}
-        {error && <p role="alert" className="rounded-[10px] bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">{error}</p>}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label><Label>Batch Date</Label><input className={field} type="date" value={batch.batch_date} onChange={event => setBatch({ ...batch, batch_date: event.target.value, received_at: event.target.value })} disabled={expired} /></label>
+          <label><Label>Reference Number <span className="font-normal text-gray-400">(Optional)</span></Label><input className={field} value={batch.reference} onChange={event => setBatch({ ...batch, reference: textOnly(event.target.value) })} placeholder="e.g. DR-2026-1015" maxLength={150} disabled={expired} /></label>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label><Label>New Batch Expiry Date</Label><input className={field} type="date" min={timeGuardOff ? undefined : today} value={batch.expiry_date} onChange={event => setBatch({ ...batch, expiry_date: event.target.value })} disabled={expired} /></label>
+          <label><Label>Supplier <span className="font-normal text-gray-400">(Optional)</span></Label><input className={field} value={batch.supplier} onChange={event => setBatch({ ...batch, supplier: textOnly(event.target.value) })} maxLength={150} disabled={expired} /></label>
+        </div>
+        <p className="rounded-[10px] border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+          Existing batch expiration dates are always preserved and never overwritten. First-expiry stock is dispensed first.
+        </p>
+        {error && <p role="alert" className="rounded-[10px] bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       </div>
       <Footer>
         <button type="button" onClick={close} disabled={saving} className={cancelButton}>Cancel</button>
-        <button type="submit" disabled={!valid || saving} className={confirmButton}>{saving ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <PackagePlus size={16} aria-hidden="true" />}{saving ? 'Saving…' : `Add ${quantity || 0} ${medicine.unit}`}</button>
+        <button type="submit" disabled={!valid || saving} className={confirmButton}>{saving ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <PackagePlus size={16} aria-hidden="true" />}{saving ? 'Saving…' : `Save Batch (+${quantity || 0} ${medicine.unit})`}</button>
       </Footer>
     </form>
   </Modal>;

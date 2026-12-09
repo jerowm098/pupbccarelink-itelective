@@ -282,10 +282,26 @@ const NurseMedicine = () => {
                     </div>
                     <div className="col-span-2 lg:col-span-1"><span className={`${cellLabel} mb-1`}>Stock Status</span><span className={`${badge} ${state.pill}`}><span className={`h-1.5 w-1.5 rounded-full ${state.dot}`} aria-hidden="true" />{state.label}</span></div>
                     <div className="col-span-2 flex items-center gap-2 lg:col-span-1">
-                      <button type="button" onClick={() => setDialog({ kind: 'restock', medicine })} aria-label={`Restock ${medicine.name}`}
-                        className={`${rowButton} border-maroon-300 bg-white text-maroon-800 hover:bg-maroon-50 dark:border-maroon-700 dark:bg-transparent dark:text-maroon-300 dark:hover:bg-maroon-900/20`}><PackagePlus className="h-3.5 w-3.5" aria-hidden="true" />Restock</button>
-                      <button type="button" onClick={() => setDialog({ kind: 'form', medicine })} aria-label={`Edit ${medicine.name}`}
-                        className={`${rowButton} border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-transparent dark:text-gray-200 dark:hover:bg-gray-700`}><Pencil className="h-3.5 w-3.5" aria-hidden="true" />Edit</button>
+                      <button
+                        type="button"
+                        onClick={() => setDialog({ kind: 'batch', medicine })}
+                        disabled={Boolean(medicine.is_expired)}
+                        title={medicine.is_expired ? 'Expired medicines cannot be updated or receive new batches' : `Add batch for ${medicine.name}`}
+                        aria-label={`Add batch for ${medicine.name}`}
+                        className={`${rowButton} border-maroon-300 bg-white text-maroon-800 hover:bg-maroon-50 disabled:opacity-45`}
+                      >
+                        <PackagePlus className="h-3.5 w-3.5" aria-hidden="true" />Add Batch
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDialog({ kind: 'form', medicine })}
+                        disabled={Boolean(medicine.is_expired)}
+                        title={medicine.is_expired ? 'Expired medicines cannot be updated' : `Edit ${medicine.name}`}
+                        aria-label={`Edit ${medicine.name}`}
+                        className={`${rowButton} border-gray-200 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-45`}
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />Edit
+                      </button>
                       <RowMenu medicine={medicine} onHistory={item => setHistoryMedicine(item)} onExport={exportFromMenu}
                         onMovement={item => setDialog({ kind: 'movement', medicine: item })} onDelete={item => setDialog({ kind: 'delete', medicine: item })} />
                     </div>
@@ -335,7 +351,7 @@ const NurseMedicine = () => {
       )}
 
       {dialog?.kind === 'form' && <MedicineFormModal medicine={dialog.medicine} categories={formCategories} timeGuardOff={timeGuardOff} onClose={() => setDialog(null)} onSaved={done} />}
-      {dialog?.kind === 'restock' && <RestockModal medicine={dialog.medicine} timeGuardOff={timeGuardOff} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === 'batch' && <RestockModal medicine={dialog.medicine} timeGuardOff={timeGuardOff} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'movement' && <MovementModal medicine={dialog.medicine} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'delete' && <DeleteModal medicine={dialog.medicine} onClose={() => setDialog(null)} onDone={text => { if (historyMedicine?.id === dialog.medicine.id) setHistoryMedicine(null); done(text); }} />}
     </div>

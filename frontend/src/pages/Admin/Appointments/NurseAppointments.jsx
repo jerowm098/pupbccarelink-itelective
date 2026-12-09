@@ -17,7 +17,7 @@ import { searchOnly, textOnly } from '../../../utils/inputFilters';
 const SERVICES = ['Consultation', 'Medical Certificate', 'Medical Clearance', 'Follow-up Checkup', 'Vaccination', 'Other'];
 const TIME_SLOTS = [
   '8:00 AM', '8:30 AM', '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM',
-  '1:00 PM', '1:30 PM', '2:00 PM', '2:30 PM', '3:00 PM', '3:30 PM', '4:00 PM', '4:30 PM',
+  '12:00 PM', '12:30 PM', '1:00 PM', '1:30 PM', '2:00 PM', '2:30 PM', '3:00 PM', '3:30 PM', '4:00 PM', '4:30 PM', '5:00 PM',
 ];
 const fieldClass = 'w-full rounded-[10px] border border-gray-200 bg-white py-2.5 text-sm focus:border-maroon-500 focus:outline-none focus:ring-2 focus:ring-maroon-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-white';
 

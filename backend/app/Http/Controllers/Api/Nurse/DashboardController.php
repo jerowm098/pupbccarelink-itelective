@@ -334,6 +334,7 @@ class DashboardController extends Controller
         $byService = [];
 
         $records = $appointments->map(function ($a) use (&$byStatus, &$byService) {
+            /** @var Appointment $a */
             $effectiveStatus = ($a->status === 'approved' && $a->no_show) ? 'expired' : $a->status;
             if (array_key_exists($effectiveStatus, $byStatus)) {
                 $byStatus[$effectiveStatus]++;
@@ -351,7 +352,7 @@ class DashboardController extends Controller
                 'course' => $a->user?->profile?->course ?: ($a->user?->course ?: '—'),
                 'service' => $service,
                 'status' => $effectiveStatus,
-                'archived' => $a->trashed(),
+                'archived' => $a->deleted_at !== null,
                 'concern' => $a->concern ?: '—',
             ];
         });
@@ -458,6 +459,230 @@ class DashboardController extends Controller
                     'service' => $a->service,
                     'status' => ($a->status === 'approved' && $a->no_show) ? 'expired' : $a->status,
                 ])->values(),
+            ],
+        ]);
+    }
+
+    /**
+     * Clinic-wide analytics endpoint: daily trends, appointments, queue metrics,
+     * top complaints & allergies, and medicine inventory / dispensing summary.
+     */
+    public function analytics(Request $request)
+    {
+        $validated = $request->validate([
+            'start_date' => 'nullable|date_format:Y-m-d',
+            'end_date' => 'nullable|date_format:Y-m-d|after_or_equal:start_date',
+        ]);
+
+        $today = Carbon::today('Asia/Manila');
+        $startStr = $validated['start_date'] ?? $today->copy()->subDays(29)->toDateString();
+        $endStr = $validated['end_date'] ?? $today->toDateString();
+
+        $startDate = Carbon::parse($startStr, 'Asia/Manila');
+        $endDate = Carbon::parse($endStr, 'Asia/Manila');
+        if (abs($startDate->diffInDays($endDate)) > 366) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Date range cannot exceed 366 days.',
+                'errors' => ['end_date' => ['Date range cannot exceed 366 days.']],
+            ], 422);
+        }
+
+        $zone = config('app.timezone');
+        $rangeStart = $startDate->copy()->startOfDay()->setTimezone($zone);
+        $rangeEnd = $endDate->copy()->endOfDay()->setTimezone($zone);
+
+        $consultations = Consultation::withTrashed()
+            ->with('user:id,course')
+            ->whereBetween('created_at', [$rangeStart, $rangeEnd])
+            ->get(['id', 'user_id', 'chief_complaint', 'allergy', 'medical_certificate', 'ojt_certificate', 'sick_certificate', 'created_at']);
+
+        $appointments = Appointment::withTrashed()
+            ->whereDate('appointment_date', '>=', $startStr)
+            ->whereDate('appointment_date', '<=', $endStr)
+            ->get(['id', 'appointment_date', 'service', 'status', 'no_show']);
+
+        $checkins = \App\Models\AppointmentCheckin::with('triage:id,appointment_checkin_id,priority')
+            ->whereBetween('created_at', [$rangeStart, $rangeEnd])
+            ->get(['id', 'status', 'reinstated_at', 'created_at']);
+
+        // Build daily trend map (cap to last 31 days for chart readability if range is huge, or full range up to 90 days)
+        $trendStart = $endDate->copy()->subDays(min(29, (int) abs($startDate->diffInDays($endDate))));
+        if ($trendStart->lt($startDate)) {
+            $trendStart = $startDate->copy();
+        }
+        $daily = [];
+        for ($d = $trendStart->copy(); $d->lte($endDate); $d->addDay()) {
+            $key = $d->toDateString();
+            $daily[$key] = [
+                'date' => $key,
+                'label' => $d->format('M j'),
+                'consultations' => 0,
+                'appointments' => 0,
+                'checkins' => 0,
+                'no_shows' => 0,
+            ];
+        }
+
+        foreach ($consultations as $c) {
+            /** @var Consultation $c */
+            $k = optional($c->created_at)->setTimezone('Asia/Manila')->toDateString();
+            if ($k && isset($daily[$k])) {
+                $daily[$k]['consultations']++;
+            }
+        }
+        foreach ($appointments as $a) {
+            /** @var Appointment $a */
+            $k = substr((string) $a->appointment_date, 0, 10);
+            if (isset($daily[$k])) {
+                $daily[$k]['appointments']++;
+            }
+        }
+        foreach ($checkins as $ch) {
+            /** @var \App\Models\AppointmentCheckin $ch */
+            $k = optional($ch->created_at)->setTimezone('Asia/Manila')->toDateString();
+            if ($k && isset($daily[$k])) {
+                $daily[$k]['checkins']++;
+                if ($ch->status === 'no_show') {
+                    $daily[$k]['no_shows']++;
+                }
+            }
+        }
+
+        // Top complaints
+        $complaintCounts = [];
+        $allergyCounts = [];
+        $byCourse = [];
+        foreach ($consultations as $c) {
+            $cc = trim((string) ($c->chief_complaint ?? ''));
+            if ($cc !== '') {
+                $complaintCounts[$cc] = ($complaintCounts[$cc] ?? 0) + 1;
+            }
+            $al = trim((string) ($c->allergy ?? ''));
+            if ($al !== '' && ! in_array(strtolower($al), ['none', 'n/a', 'na', 'nil', '-'], true)) {
+                foreach (preg_split('/[,;]+/', $al) as $part) {
+                    $item = trim($part);
+                    if ($item !== '') {
+                        $allergyCounts[$item] = ($allergyCounts[$item] ?? 0) + 1;
+                    }
+                }
+            }
+            $course = trim((string) ($c->user?->course ?? '')) ?: 'Unspecified';
+            $byCourse[$course] = ($byCourse[$course] ?? 0) + 1;
+        }
+
+        // Also surface top reported student allergies from health profiles
+        $profileAllergies = \App\Models\HealthProfile::whereNotNull('allergy_details')
+            ->where('allergy_details', '!=', '')
+            ->pluck('allergy_details');
+        foreach ($profileAllergies as $raw) {
+            $clean = trim((string) $raw);
+            if ($clean === '' || in_array(strtolower($clean), ['none', 'n/a', 'na', 'nil', '-'], true)) {
+                continue;
+            }
+            foreach (preg_split('/[,;]+/', $clean) as $part) {
+                $item = trim($part);
+                if ($item !== '' && mb_strlen($item) <= 80) {
+                    $allergyCounts[$item] = ($allergyCounts[$item] ?? 0) + 1;
+                }
+            }
+        }
+
+        arsort($complaintCounts);
+        arsort($allergyCounts);
+        arsort($byCourse);
+
+        $appointmentStatuses = [
+            'pending' => $appointments->where('status', 'pending')->count(),
+            'approved' => $appointments->filter(fn ($a) => $a->status === 'approved' && ! $a->no_show)->count(),
+            'completed' => $appointments->where('status', 'completed')->count(),
+            'cancelled' => $appointments->where('status', 'cancelled')->count(),
+            'rejected' => $appointments->where('status', 'rejected')->count(),
+            'expired' => $appointments->filter(fn ($a) => $a->status === 'expired' || ($a->status === 'approved' && $a->no_show))->count(),
+        ];
+
+        $priorityBreakdown = [
+            'HIGH' => $checkins->filter(fn ($ch) => strtoupper((string) ($ch->triage?->priority ?? '')) === 'HIGH')->count(),
+            'MEDIUM' => $checkins->filter(fn ($ch) => strtoupper((string) ($ch->triage?->priority ?? '')) === 'MEDIUM')->count(),
+            'LOW' => $checkins->filter(fn ($ch) => strtoupper((string) ($ch->triage?->priority ?? 'LOW')) === 'LOW')->count(),
+        ];
+
+        // Medicine inventory & dispensing summary
+        $medicines = \App\Models\Medicine::with('batches')->get();
+        $lowStock = 0;
+        $outOfStock = 0;
+        $expiringSoon = 0;
+        $expiredCount = 0;
+        $todayDate = today();
+        $soonDate = today()->addDays(30);
+
+        foreach ($medicines as $m) {
+            /** @var \App\Models\Medicine $m */
+            if ($m->quantity <= 0) {
+                $outOfStock++;
+            } elseif ($m->quantity <= ($m->minimum_stock ?? 10)) {
+                $lowStock++;
+            }
+            $exp = $m->effectiveExpiryDate();
+            if ($exp) {
+                if ($exp->isBefore($todayDate)) {
+                    $expiredCount++;
+                } elseif ($exp->lte($soonDate)) {
+                    $expiringSoon++;
+                }
+            }
+        }
+
+        $dispensedRows = \App\Models\MedicineStockMovement::with('medicine:id,name,unit')
+            ->where('movement_type', 'dispensed')
+            ->whereBetween('created_at', [$rangeStart, $rangeEnd])
+            ->get(['medicine_id', 'quantity']);
+
+        $topDispensedMap = [];
+        $dispensedUnits = 0;
+        foreach ($dispensedRows as $row) {
+            /** @var \App\Models\MedicineStockMovement $row */
+            $qty = abs((int) $row->quantity);
+            $dispensedUnits += $qty;
+            $name = $row->medicine?->name ?? 'Unknown';
+            $topDispensedMap[$name] = ($topDispensedMap[$name] ?? 0) + $qty;
+        }
+        arsort($topDispensedMap);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'start_date' => $startStr,
+                'end_date' => $endStr,
+                'summary' => [
+                    'consultations' => $consultations->count(),
+                    'appointments' => $appointments->count(),
+                    'checkins' => $checkins->count(),
+                    'certificates_issued' => $consultations->filter(fn ($c) => $c->medical_certificate || $c->ojt_certificate || $c->sick_certificate)->count(),
+                    'reinstated_queues' => $checkins->filter(fn ($ch) => $ch->reinstated_at !== null)->count(),
+                    'medicines_dispensed_units' => $dispensedUnits,
+                ],
+                'daily_trend' => array_values($daily),
+                'appointment_status' => $appointmentStatuses,
+                'queue_metrics' => [
+                    'total' => $checkins->count(),
+                    'completed' => $checkins->where('status', 'completed')->count(),
+                    'no_show' => $checkins->where('status', 'no_show')->count(),
+                    'reinstated' => $checkins->filter(fn ($ch) => $ch->reinstated_at !== null)->count(),
+                    'priority' => $priorityBreakdown,
+                ],
+                'top_complaints' => collect($complaintCounts)->take(8)->map(fn ($count, $label) => ['label' => $label, 'count' => $count])->values(),
+                'top_allergies' => collect($allergyCounts)->take(8)->map(fn ($count, $label) => ['label' => $label, 'count' => $count])->values(),
+                'by_course' => collect($byCourse)->take(8)->map(fn ($count, $label) => ['label' => $label, 'count' => $count])->values(),
+                'medicine_inventory' => [
+                    'total' => $medicines->count(),
+                    'low_stock' => $lowStock,
+                    'out_of_stock' => $outOfStock,
+                    'expiring_soon' => $expiringSoon,
+                    'expired' => $expiredCount,
+                    'dispensed_units' => $dispensedUnits,
+                    'top_dispensed' => collect($topDispensedMap)->take(8)->map(fn ($count, $label) => ['label' => $label, 'count' => $count])->values(),
+                ],
             ],
         ]);
     }

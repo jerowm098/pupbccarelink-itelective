@@ -12,6 +12,24 @@ import { escapeHtml } from '../utils/escapeHtml';
  */
 const LIST_KEY = 'carelink.nurse.signatories';
 const SELECTED_KEY = 'carelink.nurse.signatory';
+const ESIGN_KEY = 'carelink.nurse.esignature';
+
+export const saveNurseEsignatureCache = (sig) => {
+  try {
+    if (sig && sig.data) localStorage.setItem(ESIGN_KEY, JSON.stringify(sig));
+    else localStorage.removeItem(ESIGN_KEY);
+  } catch { /* storage blocked */ }
+  changed();
+};
+
+export const readNurseEsignatureCache = () => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(ESIGN_KEY) || 'null');
+    return raw && raw.data ? raw : null;
+  } catch {
+    return null;
+  }
+};
 
 export const DEFAULT_ID = 'default';
 export const SELF_ID = 'self';
@@ -43,12 +61,15 @@ if (typeof window !== 'undefined') {
 
 const selfSignatory = (user) => {
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim();
+  const cachedSig = readNurseEsignatureCache();
   return {
     id: SELF_ID,
     name: name ? `Nurse ${name}` : 'Nurse',
     role: user?.role_title || 'Campus Nurse',
     license: clean(user?.license_number || '', 40),
     note: 'You',
+    esignType: cachedSig?.type || null,
+    esignData: cachedSig?.data || null,
   };
 };
 
@@ -90,11 +111,23 @@ export const removeSignatory = (id) => {
 
 // The signature part of a print template (inside <div class="sign">), as ready-made HTML.
 // With no license number on file, a blank line is left to write it by hand.
-export const signatureBlock = (signatory, templateDir) => [
-  '<div class="signed">',
-  signatory.esign ? `<img class="esign" src="${escapeHtml(templateDir + signatory.esign)}" alt="" />` : '',
-  `<strong>${escapeHtml(signatory.name)}</strong>`,
-  signatory.role ? `<small>${escapeHtml(signatory.role)}</small>` : '',
-  `<small class="lic">Lic. No. ${signatory.license ? escapeHtml(signatory.license) : '<span class="fill"></span>'}</small>`,
-  '</div>',
-].join('');
+export const signatureBlock = (signatory, templateDir) => {
+  let sigMarkup = '';
+  if (signatory.esignData) {
+    if (signatory.esignType === 'draw' && /^data:image\/(png|jpeg|webp);base64,/.test(signatory.esignData)) {
+      sigMarkup = `<img class="esign" src="${escapeHtml(signatory.esignData)}" alt="" />`;
+    } else if (signatory.esignType === 'text') {
+      sigMarkup = `<div class="esign-text" style="font-family:'Segoe Script','Brush Script MT',Georgia,cursive;font-size:22px;line-height:1.1;margin-bottom:2px;">${escapeHtml(signatory.esignData)}</div>`;
+    }
+  } else if (signatory.esign) {
+    sigMarkup = `<img class="esign" src="${escapeHtml(templateDir + signatory.esign)}" alt="" />`;
+  }
+  return [
+    '<div class="signed">',
+    sigMarkup,
+    `<strong>${escapeHtml(signatory.name)}</strong>`,
+    signatory.role ? `<small>${escapeHtml(signatory.role)}</small>` : '',
+    `<small class="lic">Lic. No. ${signatory.license ? escapeHtml(signatory.license) : '<span class="fill"></span>'}</small>`,
+    '</div>',
+  ].join('');
+};

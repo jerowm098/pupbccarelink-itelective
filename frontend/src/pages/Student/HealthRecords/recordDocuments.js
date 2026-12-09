@@ -175,6 +175,7 @@ const consultationData = (record) => {
     is_emergency: isEmergency,
     visit_datetime: formatDateTime(record.date),
     complaint: record.complaint,
+    allergy: record.allergy || '',
     history: record.history,
     symptoms: record.symptoms,
     service: record.appointment?.service,

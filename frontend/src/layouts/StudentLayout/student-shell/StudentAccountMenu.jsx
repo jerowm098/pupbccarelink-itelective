@@ -213,41 +213,7 @@ const StudentAccountMenu = ({ variant = 'sidebar', collapsed = false }) => {
               </span>
             </Link>
 
-            {/* Appearance: the row itself is static; only the switch acts. */}
-            <div className="mt-1 flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm text-gray-700 dark:text-gray-200">
-              <span className={iconBox}><Palette className="h-4 w-4" /></span>
-              <span className="min-w-0 flex-1">
-                <span id="student-appearance-label" className="block font-semibold">Appearance</span>
-                <span className="block text-xs text-gray-500 dark:text-gray-400">
-                  {darkMode ? 'Dark mode is on' : 'Light mode is on'}
-                </span>
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={darkMode}
-                aria-labelledby="student-appearance-label"
-                title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-                onClick={toggleDarkMode}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maroon-600 ${
-                  darkMode ? 'bg-maroon-800' : 'bg-gray-300 dark:bg-gray-600'
-                }`}
-              >
-                <span
-                  className={`flex h-5 w-5 items-center justify-center rounded-full bg-white shadow transition-transform ${
-                    darkMode ? 'translate-x-[22px]' : 'translate-x-0.5'
-                  }`}
-                >
-                  {darkMode ? (
-                    <Moon className="h-3 w-3 text-maroon-800" />
-                  ) : (
-                    <Sun className="h-3 w-3 text-amber-500" />
-                  )}
-                </span>
-              </button>
-            </div>
-
-            <div className="my-2 border-t border-gray-100 dark:border-gray-800" />
+            <div className="my-2 border-t border-gray-100" />
 
             <Link to="/student/help" role="menuitem" onClick={closeMenu} className={itemClass}>
               <HelpCircle className="h-4 w-4 text-gray-500" />

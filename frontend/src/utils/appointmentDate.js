@@ -1,3 +1,5 @@
+import { philippineHolidays } from './phHolidays';
+
 export const CLINIC_TIMEZONE = 'Asia/Manila';
 
 export const clinicDate = (now = new Date()) => {
@@ -42,6 +44,24 @@ export const appointmentTime = (value, time) => {
 export const isClinicSunday = (value) => {
   const day = appointmentDate(value);
   return Boolean(day) && new Date(`${day}T00:00:00Z`).getUTCDay() === 0;
+};
+
+export const getClinicHoliday = (value) => {
+  const day = appointmentDate(value);
+  if (!day) return null;
+  const year = Number(day.slice(0, 4));
+  return philippineHolidays(year).find((item) => item.date === day) || null;
+};
+
+export const isClinicHoliday = (value) => Boolean(getClinicHoliday(value));
+
+export const isClinicClosedDate = (value) => isClinicSunday(value) || isClinicHoliday(value);
+
+export const clinicClosedReason = (value) => {
+  if (isClinicSunday(value)) return 'The clinic is closed on Sundays. Please choose Monday to Saturday.';
+  const holiday = getClinicHoliday(value);
+  if (holiday) return `The clinic is closed on ${holiday.name} (Holiday). Please choose another date.`;
+  return '';
 };
 
 export const groupAppointments = (appointments, now = new Date()) => {

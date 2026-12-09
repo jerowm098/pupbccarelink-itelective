@@ -23,8 +23,8 @@ const fromMedicine = medicine => ({
   expiry_date: medicine.expiry_date ? String(medicine.expiry_date).slice(0, 10) : '', manufacturer: medicine.manufacturer || '', description: medicine.description || '',
 });
 
-function Label({ children, required }) {
-  return <span className="mb-1.5 block text-xs font-semibold text-gray-600 dark:text-gray-300">{children}{required && <span className="ml-0.5 text-red-600" aria-hidden="true">*</span>}</span>;
+function Label({ children }) {
+  return <span className="mb-1.5 block text-xs font-semibold text-gray-600">{children}</span>;
 }
 
 export default function MedicineFormModal({ medicine = null, categories, timeGuardOff, onClose, onSaved }) {
@@ -71,7 +71,7 @@ export default function MedicineFormModal({ medicine = null, categories, timeGua
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-maroon-800 text-white"><Icon size={18} aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-bold">{editing ? 'Edit Medicine' : 'Add Medicine'}</h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400">{editing ? 'Update the details of this medicine. Change the stock with Restock.' : 'Enter the details below to add a new medicine to the inventory.'}</p>
+          <p className="text-sm text-gray-500">{editing ? 'Update the details of this medicine. Record new stock through Add Batch.' : 'Enter the details below to add a new medicine to the inventory.'}</p>
         </div>
         <button type="button" onClick={close} aria-label="Close" className={`rounded-[10px] p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 ${focus}`}><X size={18} /></button>
       </header>
@@ -101,7 +101,19 @@ export default function MedicineFormModal({ medicine = null, categories, timeGua
           <label><Label>Dosage</Label><input className={field} value={form.dosage} onChange={set('dosage')} placeholder="e.g. 1 tablet 3x a day" maxLength={100} /></label>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label><Label required={!editing}>Expiry Date</Label><input className={field} type="date" min={timeGuardOff ? undefined : today} value={form.expiry_date} onChange={set('expiry_date')} required={!editing} /></label>
+          <label>
+            <Label>Expiry Date</Label>
+            <input
+              className={`${field} disabled:bg-gray-100 disabled:text-gray-500`}
+              type="date"
+              min={timeGuardOff ? undefined : today}
+              value={form.expiry_date}
+              onChange={set('expiry_date')}
+              required={!editing}
+              disabled={editing}
+            />
+            {editing && <span className="mt-1 block text-[11px] text-gray-500">Preserved automatically; add a new batch to record new stock expiration.</span>}
+          </label>
           <label><Label>Brand/Manufacturer <span className="font-normal text-gray-400">(Optional)</span></Label><input className={field} value={form.manufacturer} onChange={set('manufacturer')} placeholder="e.g. Biogesic" maxLength={150} /></label>
         </div>
         <label className="block"><Label>Notes <span className="font-normal text-gray-400">(Optional)</span></Label>
@@ -113,7 +125,7 @@ export default function MedicineFormModal({ medicine = null, categories, timeGua
 
       <footer className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 px-5 py-4 sm:px-6 dark:border-gray-700 dark:bg-gray-900/30">
         <button type="button" onClick={close} disabled={saving} className={`inline-flex h-10 items-center rounded-[10px] border border-maroon-300 bg-white px-5 text-sm font-semibold text-maroon-800 hover:bg-maroon-50 disabled:opacity-50 dark:border-maroon-700 dark:bg-transparent dark:text-maroon-300 dark:hover:bg-maroon-900/20 ${focus}`}>Cancel</button>
-        <button type="submit" disabled={saving} className={`inline-flex h-10 items-center gap-2 rounded-[10px] bg-maroon-800 px-5 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-60 ${focus}`}>
+        <button type="submit" disabled={saving || Boolean(editing && medicine?.is_expired)} className={`inline-flex h-10 items-center gap-2 rounded-[10px] bg-maroon-800 px-5 text-sm font-semibold text-white hover:bg-maroon-900 disabled:opacity-60 ${focus}`}>
           {saving ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}{saving ? 'Saving…' : editing ? 'Save Changes' : 'Save Medicine'}
         </button>
       </footer>

@@ -34,25 +34,6 @@ class AppointmentController extends Controller
         'Other',
     ];
 
-    private const TIME_SLOTS = [
-        '8:00 AM',
-        '8:30 AM',
-        '9:00 AM',
-        '9:30 AM',
-        '10:00 AM',
-        '10:30 AM',
-        '11:00 AM',
-        '11:30 AM',
-        '1:00 PM',
-        '1:30 PM',
-        '2:00 PM',
-        '2:30 PM',
-        '3:00 PM',
-        '3:30 PM',
-        '4:00 PM',
-        '4:30 PM',
-    ];
-
     public function index()
     {
         $appointments = Appointment::where('user_id', auth()->id())
@@ -95,12 +76,14 @@ class AppointmentController extends Controller
         $this->ensureDateNotPast($date);
 
         if (AppointmentSlot::isClosed($date)) {
+            $holiday = AppointmentSlot::holidayName($date);
             return response()->json([
                 'success' => true,
-                'message' => 'The clinic is closed on Sundays.',
+                'message' => AppointmentSlot::closedReason($date) ?? 'The clinic is closed on the selected date.',
                 'data' => [
                     'date' => $date,
                     'closed' => true,
+                    'holiday' => $holiday,
                     'slots' => [],
                 ],
             ]);
@@ -183,7 +166,7 @@ class AppointmentController extends Controller
 
                 'time_slot' =>
                     'required|string|in:' .
-                    implode(',', self::TIME_SLOTS),
+                    implode(',', AppointmentSlot::TIME_SLOTS),
 
                 'concern' =>
                     'required|string|max:1000',
@@ -351,7 +334,7 @@ class AppointmentController extends Controller
                             'required|string|in:' .
                             implode(
                                 ',',
-                                self::TIME_SLOTS
+                                AppointmentSlot::TIME_SLOTS
                             ),
 
                         'concern' =>
@@ -833,7 +816,7 @@ class AppointmentController extends Controller
                 response()->json([
                     'success' => false,
                     'message' =>
-                        'The clinic is closed on Sundays. Please choose Monday to Saturday.',
+                        AppointmentSlot::closedReason($date) ?? 'The clinic is closed on the selected date.',
                 ], 422)
             );
         }

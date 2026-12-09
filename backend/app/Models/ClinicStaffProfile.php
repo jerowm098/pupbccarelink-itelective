@@ -21,10 +21,14 @@ class ClinicStaffProfile extends Model
         'room',
         'license_number',
         'is_on_duty',
+        'esignature_type',
+        'esignature_data',
+        'esignature_updated_at',
     ];
 
     protected $casts = [
         'is_on_duty' => 'boolean',
+        'esignature_updated_at' => 'datetime',
     ];
 
     protected static function boot()

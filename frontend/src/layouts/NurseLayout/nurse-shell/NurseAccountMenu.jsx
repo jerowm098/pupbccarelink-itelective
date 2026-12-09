@@ -194,36 +194,7 @@ const NurseAccountMenu = ({
               </button>
             </div>
 
-            <div className="mt-1 flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm text-gray-700 dark:text-gray-200">
-              <span className={iconBox}><Palette className="h-4 w-4" /></span>
-              <span className="min-w-0 flex-1">
-                <span id="nurse-appearance-label" className="block font-semibold">Appearance</span>
-                <span className="block text-xs text-gray-500 dark:text-gray-400">
-                  {darkMode ? 'Dark mode is on' : 'Light mode is on'}
-                </span>
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={darkMode}
-                aria-labelledby="nurse-appearance-label"
-                title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-                onClick={toggleDarkMode}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
-                  darkMode ? 'bg-maroon-800' : 'bg-gray-300'
-                }`}
-              >
-                <span
-                  className={`flex h-5 w-5 items-center justify-center rounded-full bg-white shadow transition-transform ${
-                    darkMode ? 'translate-x-[22px]' : 'translate-x-0.5'
-                  }`}
-                >
-                  {darkMode ? <Moon className="h-3 w-3 text-maroon-800" /> : <Sun className="h-3 w-3 text-yellow-500" />}
-                </span>
-              </button>
-            </div>
-
-            <div className="my-2 border-t border-gray-100 dark:border-gray-700" />
+            <div className="my-2 border-t border-gray-100" />
 
             <button
               type="button"

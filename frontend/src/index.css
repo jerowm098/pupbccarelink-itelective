@@ -1,7 +1,5 @@
 @import "tailwindcss";
 
-@variant dark (&:where(.dark, .dark *));
-
 /* Big screens that are also tall enough (used by the login pages to avoid scrolling) */
 @custom-variant tall (@media (min-width: 96rem) and (min-height: 62.5rem));
 @custom-variant roomy (@media (min-height: 50rem));
@@ -18,6 +16,8 @@ input[type="password"]::-ms-clear {
  * 500 and darker pass 4.5:1 as text on white.
  */
 @theme static {
+  --font-sans: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-signature: 'Segoe Script', 'Brush Script MT', 'Apple Chancery', Georgia, cursive;
   --color-maroon-50: #fff4f3;
   --color-maroon-100: #fde7e6;
   --color-maroon-200: #facecd;
@@ -29,6 +29,14 @@ input[type="password"]::-ms-clear {
   --color-maroon-800: #800000;
   --color-maroon-900: #5f0415;
   --color-maroon-950: #3d050c;
+  /* Clinical color psychology tokens: calm trust (slate/teal), institutional authority (PUP maroon), warm clean canvas */
+  --color-clinic-canvas: #f8f6f4;
+  --color-clinic-surface: #ffffff;
+  --color-clinic-ink: #1e293b;
+  --color-clinic-muted: #64748b;
+  --color-clinic-border: #e5e0dc;
+  --color-clinic-calm: #0f766e;
+  --color-clinic-calm-soft: #f0fdfa;
 }
 
 .recovery-auth-background {
@@ -99,127 +107,56 @@ input[type="password"]::-ms-clear {
   75%, 100% { opacity: 1; }
 }
 
-html { color-scheme: light; }
-html.dark {
-  color-scheme: dark;
-  --dashboard-bg: #111827;
-  --dashboard-surface: #1f2937;
-  --dashboard-header: #111827;
-  --dashboard-soft: #1f2937;
-  --dashboard-border: #1f2937;
-  --dashboard-outline: #374151;
-  --dashboard-text: #f3f4f6;
-  --dashboard-muted: #9ca3af;
-  --dashboard-accent: #f3f4f6;
-  --dashboard-selected-bg: #ffffff1a;
-  --dashboard-selected-text: #ffffff;
-}
-.dark body { background-color: var(--dashboard-bg); color: var(--dashboard-text); }
-
 /* ============================================================
-   Global Dashboard Dark Mode (shared by Nurse & Student portals)
+   Unified Light / Institutional Clinical Theme (All Portals)
    ============================================================ */
-.dark :is(.nurse-shell, .student-approved-shell) {
-  background-color: var(--dashboard-bg);
-  color: var(--dashboard-text);
+html {
+  color-scheme: light;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
-.dark :is(.nurse-sidebar, .student-sidebar) {
-  background: linear-gradient(to bottom, var(--dashboard-surface), var(--dashboard-bg));
-  box-shadow: 0 25px 50px -12px #0000004d;
+body {
+  background-color: var(--color-clinic-canvas);
+  color: var(--color-clinic-ink);
+  font-family: var(--font-sans);
 }
 
-.dark :is(.nurse-sidebar-brand, .student-sidebar-brand) {
-  border-bottom-color: #ffffff0d;
+/* Fast, responsive, consistent button feel across all portals, modals, tables, and forms */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+  touch-action: manipulation;
+  transition-property: background-color, border-color, color, box-shadow, transform, opacity;
+  transition-duration: 120ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
-.dark :is(.nurse-brand-symbol, .student-brand-symbol) {
-  background: #ffffff1a;
+button:not(:disabled):active,
+[role="button"]:not([aria-disabled="true"]):active {
+  transform: scale(0.985);
 }
 
-.dark :is(.nurse-sidebar-campus, .student-sidebar-campus) {
-  opacity: .08;
+button:disabled,
+[role="button"][aria-disabled="true"] {
+  cursor: not-allowed;
 }
 
-.dark :is(.nurse-nav-link, .student-sidebar-nav > a) {
-  color: #d1d5db;
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-maroon-700);
+  outline-offset: 2px;
 }
 
-.dark :is(.nurse-nav-link:hover, .student-sidebar-nav > a:hover) {
-  background: #ffffff0d;
-  color: #fff;
+/* Handwritten-style typed e-signature display */
+.font-signature {
+  font-family: var(--font-signature);
 }
-
-/* Consistent neutral selected state across both portals in dark mode */
-.dark :is(.nurse-nav-link[aria-current="page"], .student-sidebar-nav > a[aria-current="page"]) {
-  background: var(--dashboard-selected-bg);
-  color: var(--dashboard-selected-text);
-  box-shadow: none;
-}
-
-.dark :is(.nurse-header, .student-header) {
-  background: color-mix(in srgb, var(--dashboard-header) 80%, transparent);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border-bottom-color: var(--dashboard-border);
-  box-shadow: none;
-}
-
-.dark :is(.nurse-shell, .student-approved-shell) :is(button, a, input, select, textarea):focus-visible {
-  outline-color: #9ca3af;
-}
-
-/* Remove maroon/rose accents inside dashboards in dark mode so selected tabs,
-   buttons, and active states stay neutral slate/gray like the Nurse dark theme. */
-.dark :is(.nurse-shell, .student-approved-shell) :is([class*="dark:bg-maroon-"], [class*="dark:bg-rose-"]) {
-  background-color: #374151;
-}
-.dark :is(.nurse-shell, .student-approved-shell) :is([class*="dark:border-maroon-"], [class*="dark:border-rose-"]) {
-  border-color: #4b5563;
-}
-.dark :is(.nurse-shell, .student-approved-shell) :is([class*="dark:text-maroon-"], [class*="dark:text-rose-"]) {
-  color: #f3f4f6;
-}
-.dark :is(.nurse-shell, .student-approved-shell) :is([class*="dark:hover:bg-maroon-"], [class*="dark:hover:bg-rose-"]):hover {
-  background-color: #374151;
-}
-.dark :is(.nurse-shell, .student-approved-shell) :is(.bg-maroon-800, .bg-maroon-900):not([class*="dark:bg-"]) {
-  background-color: #374151;
-  color: #ffffff;
-}
-.dark :is(.nurse-shell, .student-approved-shell) :is(.border-maroon-800, .border-maroon-900):not([class*="dark:border-"]) {
-  border-color: #4b5563;
-}
-
-/* Fallbacks for older screens. Explicit dark utilities always take precedence. */
-.dark .bg-white:not([class*="dark:bg-"]) { background-color: #1f2937; }
-.dark :is(.bg-gray-50, .bg-slate-50):not([class*="dark:bg-"]) { background-color: #111827; }
-.dark :is(.bg-gray-100, .bg-slate-100):not([class*="dark:bg-"]) { background-color: #263244; }
-.dark :is(.bg-gray-200, .bg-slate-200):not([class*="dark:bg-"]) { background-color: #374151; }
-.dark :is(.bg-gray-300, .bg-slate-300):not([class*="dark:bg-"]) { background-color: #4b5563; }
-.dark :is(.border-gray-100, .border-gray-200, .border-slate-100, .border-slate-200):not([class*="dark:border-"]) { border-color: #374151; }
-.dark :is(.border-gray-300, .border-slate-300):not([class*="dark:border-"]) { border-color: #4b5563; }
-.dark :is(.text-gray-950, .text-gray-900, .text-gray-800, .text-slate-950, .text-slate-900, .text-slate-800):not([class*="dark:text-"]) { color: #e5e7eb; }
-.dark :is(.text-gray-700, .text-gray-600, .text-slate-700, .text-slate-600):not([class*="dark:text-"]) { color: #cbd5e1; }
-.dark :is(.text-gray-500, .text-gray-400, .text-slate-500, .text-slate-400):not([class*="dark:text-"]) { color: #9ca3af; }
-.dark :is(.text-maroon-600, .text-maroon-700, .text-maroon-800, .text-maroon-900):not([class*="dark:text-"]) { color: #e5e7eb; }
-.dark :is(.bg-maroon-50, .bg-maroon-100, .bg-rose-50, .bg-rose-100):not([class*="dark:bg-"]) { background-color: #1f2937; }
-.dark :is(.text-rose-700, .text-rose-800):not([class*="dark:text-"]) { color: #d1d5db; }
-.dark :is(.bg-red-50, .bg-red-100):not([class*="dark:bg-"]) { background-color: #40232b; }
-.dark :is(.text-red-600, .text-red-700, .text-red-800):not([class*="dark:text-"]) { color: #fca5a5; }
-.dark :is(.bg-green-50, .bg-green-100):not([class*="dark:bg-"]) { background-color: #173a30; }
-.dark :is(.text-green-600, .text-green-700, .text-green-800):not([class*="dark:text-"]) { color: #86efac; }
-.dark :is(.bg-blue-50, .bg-blue-100):not([class*="dark:bg-"]) { background-color: #1f3354; }
-.dark :is(.text-blue-600, .text-blue-700, .text-blue-800):not([class*="dark:text-"]) { color: #93c5fd; }
-.dark :is(.bg-yellow-50, .bg-yellow-100, .bg-orange-50, .bg-orange-100):not([class*="dark:bg-"]) { background-color: #403323; }
-.dark :is(.text-yellow-600, .text-yellow-700, .text-orange-600, .text-orange-700):not([class*="dark:text-"]) { color: #fcd34d; }
-.dark :is(.bg-purple-50, .bg-purple-100):not([class*="dark:bg-"]) { background-color: #352847; }
-.dark :is(.text-purple-600, .text-purple-700):not([class*="dark:text-"]) { color: #d8b4fe; }
-.dark :is(input, textarea)::placeholder { color: #9ca3af; opacity: 1; }
-.dark :is(input, select, textarea):focus-visible { outline-color: #9ca3af; }
-.dark .hover\:bg-gray-50:hover:not([class*="dark:hover:bg-"]),
-.dark .hover\:bg-gray-100:hover:not([class*="dark:hover:bg-"]),
-.dark .hover\:bg-slate-100:hover:not([class*="dark:hover:bg-"]) { background-color: #374151; }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-fadeInUp, .animate-fadeIn, .animate-shake { animation: none; }
@@ -308,18 +245,6 @@ html.dark {
 
   .landing-scroll::-webkit-scrollbar-thumb:hover {
     background-color: #ab9ea2;
-  }
-
-  .dark .landing-scroll {
-    scrollbar-color: #4a4149 transparent;
-  }
-
-  .dark .landing-scroll::-webkit-scrollbar-thumb {
-    background-color: #4a4149;
-  }
-
-  .dark .landing-scroll::-webkit-scrollbar-thumb:hover {
-    background-color: #5c525b;
   }
 }
 

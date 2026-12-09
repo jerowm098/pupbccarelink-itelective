@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PhilippineHolidays;
 use App\Support\TimeGuard;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,7 +16,7 @@ class AppointmentSlot extends Model
 
     private const MAX_SLOTS = 10;
 
-    private const TIME_SLOTS = [
+    public const TIME_SLOTS = [
         '8:00 AM',
         '8:30 AM',
         '9:00 AM',
@@ -24,6 +25,8 @@ class AppointmentSlot extends Model
         '10:30 AM',
         '11:00 AM',
         '11:30 AM',
+        '12:00 PM',
+        '12:30 PM',
         '1:00 PM',
         '1:30 PM',
         '2:00 PM',
@@ -32,6 +35,7 @@ class AppointmentSlot extends Model
         '3:30 PM',
         '4:00 PM',
         '4:30 PM',
+        '5:00 PM',
     ];
 
     protected $fillable = [
@@ -202,12 +206,48 @@ class AppointmentSlot extends Model
     }
 
     /**
-     * Sunday closure, unless the Developer Tools time guard is off.
+     * Sunday or Philippine holiday closure, unless the Developer Tools time guard is off.
      */
     public static function isClosed($date, ?bool $bypassTimeGuard = null): bool
     {
         $bypass = $bypassTimeGuard ?? TimeGuard::bypassed();
-        return self::isSunday($date) && !$bypass;
+        if ($bypass) {
+            return false;
+        }
+
+        return self::isSunday($date) || self::isHoliday($date);
+    }
+
+    public static function isHoliday($date): bool
+    {
+        $date = self::normalizeDate($date);
+
+        return PhilippineHolidays::isHoliday($date);
+    }
+
+    public static function holidayName($date): ?string
+    {
+        $date = self::normalizeDate($date);
+
+        return PhilippineHolidays::getHolidayName($date);
+    }
+
+    public static function closedReason($date, ?bool $bypassTimeGuard = null): ?string
+    {
+        if (! self::isClosed($date, $bypassTimeGuard)) {
+            return null;
+        }
+
+        if (self::isSunday($date)) {
+            return 'The clinic is closed on Sundays. Please select a date from Monday to Saturday.';
+        }
+
+        $holiday = self::holidayName($date);
+        if ($holiday) {
+            return "The clinic is closed on {$holiday} (Holiday). Please select another date.";
+        }
+
+        return 'The clinic is closed on the selected date.';
     }
 
     public static function isSunday(

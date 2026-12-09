@@ -103,11 +103,18 @@ const HealthProfile = ({ onBack }) => {
   const user = getUser('student');
   const isFemale = user.gender === 'female' || user.gender === 'Female';
 
+  const DRAFT_KEY = 'carelink.student.healthProfileDraft';
+
   // `?step=N` opens a section directly (the Profile page's Edit buttons).
   const [searchParams] = useSearchParams();
   const [step, setStep] = useState(() => {
     const requested = Number(searchParams.get('step'));
-    return Number.isInteger(requested) && requested >= 1 && requested <= 6 ? requested : 1;
+    if (Number.isInteger(requested) && requested >= 1 && requested <= 6) return requested;
+    try {
+      const savedDraft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+      if (Number.isInteger(savedDraft?.step) && savedDraft.step >= 1 && savedDraft.step <= 6) return savedDraft.step;
+    } catch { /* ignore */ }
+    return 1;
   });
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
@@ -153,18 +160,37 @@ const HealthProfile = ({ onBack }) => {
       if (data?.success !== true) throw new Error('Profile could not be loaded');
       setProfileExists(Boolean(data.data));
       if (data.data) {
-        setForm(current => Object.fromEntries(Object.entries(current).map(([key, initial]) => {
-          let value = data.data[key] ?? initial;
-          // A saved profile may contain nulls or JSON-backed list values.
-          if (key === 'medical_history' || key === 'family_history') {
-            value = Array.isArray(value) ? value : [];
-          } else if (key === 'consent_date') {
-            value = getManilaDateString();
-          } else if (key.includes('date') || key === 'last_menstrual_period') {
-            value = typeof value === 'string' ? value.slice(0, 10) : '';
+        setForm(current => {
+          const fromServer = Object.fromEntries(Object.entries(current).map(([key, initial]) => {
+            let value = data.data[key] ?? initial;
+            // A saved profile may contain nulls or JSON-backed list values.
+            if (key === 'medical_history' || key === 'family_history') {
+              value = Array.isArray(value) ? value : [];
+            } else if (key === 'consent_date') {
+              value = getManilaDateString();
+            } else if (key.includes('date') || key === 'last_menstrual_period') {
+              value = typeof value === 'string' ? value.slice(0, 10) : '';
+            }
+            return [key, value];
+          }));
+          if (fromServer.other_medical_history && !fromServer.medical_history.includes('Others')) {
+            fromServer.medical_history = [...fromServer.medical_history, 'Others'];
           }
-          return [key, value];
-        })));
+          try {
+            const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+            if (draft?.form && typeof draft.form === 'object') {
+              return { ...fromServer, ...draft.form, consent_date: getManilaDateString() };
+            }
+          } catch { /* ignore */ }
+          return fromServer;
+        });
+      } else {
+        try {
+          const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+          if (draft?.form && typeof draft.form === 'object') {
+            setForm(current => ({ ...current, ...draft.form, consent_date: getManilaDateString() }));
+          }
+        } catch { /* ignore */ }
       }
       setMessage('');
     }).catch(() => {
@@ -178,11 +204,19 @@ const HealthProfile = ({ onBack }) => {
     return () => { active = false; };
   }, [reloadKey]);
 
+  // Persist unsaved health profile wizard inputs across page refreshes.
+  useEffect(() => {
+    if (pageLoading || loadFailed) return;
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ step, form }));
+    } catch { /* storage unavailable */ }
+  }, [step, form, pageLoading, loadFailed]);
+
   const medicalHistoryList = [
     "Convulsion / Epilepsy", "Tonsillitis (Recurrent)", "Hypertension (High Blood Pressure)",
     "Heart Disease", "Bronchial Asthma", "Tuberculosis", "COVID-19", "Pneumonia",
     "Bleeding Tendencies", "Diabetes Mellitus (High Blood Sugar)", "Kidney Disease",
-    "Hernia", "Hemorrhoids (Almoranas)"
+    "Hernia", "Hemorrhoids (Almoranas)", "Others"
   ];
 
   const familyHistoryList = [
@@ -310,10 +344,12 @@ const HealthProfile = ({ onBack }) => {
 
       if (response.data.success) {
         setProfileExists(true);
+        try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
         const currentUser = getUser('student');
         setUser({ ...currentUser, profile: { ...(currentUser.profile || {}), health_profile_completed: true } }, 'student');
         window.dispatchEvent(new Event('storage'));
         window.dispatchEvent(new CustomEvent('healthProfileUpdated'));
+        window.dispatchEvent(new CustomEvent('carelink:health-profile-saved'));
         setShowCompletion(true);
       }
     } catch (err) {
@@ -516,20 +552,20 @@ const HealthProfile = ({ onBack }) => {
             {step === 1 && (
               <div className="space-y-4">
                 <div>
-                  <label className={labelClass}>Full Name <span className="text-red-400">*</span></label>
+                  <label className={labelClass}>Full Name</label>
                   <input className={inputClass('emergency_name')} name="emergency_name" value={form.emergency_name} onChange={handleChange} placeholder="Juan Dela Cruz" maxLength={100} />
                   {errors.emergency_name && <p className={errorClass}>{errors.emergency_name}</p>}
                 </div>
                 <div>
-                  <label className={labelClass}>Relationship <span className="text-red-400">*</span></label>
+                  <label className={labelClass}>Relationship</label>
                   <span className="relative block"><select className={`${inputClass('emergency_relationship')} cursor-pointer appearance-none pr-10`} name="emergency_relationship" value={form.emergency_relationship} onChange={handleChange}>
                     {form.emergency_relationship && !['Parent', 'Guardian', 'Sibling', 'Spouse', 'Relative', 'Friend', 'Other'].includes(form.emergency_relationship) && <option>{form.emergency_relationship}</option>}
                     <option value="">Select</option><option>Parent</option><option>Guardian</option><option>Sibling</option><option>Spouse</option><option>Relative</option><option>Friend</option><option>Other</option>
-                  </select><ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-gray-500" /></span>
+                  </select><ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" /></span>
                   {errors.emergency_relationship && <p className={errorClass}>{errors.emergency_relationship}</p>}
                 </div>
                 <div>
-                  <label className={labelClass}>Phone Number <span className="text-red-400">*</span></label>
+                  <label className={labelClass}>Phone Number</label>
                   <PhilippineMobileInput className={inputClass('emergency_phone')} name="emergency_phone" value={form.emergency_phone} onChange={handleChange} autoComplete="off" aria-label="Emergency contact mobile number, the 10 digits after +63" />
                   {errors.emergency_phone && <p className={errorClass}>{errors.emergency_phone}</p>}
                 </div>
@@ -539,13 +575,18 @@ const HealthProfile = ({ onBack }) => {
             {step === 2 && (
               <div className="space-y-5">
                 <div>
-                  <label className="text-sm font-semibold text-gray-700 dark:text-gray-300 block mb-3">A. Past Medical History</label>
+                  <label className="text-sm font-semibold text-gray-700 block mb-3">A. Past Medical History</label>
                   <CheckboxGrid items={[...new Set([...medicalHistoryList, ...form.medical_history])]} selected={form.medical_history} onToggle={handleMedicalHistoryToggle} />
                   {form.medical_history.length > 0 && <p className="text-xs text-maroon-600 mt-2">Selected: {form.medical_history.join(', ')}</p>}
+                  {(form.medical_history.includes('Others') || Boolean(form.other_medical_history)) && (
+                    <div className="mt-3">
+                      <label className={labelClass}>Please specify other past medical history</label>
+                      <input className={inputClass('other_medical_history')} name="other_medical_history" value={form.other_medical_history} onChange={handleChange} placeholder="Specify other past medical condition..." maxLength={191} />
+                    </div>
+                  )}
                 </div>
                 <div><label className={labelClass}>B. Allergy to <span className={optionalClass}>(optional)</span></label><input className={inputClass('allergy_details')} name="allergy_details" value={form.allergy_details} onChange={handleChange} placeholder="Penicillin, Seafood, Dust, None" maxLength={191} /></div>
-                <div><label className={labelClass}>C. Other Illness <span className={optionalClass}>(optional)</span></label><input className={inputClass('other_medical_history')} name="other_medical_history" value={form.other_medical_history} onChange={handleChange} placeholder="Specify other illness..." maxLength={191} /></div>
-                <div><label className={labelClass}>D. Current Medications <span className={optionalClass}>(optional)</span></label><input className={inputClass('medications')} name="medications" value={form.medications} onChange={handleChange} placeholder="List medications or type None" maxLength={2000} /></div>
+                <div><label className={labelClass}>C. Current Medications <span className={optionalClass}>(optional)</span></label><input className={inputClass('medications')} name="medications" value={form.medications} onChange={handleChange} placeholder="List medications or type None" maxLength={2000} /></div>
               </div>
             )}
 
@@ -607,10 +648,10 @@ const HealthProfile = ({ onBack }) => {
             {step === 6 && (
               <div className="space-y-4">
                 <div className="bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-200 dark:border-yellow-800/30 rounded-[10px] p-4 text-xs text-yellow-700 dark:text-yellow-400 leading-relaxed"><strong>Important:</strong> I certify that all information is true. I consent to data processing per RA 10173.</div>
-                <div><label className={labelClass}>Full Name (Electronic Signature) <span className="text-red-400">*</span></label><input className={inputClass('consent_signature')} name="consent_signature" value={form.consent_signature} onChange={handleChange} placeholder="Type your full name" maxLength={191} aria-invalid={Boolean(errors.consent_signature)} />{errors.consent_signature && <p role="alert" className={errorClass}>{errors.consent_signature}</p>}</div>
-                <div><label className={labelClass}>Date</label><input className={`${inputClass('consent_date')} bg-gray-50 dark:bg-gray-600 text-gray-500 cursor-not-allowed`} value={form.consent_date} disabled /></div>
-                <div className="flex items-start space-x-2"><input type="checkbox" name="agree_privacy" checked={form.agree_privacy} onChange={handleChange} className="mt-1 w-4 h-4 rounded accent-maroon-800 flex-shrink-0" /><span className="text-xs text-gray-500 dark:text-gray-400">I agree to the <button type="button" onClick={() => setLegalModal('privacy')} className="cursor-pointer font-semibold text-maroon-600 underline hover:text-maroon-800 dark:text-rose-300 dark:hover:text-rose-200">Privacy Policy</button> <span className="text-red-400">*</span></span></div>{errors.agree_privacy && <p className={errorClass}>{errors.agree_privacy}</p>}
-                <div className="flex items-start space-x-2"><input type="checkbox" name="agree_terms" checked={form.agree_terms} onChange={handleChange} className="mt-1 w-4 h-4 rounded accent-maroon-800 flex-shrink-0" /><span className="text-xs text-gray-500 dark:text-gray-400">I agree to the <button type="button" onClick={() => setLegalModal('terms')} className="cursor-pointer font-semibold text-maroon-600 underline hover:text-maroon-800 dark:text-rose-300 dark:hover:text-rose-200">Terms of Service</button> <span className="text-red-400">*</span></span></div>{errors.agree_terms && <p className={errorClass}>{errors.agree_terms}</p>}
+                <div><label className={labelClass}>Full Name (Electronic Signature)</label><input className={inputClass('consent_signature')} name="consent_signature" value={form.consent_signature} onChange={handleChange} placeholder="Type your full name" maxLength={191} aria-invalid={Boolean(errors.consent_signature)} />{errors.consent_signature && <p role="alert" className={errorClass}>{errors.consent_signature}</p>}</div>
+                <div><label className={labelClass}>Date</label><input className={`${inputClass('consent_date')} bg-gray-50 text-gray-500 cursor-not-allowed`} value={form.consent_date} disabled /></div>
+                <div className="flex items-start space-x-2"><input type="checkbox" name="agree_privacy" checked={form.agree_privacy} onChange={handleChange} className="mt-1 w-4 h-4 rounded accent-maroon-800 flex-shrink-0" /><span className="text-xs text-gray-500">I agree to the <button type="button" onClick={() => setLegalModal('privacy')} className="cursor-pointer font-semibold text-maroon-600 underline hover:text-maroon-800">Privacy Policy</button></span></div>{errors.agree_privacy && <p className={errorClass}>{errors.agree_privacy}</p>}
+                <div className="flex items-start space-x-2"><input type="checkbox" name="agree_terms" checked={form.agree_terms} onChange={handleChange} className="mt-1 w-4 h-4 rounded accent-maroon-800 flex-shrink-0" /><span className="text-xs text-gray-500">I agree to the <button type="button" onClick={() => setLegalModal('terms')} className="cursor-pointer font-semibold text-maroon-600 underline hover:text-maroon-800">Terms of Service</button></span></div>{errors.agree_terms && <p className={errorClass}>{errors.agree_terms}</p>}
               </div>
             )}
 

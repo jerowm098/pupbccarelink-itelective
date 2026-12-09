@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Moon, Sun } from 'lucide-react';
+import { Menu } from 'lucide-react';
 
 import NurseSidebar from './nurse-shell/NurseSidebar';
 import NurseAccountMenu from './nurse-shell/NurseAccountMenu';
@@ -57,30 +57,32 @@ const NurseLayoutForTabletView = ({
       <div className="nurse-shell-body" data-route-scroll>
         <header className="nurse-header">
           <div className="nurse-header-inner">
-            {/* Breadcrumb, sitting on the header's bottom edge (same as the student portal). */}
-            <nav className="nurse-breadcrumb" aria-label="Breadcrumb">
-              <ol>
-                {breadcrumb.length === 0
-                  ? <li aria-current="page">Dashboard</li>
-                  : <li><Link to="/nurse/dashboard">Dashboard</Link></li>}
-                {breadcrumb.map((label, index) => (
-                  <li key={label} aria-current={index === breadcrumb.length - 1 ? 'page' : undefined}>{label}</li>
-                ))}
-              </ol>
-            </nav>
-            <div className="nurse-header-actions">
-              <NurseNotificationsMenu unreadCount={unreadCount} onUnreadCount={onUnreadCount} />
-
+            <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
-                onClick={toggleDarkMode}
-                aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-                aria-pressed={darkMode}
-                title={darkMode ? 'Light mode' : 'Dark mode'}
-                className="nurse-header-icon nurse-theme-toggle"
+                onClick={() => setSidebarCollapsed((value) => !value)}
+                aria-controls="nurse-sidebar"
+                aria-expanded={!sidebarCollapsed}
+                aria-label={sidebarCollapsed ? 'Expand navigation sidebar' : 'Collapse navigation sidebar'}
+                title={sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+                className="nurse-header-icon shrink-0"
               >
-                {darkMode ? <Sun className="h-5 w-5 text-yellow-500" /> : <Moon className="h-5 w-5" />}
+                <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
+              {/* Breadcrumb, sitting on the header's bottom edge (same as the student portal). */}
+              <nav className="nurse-breadcrumb" aria-label="Breadcrumb">
+                <ol>
+                  {breadcrumb.length === 0
+                    ? <li aria-current="page">Dashboard</li>
+                    : <li><Link to="/nurse/dashboard">Dashboard</Link></li>}
+                  {breadcrumb.map((label, index) => (
+                    <li key={label} aria-current={index === breadcrumb.length - 1 ? 'page' : undefined}>{label}</li>
+                  ))}
+                </ol>
+              </nav>
+            </div>
+            <div className="nurse-header-actions">
+              <NurseNotificationsMenu unreadCount={unreadCount} onUnreadCount={onUnreadCount} />
 
               <NurseAccountMenu variant="header" {...accountMenuProps} />
             </div>

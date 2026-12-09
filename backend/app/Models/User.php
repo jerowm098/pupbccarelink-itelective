@@ -55,11 +55,15 @@ class User extends Authenticatable implements JWTSubject
         'email_verified_at',
         'last_login_at',
         'ip_address',
+        'esignature_type',
+        'esignature_data',
+        'esignature_updated_at',
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
+        'esignature_data',
     ];
 
     protected $casts = [
@@ -68,6 +72,7 @@ class User extends Authenticatable implements JWTSubject
         'last_login_at' => 'datetime',
         'archived_at' => 'datetime',
         'on_duty' => 'boolean',
+        'esignature_updated_at' => 'datetime',
     ];
 
     public function getJWTIdentifier()

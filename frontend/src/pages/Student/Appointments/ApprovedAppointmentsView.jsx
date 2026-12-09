@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { popRouteLoading, pushRouteLoading } from '../../../components/RouteLoadingBar';
 import { SearchField } from '../../../components/StudentSearchFilter';
 import { AlertCircle, ArrowRight, CalendarDays, Check, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, Clock, FileText, HelpCircle, LayoutGrid, List, Loader2, MapPin, RotateCcw, Search, ShieldCheck, Stethoscope, UserRound, X } from 'lucide-react';
-import { appointmentDate, appointmentTime, clinicDate, formatAppointmentDate, isClinicSunday } from '../../../utils/appointmentDate';
+import { appointmentDate, appointmentTime, clinicClosedReason, clinicDate, formatAppointmentDate, getClinicHoliday, isClinicClosedDate, isClinicSunday } from '../../../utils/appointmentDate';
 import { useTimeGuardBypass } from '../../../services/devTools';
 
 const SERVICE_TITLES = { Consultation: 'General Consultation', 'Follow-up Checkup': 'Follow-up Check-up' };
@@ -147,17 +147,23 @@ function CalendarPicker({ value, onChange, disabled }) {
       {Array.from({ length: count }, (_, i) => {
         const date = `${month}-${String(i + 1).padStart(2, '0')}`;
         const isSunday = isClinicSunday(date);
-        // Disable past dates and Sundays unless Developer Tools time-guard bypass is active.
-        const unavailable = !bypass && (date < today || isSunday);
+        const holiday = getClinicHoliday(date);
+        // Disable past dates, Sundays, and Philippine holidays unless Developer Tools time-guard bypass is active.
+        const unavailable = !bypass && (date < today || isSunday || Boolean(holiday));
+        const closedLabel = isSunday
+          ? 'Clinic is closed on Sundays'
+          : holiday
+            ? `Holiday: ${holiday.name}`
+            : undefined;
         return <button key={date} type="button"
-          aria-label={isSunday && !bypass ? `${formatAppointmentDate(date, { month: 'long', weekday: 'long' })} (Closed on Sundays)` : formatAppointmentDate(date, { month: 'long', weekday: 'long' })}
-          title={isSunday && !bypass ? 'Clinic is closed on Sundays' : undefined}
+          aria-label={closedLabel && !bypass ? `${formatAppointmentDate(date, { month: 'long', weekday: 'long' })} (${closedLabel})` : formatAppointmentDate(date, { month: 'long', weekday: 'long' })}
+          title={closedLabel && !bypass ? closedLabel : undefined}
           aria-pressed={value === date} disabled={disabled || unavailable}
-          className={`${value === date ? 'is-selected' : ''} ${date === today ? 'is-today' : ''}`}
+          className={`${value === date ? 'is-selected' : ''} ${date === today ? 'is-today' : ''} ${holiday && !bypass ? 'is-holiday' : ''}`}
           onClick={() => toggleOption(onChange, 'date', date, value === date)}>{i + 1}</button>;
       })}
     </div>
-    <p className="ap-calendar-note">{bypass ? 'Time guard off (Developer Tools) · Asia/Manila' : 'Closed on Sundays · Asia/Manila'}</p>
+    <p className="ap-calendar-note">{bypass ? 'Time guard off (Developer Tools) · Asia/Manila' : 'Closed on Sundays & Philippine holidays · Asia/Manila'}</p>
   </div>;
 }
 
@@ -329,9 +335,10 @@ export default function ApprovedAppointmentsView({ appointments, filteredAppoint
   const detailsIncomplete = !form.date || !form.time || !form.service || reasonMissing;
   const canBook = Boolean(form.service && !reasonMissing && form.date && form.time && selectedSlot && !selectedSlot.isFull && selectedInstant && (bypass || (!selectedSlot.is_past && selectedInstant >= new Date())) && !slotsLoading && !loading);
   const progress = !form.date ? 1 : !form.time ? 2 : !form.service ? 3 : 4;
-  // UI-only: a closed Sunday flows like any other day (slots selectable, last
-  // button visible) but `selectedSlot` never exists, so booking stays blocked.
-  const closedDate = isClinicSunday(form.date);
+  // UI-only: a closed Sunday or holiday flows like any other day (slots selectable,
+  // last button visible) but `selectedSlot` never exists, so booking stays blocked.
+  const closedDate = isClinicClosedDate(form.date);
+  const closedMessage = clinicClosedReason(form.date) || 'The clinic is closed on the selected date.';
   // An appointment being edited may use a service that is no longer offered (e.g. "Other").
   const serviceOptions = form.service && !services.includes(form.service) ? [...services, form.service] : services;
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -379,7 +386,7 @@ export default function ApprovedAppointmentsView({ appointments, filteredAppoint
               const isPast = !bypass && Boolean(slot) && (slot.is_past ?? Boolean(instant && instant < new Date()));
               const isFull = Boolean(slot?.isFull) && !isPast;
               const unavailable = !form.date || (closedDate && !bypass) || !slot || isPast || isFull;
-              const hint = closedDate && !bypass ? 'The clinic is closed on Sundays.' : !slot ? 'Availability has not been returned by the clinic' : isPast ? 'This time has already passed.' : `${slot.available} slots available${slot.booked ? ` (${slot.booked} booked)` : ''}`;
+              const hint = closedDate && !bypass ? closedMessage : !slot ? 'Availability has not been returned by the clinic' : isPast ? 'This time has already passed.' : `${slot.available} slots available${slot.booked ? ` (${slot.booked} booked)` : ''}`;
               const countLabel = closedDate && !bypass ? 'Closed' : !slot ? '10/10 slots' : isPast ? 'Not available' : `${slot.available}/${slot.available + (slot.booked || 0)} slots`;
               return <button key={time} type="button" disabled={loading || unavailable} aria-pressed={form.time === time} title={hint} className={`${form.time === time ? 'is-selected' : ''} ${isPast ? 'is-past' : ''} ${isFull ? 'is-full' : ''}`} onClick={() => toggleOption(onStepChange, 'time', time, form.time === time)}>{time}<span className={isPast ? 'ap-slot-past-tag' : ''}>{countLabel}</span>{isFull && <span className="ap-slot-full-tag">Full</span>}</button>;
             })}</div>}
@@ -395,7 +402,7 @@ export default function ApprovedAppointmentsView({ appointments, filteredAppoint
                 ? <span className="ap-other-service"><strong>Other:</strong><input type="text" name="concern" value={form.service === 'Other' ? form.concern || '' : ''} onChange={onChange} onFocus={() => { if (form.service !== 'Other') onStepChange({ target: { name: 'service', value: 'Other' } }); }} onKeyDown={reasonKey} maxLength={150} placeholder="Please specify" required={form.service === 'Other'} aria-label="Please specify the service" disabled={loading} /></span>
                 : <span><strong>{serviceTitle(service)}</strong>{SERVICE_NOTES[service] && <small>{SERVICE_NOTES[service]}</small>}
                   {form.service === service && REASON_PROMPTS[service] && <span className="ap-service-reason">
-                    <span>{REASON_PROMPTS[service][0]} <em aria-hidden="true">*</em></span>
+                    <span>{REASON_PROMPTS[service][0]}</span>
                     <input type="text" name="concern" value={form.concern || ''} onChange={onChange} onKeyDown={reasonKey}
                       maxLength={150} placeholder={REASON_PROMPTS[service][1]} required aria-label={REASON_PROMPTS[service][0]} disabled={loading} autoFocus />
                   </span>}</span>}
@@ -404,7 +411,7 @@ export default function ApprovedAppointmentsView({ appointments, filteredAppoint
                 into the clickable "Review and confirm booking" once every detail
                 is valid; it stays disabled on closed Sundays. */}
             <button type="button" className="ap-button ap-review-booking" disabled={!canBook} onClick={() => setReviewOpen(true)}>
-              <CheckCircle />{detailsIncomplete ? 'Fill in the details above to continue' : closedDate ? 'Clinic is closed on Sundays' : 'Review and confirm booking'}
+              <CheckCircle />{detailsIncomplete ? 'Fill in the details above to continue' : closedDate ? closedMessage : 'Review and confirm booking'}
             </button>
             </div></section>
           </li>

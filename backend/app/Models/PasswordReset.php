@@ -31,6 +31,10 @@ class PasswordReset extends Model
         'is_used',
     ];
 
+    protected $hidden = [
+        'otp_hash',
+    ];
+
     protected $casts = [
         'expires_at' => 'datetime',
         'is_used' => 'boolean',

@@ -11,6 +11,7 @@ import api from '../../../services/api';
 import authService from '../../../services/authService';
 import { readDarkMode, saveDarkMode } from '../../../hooks/useAccountTheme';
 import NursePageTitle from '../../../components/NursePageTitle';
+import NurseEsignaturePad from '../../../components/NurseEsignaturePad';
 import { NurseToast } from '../../../components/NurseFeedback';
 import { ModalShell, cancelButton } from '../Academic/AcademicFormModal';
 import { focus } from '../Students/directoryOptions';
@@ -337,17 +338,6 @@ const NurseSettings = () => {
       return (
         <div className="space-y-6">
           <div className="space-y-4">
-            <SectionTitle icon={Moon}>Appearance</SectionTitle>
-            <ToggleSwitch
-              icon={Moon}
-              label="Dark mode"
-              description="Switch between the light and dark theme."
-              checked={darkMode}
-              onChange={applyDarkMode}
-            />
-          </div>
-
-          <div className="space-y-4 border-t border-gray-100 pt-5 dark:border-gray-700">
             <SectionTitle icon={GraduationCap}>Enrollment Period (Student Academic Updates)</SectionTitle>
             <ToggleSwitch
               icon={GraduationCap}
@@ -505,8 +495,10 @@ const NurseSettings = () => {
             )}
           </div>
 
-          <div className="rounded-[10px] border border-gray-100 bg-gray-50 px-4 py-3 text-xs text-gray-500 dark:border-gray-700 dark:bg-gray-700/50 dark:text-gray-400">
-            Account email: <strong className="font-semibold text-gray-700 dark:text-gray-200">{user.email || 'nurse@pupbc.edu.ph'}</strong>
+          <NurseEsignaturePad onNotify={(text, type = 'success') => showMessage(text, type)} />
+
+          <div className="rounded-[10px] border border-gray-100 bg-gray-50 px-4 py-3 text-xs text-gray-500">
+            Account email: <strong className="font-semibold text-gray-700">{user.email || 'nurse@pupbc.edu.ph'}</strong>
           </div>
         </div>
       );

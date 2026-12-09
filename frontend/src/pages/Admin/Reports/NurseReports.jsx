@@ -8,8 +8,10 @@ import { ModalShell } from '../Academic/AcademicFormModal';
 import { focus } from '../Students/directoryOptions';
 import { clinicDate } from '../../../utils/appointmentDate';
 import { downloadFile, toCsv, toXlsx } from '../../../utils/tableExport';
+import ClinicAnalyticsPanel from './ClinicAnalyticsPanel';
 
 const TABS = [
+  { key: 'analytics', label: 'Analytics', icon: BarChart3, desc: 'Clinic trends, appointment outcomes, queue metrics, top complaints & allergies, and inventory health.' },
   { key: 'consultations', label: 'Consultations', icon: Stethoscope, desc: 'Completed consultations, emergency encounters, and issued certificates.' },
   { key: 'appointments', label: 'Appointments', icon: Calendar, desc: 'Student appointment requests and visit outcomes across your date range.' },
   { key: 'daily', label: 'Daily Summary', icon: ClipboardList, desc: 'Single-day overview of appointments, queue activity, consultations, and dispensed medicines.' },
@@ -46,6 +48,11 @@ export default function NurseReports() {
   const requestId = useRef(0);
 
   const loadReport = useCallback(async (signal) => {
+    if (tab === 'analytics') {
+      setLoading(false);
+      setError('');
+      return;
+    }
     const id = ++requestId.current;
     setLoading(true);
     setError('');
@@ -189,6 +196,21 @@ export default function NurseReports() {
         </div>
       )}
 
+      {tab === 'analytics' ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-end gap-3 rounded-[10px] border border-gray-200 bg-white p-4">
+            <div>
+              <label htmlFor="analytics-start-date" className="mb-1 block text-xs font-semibold text-gray-500">Start Date</label>
+              <input id="analytics-start-date" type="date" value={startDate} max={endDate} onChange={e => setStartDate(e.target.value)} className={inputClass} />
+            </div>
+            <div>
+              <label htmlFor="analytics-end-date" className="mb-1 block text-xs font-semibold text-gray-500">End Date</label>
+              <input id="analytics-end-date" type="date" value={endDate} min={startDate} onChange={e => setEndDate(e.target.value)} className={inputClass} />
+            </div>
+          </div>
+          <ClinicAnalyticsPanel startDate={startDate} endDate={endDate} />
+        </div>
+      ) : (
       <NurseListCard
         aria-label={`${activeTabMeta?.label} report`}
         aria-busy={loading}
@@ -337,6 +359,7 @@ export default function NurseReports() {
           )
         ) : null}
       </NurseListCard>
+      )}
 
       {/* Summary & Breakdown Modal */}
       {modal === 'breakdown' && data && (

@@ -235,21 +235,6 @@ const Settings = () => {
               />
             </div>
           </div>
-
-          <div className="space-y-4 border-t border-gray-100 dark:border-gray-700 pt-5">
-            <h3 className="font-bold text-gray-900 dark:text-white flex items-center space-x-2">
-              <Moon className="w-5 h-5 text-maroon-800 dark:text-maroon-400" />
-              <span>Appearance</span>
-            </h3>
-
-            <ToggleSwitch
-              icon={Moon}
-              label="Dark mode"
-              description="Switch between the light and dark theme."
-              checked={darkMode}
-              onChange={applyDarkMode}
-            />
-          </div>
         </div>
       );
     }

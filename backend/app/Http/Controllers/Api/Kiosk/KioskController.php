@@ -32,7 +32,7 @@ class KioskController extends Controller
         $closeTime = (string) config('chatbot.clinic.close_time', '17:00');
         $currentHm = $now->format('H:i');
 
-        $isOpen = $now->dayOfWeek !== \Carbon\Carbon::SUNDAY
+        $isOpen = ! $now->isSunday()
             && $currentHm >= $openTime
             && $currentHm < $closeTime;
 
@@ -227,7 +227,7 @@ class KioskController extends Controller
             // Kasama ang older unfinished visits hanggang ma-save ang consultation.
             abort_if(ClinicQueue::busy()->exists(), 409, 'Finish the called or serving patient before calling another.');
             $next = ClinicQueue::ordered()->where('status', 'waiting')->first();
-            if ($next) {
+            if ($next instanceof AppointmentCheckin) {
                 $next->update([
                     'status' => 'called',
                     'called_at' => now(),
@@ -357,6 +357,80 @@ class KioskController extends Controller
             return $checkin;
         }, 3);
         return response()->json(['success' => true, 'data' => $checkin, 'message' => 'Marked as no show.']);
+    }
+
+    public function reinstatePatient(Request $request, $id)
+    {
+        $data = $request->validate([
+            'reason' => 'required|string|min:5|max:500',
+        ], [
+            'reason.required' => 'Please enter a valid reason for reinstating this queue number.',
+            'reason.min' => 'Reinstatement reason must be at least 5 characters.',
+        ]);
+        \App\Support\TextRules::check($data, ['reason' => \App\Support\TextRules::TEXT]);
+        $reason = trim($data['reason']);
+
+        $checkin = DB::transaction(function () use ($id, $reason) {
+            ClinicQueue::lock();
+            $checkin = AppointmentCheckin::lockForUpdate()->findOrFail($id);
+            abort_unless(
+                $checkin->status === 'no_show',
+                409,
+                'Only an expired or no-show queue number can be reinstated.'
+            );
+            $checkinDay = ($checkin->check_in_time ?? $checkin->created_at)?->copy()->setTimezone('Asia/Manila')->toDateString();
+            abort_unless(
+                $checkinDay === now('Asia/Manila')->toDateString(),
+                422,
+                'Only queue numbers from today can be reinstated.'
+            );
+            abort_if($checkin->consultation()->exists(), 409, 'This visit already has a consultation.');
+
+            $checkin->update([
+                'status' => 'waiting',
+                'no_show_at' => null,
+                'no_show_by' => null,
+                'called_at' => null,
+                'reinstated_at' => now(),
+                'reinstated_by' => auth()->id(),
+                'reinstatement_reason' => $reason,
+            ]);
+
+            if ($checkin->appointment_id) {
+                Appointment::whereKey($checkin->appointment_id)->first()?->forceFill(['no_show' => false])->save();
+            }
+
+            \App\Models\AuditLog::create([
+                'user_id' => auth()->id(),
+                'action' => 'queue_reinstated',
+                'description' => "Reinstated expired queue {$checkin->queue_number} ({$checkin->id}). Reason: {$reason}",
+                'ip_address' => request()->ip(),
+            ]);
+
+            if ($checkin->user_id) {
+                \App\Models\Notification::create([
+                    'user_id' => $checkin->user_id,
+                    'type' => 'appointment_reinstated',
+                    'title' => 'Queue number reinstated',
+                    'message' => "Your queue number ({$checkin->queue_number}) has been reinstated to the active waiting queue. Please stay nearby for your call.",
+                    'data' => [
+                        'appointment_id' => $checkin->appointment_id,
+                        'checkin_id' => $checkin->id,
+                        'queue_number' => $checkin->queue_number,
+                        'reason' => $reason,
+                    ],
+                    'read' => false,
+                ]);
+            }
+
+            return $checkin->fresh();
+        }, 3);
+
+        return response()->json([
+            'success' => true,
+            'data' => $checkin,
+            'message' => "Queue number {$checkin->queue_number} has been reinstated.",
+        ]);
     }
     public function claimVisit(Request $request, $id)
     {

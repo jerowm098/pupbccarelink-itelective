@@ -25,7 +25,7 @@ export default function BatchFieldsForm({ doc, values, errors, onChange }) {
           <div key={field.name} className={field.span === 2 || field.type === 'textarea' ? 'sm:col-span-2' : ''}>
             <label htmlFor={id} className={fieldLabel}>
               {field.label}
-              {field.required ? <span className="text-red-600" aria-hidden="true"> *</span> : <span className="font-normal text-gray-400"> (optional)</span>}
+              {!field.required && <span className="font-normal text-gray-400"> (optional)</span>}
             </label>
             {field.type === 'textarea' ? (
               <textarea {...props} rows={3} maxLength={field.max} placeholder={field.placeholder} />

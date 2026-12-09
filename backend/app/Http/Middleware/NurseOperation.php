@@ -69,7 +69,7 @@ class NurseOperation
     private function checkVersion(Request $request): void
     {
         if ($request->is('api/nurse/queue/*') && $request->isMethod('POST') &&
-            in_array($request->segment(5), ['arrived', 'recall'], true)) {
+            in_array($request->segment(5), ['arrived', 'recall', 'reinstate'], true)) {
             if ($request->header('If-Match')) {
                 $checkin = \App\Models\AppointmentCheckin::lockForUpdate()->findOrFail($request->route('id'));
                 $this->assertVersion($request, $checkin->sync_version);

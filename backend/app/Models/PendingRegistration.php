@@ -18,6 +18,11 @@ class PendingRegistration extends Model
         'expires_at',
     ];
 
+    protected $hidden = [
+        'otp_hash',
+        'payload',
+    ];
+
     protected $casts = [
         'payload' => 'array',
         'expires_at' => 'datetime',

@@ -64,6 +64,10 @@ const NurseQueue = () => {
   // A visit another nurse already took (HTTP 409) needs acknowledging, so it opens a popup
   const [conflict, setConflict] = useState('');
   const [checkedInStudents, setCheckedInStudents] = useState([]);
+  const [expiredQueue, setExpiredQueue] = useState([]);
+  const [reinstateTarget, setReinstateTarget] = useState(null);
+  const [reinstateReason, setReinstateReason] = useState('');
+  const [reinstating, setReinstating] = useState(false);
   const [stats, setStats] = useState({ completed_today: 0, no_show_today: 0 });
   const [now, setNow] = useState(() => Date.now());
   // The server decides when a called student is skipped; the countdown follows its clock, not this computer's.
@@ -183,6 +187,7 @@ const NurseQueue = () => {
         // A No Show visit is over: it leaves the list (still counted in "Skipped / No Show";
         // the appointment shows as Expired on the Appointments page).
         setCheckedInStudents(formatted.filter(s => s.status !== 'no_show'));
+        setExpiredQueue(formatted.filter(s => s.status === 'no_show'));
         if (response.data.stats) setStats(response.data.stats);
         if (response.data.server_time) setClockOffset(new Date(response.data.server_time).getTime() - Date.now());
         if (response.data.call_timeout_seconds) setCallTimeout(response.data.call_timeout_seconds);
@@ -395,6 +400,104 @@ const NurseQueue = () => {
           )}
         </NurseListCard>
       </>
+
+      {expiredQueue.length > 0 && (
+        <NurseListCard
+          title={`Expired / Missed Queue Numbers (${expiredQueue.length})`}
+          subtitle="Students whose queue number expired today can be reinstated back to Waiting with a valid reason."
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-gray-200 bg-gray-50 text-xs font-medium text-gray-500">
+                <tr>
+                  {['Queue No.', 'Student', 'Appointment Time', 'Status', 'Action'].map(col => (
+                    <th scope="col" key={col} className="whitespace-nowrap px-3 py-3 sm:px-4">{col}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {expiredQueue.map(s => (
+                  <tr key={s.checkin_id} className="hover:bg-gray-50">
+                    <td className="whitespace-nowrap px-3 py-3 font-semibold tabular-nums text-gray-700 sm:px-4">{s.queue_number}</td>
+                    <td className="px-3 py-3 sm:px-4">
+                      <p className="whitespace-nowrap font-semibold text-gray-900">{s.name}</p>
+                      <p className="font-mono text-xs text-gray-500">{s.id}</p>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-gray-600 sm:px-4">{s.time_slot}</td>
+                    <td className="whitespace-nowrap px-3 py-3 sm:px-4">
+                      <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">Expired / No Show</span>
+                    </td>
+                    <td className="px-3 py-3 sm:px-4">
+                      <button
+                        type="button"
+                        disabled={loading || reinstating}
+                        onClick={() => { setReinstateTarget(s); setReinstateReason(''); }}
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-maroon-300 bg-white px-3 py-1.5 text-xs font-semibold text-maroon-800 hover:bg-maroon-50 disabled:opacity-50"
+                      >
+                        Reinstate Queue
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </NurseListCard>
+      )}
+
+      {reinstateTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="reinstate-modal-title">
+          <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-5 shadow-2xl">
+            <h3 id="reinstate-modal-title" className="text-base font-bold text-gray-900">
+              Reinstate Queue {reinstateTarget.queue_number}
+            </h3>
+            <p className="mt-1 text-xs text-gray-600">
+              Provide a valid reason for returning <strong>{reinstateTarget.name}</strong> to the active waiting queue. This reason is recorded in the audit log.
+            </p>
+            <textarea
+              rows={3}
+              maxLength={500}
+              value={reinstateReason}
+              onChange={e => setReinstateReason(e.target.value)}
+              placeholder="e.g. Student arrived shortly after timeout due to laboratory exam dismissal."
+              className="mt-3 w-full rounded-[10px] border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-maroon-700 focus:outline-none focus:ring-2 focus:ring-maroon-500/20"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={reinstating}
+                onClick={() => { setReinstateTarget(null); setReinstateReason(''); }}
+                className="rounded-[10px] border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={reinstating || reinstateReason.trim().length < 5}
+                onClick={async () => {
+                  setReinstating(true);
+                  try {
+                    const { data } = await api.post(`/nurse/queue/${reinstateTarget.checkin_id}/reinstate`, { reason: reinstateReason.trim() });
+                    setMessageType('success');
+                    setMessage(data?.message || `Queue ${reinstateTarget.queue_number} reinstated.`);
+                    setReinstateTarget(null);
+                    setReinstateReason('');
+                    await fetchCheckedInStudents(true);
+                  } catch (err) {
+                    setMessageType('error');
+                    setMessage(err.response?.data?.message || 'Unable to reinstate this queue number.');
+                  } finally {
+                    setReinstating(false);
+                  }
+                }}
+                className="rounded-[10px] bg-maroon-800 px-4 py-2 text-xs font-semibold text-white hover:bg-maroon-900 disabled:opacity-50"
+              >
+                {reinstating ? 'Reinstating…' : 'Confirm Reinstate'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <QueueOptionsModal open={optionsOpen} callTimeout={callTimeout} onClose={closeOptions}
         onSaved={seconds => { setCallTimeout(seconds); setMessageType('success'); setMessage(`Arrival time set to ${formatDuration(seconds)}.`); }} />

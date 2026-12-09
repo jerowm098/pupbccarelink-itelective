@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import api from '../../../services/api';
 import { sessionId } from '../../../services/session';
-import { appointmentDate as normalizeDateValue, appointmentTime as parseAppointmentDateTime, isClinicSunday, formatAppointmentDate as formatDate } from '../../../utils/appointmentDate';
+import { appointmentDate as normalizeDateValue, appointmentTime as parseAppointmentDateTime, clinicClosedReason, isClinicClosedDate, formatAppointmentDate as formatDate } from '../../../utils/appointmentDate';
 import { isTimeGuardBypassed, useTimeGuardBypass } from '../../../services/devTools';
 import useVisiblePolling from '../../../hooks/useVisiblePolling';
 import { filterTyped, textOnly } from '../../../utils/inputFilters';
@@ -42,10 +42,10 @@ try { localStorage.removeItem('carelink.student.appointments'); } catch { /* sto
  * QR pages, scoped to this page. TEMP DEMO TIMER: holds the loading phase so
  * the animation is visible even when the API answers quickly on localhost.
  */
-const ROUTE_LOADING_DELAY = 1600;
+const ROUTE_LOADING_DELAY = 0;
 
-// Sunday closure, unless Settings → Developer Tools → Remove time Guard is on.
-const isSunday = (value) => !isTimeGuardBypassed() && isClinicSunday(value);
+// Sunday and Philippine holiday closure, unless Settings → Developer Tools → Remove time Guard is on.
+const isClosedDay = (value) => !isTimeGuardBypassed() && isClinicClosedDate(value);
 
 const Skeleton = ({ className = '' }) => (
   <div className={`animate-pulse rounded-[10px] bg-gray-200 dark:bg-gray-700 ${className}`} />
@@ -93,7 +93,7 @@ const SkeletonBooking = () => (
           <header className="ap-step-heading"><span className="ap-step-marker">2</span><Skeleton className="h-3.5 w-32" /></header>
           <section className="ap-booking-column"><div className="ap-step-body">
             <div className="ap-time-grid">
-              {[...Array(16)].map((_, i) => <Skeleton key={i} className="h-12 w-full rounded-[10px]" />)}
+              {[...Array(19)].map((_, i) => <Skeleton key={i} className="h-12 w-full rounded-[10px]" />)}
             </div>
           </div></section>
         </li>
@@ -218,6 +218,8 @@ const Appointments = () => {
     '10:30 AM',
     '11:00 AM',
     '11:30 AM',
+    '12:00 PM',
+    '12:30 PM',
     '1:00 PM',
     '1:30 PM',
     '2:00 PM',
@@ -226,6 +228,7 @@ const Appointments = () => {
     '3:30 PM',
     '4:00 PM',
     '4:30 PM',
+    '5:00 PM',
   ];
 
   const fetchAppointments =
@@ -261,7 +264,7 @@ const Appointments = () => {
     useCallback(
       // `silent` is for the background re-check: update the slots without the loading placeholder
       async (date, signal, silent = false) => {
-        if (!date || (!timeGuardBypassed && isClinicSunday(date))) {
+        if (!date || (!timeGuardBypassed && isClinicClosedDate(date))) {
           setAvailableSlots([]);
           setSlotsLoading(false);
           return;
@@ -308,7 +311,7 @@ const Appointments = () => {
 
   const pollAvailableSlots = useCallback(
     (signal) => {
-      if (!showForm || !form.date || (!timeGuardBypassed && isClinicSunday(form.date))) return;
+      if (!showForm || !form.date || (!timeGuardBypassed && isClinicClosedDate(form.date))) return;
       return fetchAvailableSlots(form.date, signal, true);
     },
     [showForm, form.date, timeGuardBypassed, fetchAvailableSlots]
@@ -325,7 +328,7 @@ const Appointments = () => {
 
   useEffect(() => {
     const controller = new AbortController();
-    if (showForm && form.date && (timeGuardBypassed || !isClinicSunday(form.date))) {
+    if (showForm && form.date && (timeGuardBypassed || !isClinicClosedDate(form.date))) {
       fetchAvailableSlots(form.date, controller.signal, false);
     } else {
       setAvailableSlots([]);
@@ -393,7 +396,7 @@ const Appointments = () => {
       value,
     } = e.target;
 
-    if (name === 'date' && (!value || isSunday(value))) {
+    if (name === 'date' && (!value || isClosedDay(value))) {
       setAvailableSlots([]);
     }
 
@@ -481,10 +484,10 @@ const Appointments = () => {
         return;
       }
 
-      if (isSunday(form.date)) {
+      if (isClosedDay(form.date)) {
         setMessageType('error');
         setMessage(
-          'The clinic is closed on Sundays. Please choose Monday to Saturday.'
+          clinicClosedReason(form.date) || 'The clinic is closed on the selected date.'
         );
 
         setTimeout(
@@ -708,7 +711,7 @@ const Appointments = () => {
         setConfirmCancel(null);
         setSelectedAppointment(null);
         fetchAppointments();
-        if (form.date && (timeGuardBypassed || !isClinicSunday(form.date))) {
+        if (form.date && (timeGuardBypassed || !isClinicClosedDate(form.date))) {
           fetchAvailableSlots(form.date, undefined, true);
         }
       };

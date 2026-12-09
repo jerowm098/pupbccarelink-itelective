@@ -43,6 +43,9 @@ class AppointmentCheckin extends Model
         'skipped_by',
         'returned_at',
         'returned_by',
+        'reinstated_at',
+        'reinstated_by',
+        'reinstatement_reason',
         'chief_complaint',
         'checkin_status',
     ];
@@ -55,6 +58,7 @@ class AppointmentCheckin extends Model
         'no_show_at' => 'datetime',
         'skipped_at' => 'datetime',
         'returned_at' => 'datetime',
+        'reinstated_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];

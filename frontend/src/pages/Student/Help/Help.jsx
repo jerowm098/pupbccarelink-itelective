@@ -18,7 +18,7 @@ const Help = () => (
             <li className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span><strong>On Campus:</strong> Go directly to the <strong>PUP Biñan Campus Clinic (Ground Floor, Room 101, Main Academic Building)</strong> immediately or ask nearby staff/security for assistance.</span></li>
             <li className="flex items-start gap-2"><PhoneCall className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span><strong>Emergency Hotline (Philippines):</strong> Call <a href="tel:911" className="font-bold underline">911</a> or go to the nearest hospital emergency room if the clinic is closed.</span></li>
             <li className="flex items-start gap-2"><PhoneCall className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span><strong>24/7 Mental Health &amp; Crisis Hotline (NCMH):</strong> Call <a href="tel:1553" className="font-bold underline">1553</a> (Luzon landline toll-free) or <a href="tel:09178998727" className="font-bold underline">0917-899-8727</a> / <a href="tel:09663514518" className="font-bold underline">0966-351-4518</a>.</span></li>
-            <li className="flex items-start gap-2"><Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span><strong>Clinic Hours:</strong> Monday to Saturday, 8:00 AM – 5:00 PM (Lunch break 12:00 PM – 1:00 PM; closed Sundays).</span></li>
+            <li className="flex items-start gap-2"><Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span><strong>Clinic Hours:</strong> Monday to Saturday, 8:00 AM – 5:00 PM (including 12:00 PM – 1:00 PM; closed Sundays &amp; Philippine holidays).</span></li>
           </ul>
         </div>
       </div>

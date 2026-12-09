@@ -111,6 +111,12 @@ class Medicine extends Model
         . ' medicines.expiry_date)';
 
     /** Earliest expiry that matters for this medicine (see the rule above). */
+    public function effectiveExpiryDate(): ?Carbon
+    {
+        return $this->nearestExpiry();
+    }
+
+    /** Earliest expiry that matters for this medicine (see the rule above). */
     public function nearestExpiry(): ?Carbon
     {
         $batchExpiry = $this->batches()

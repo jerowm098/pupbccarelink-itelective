@@ -21,7 +21,7 @@ import PhilippineMobileInput from '../../../components/PhilippineMobileInput';
 // Certificate reference: MED + this year + today's month and day, e.g. MED-2026-1108 on November 8, 2026.
 const certificateRef = (date = new Date()) => `MED-${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
 const EMPTY_FORM = {
-  chief_complaint: '', history_present_illness: '',
+  chief_complaint: '', allergy: '', history_present_illness: '',
   bp: '', hr: '', rr: '', temp: '', o2_sat: '',
   nursing_assessment: '', nursing_interventions: '', treatment_plan: '',
   follow_up: false, follow_up_date: '', general_remarks: '',
@@ -363,6 +363,7 @@ const ConsultationVisit = ({ visit, onBack, onDone = onBack, doneLabel = 'Back t
         attending_nurse_id: attendingId || null,
         attending_nurse_name: attendingNurse?.full_name || [attendingNurse?.first_name, attendingNurse?.last_name].filter(Boolean).join(' ') || null,
         chief_complaint: form.chief_complaint,
+        allergy: form.allergy?.trim() || null,
         history_present_illness: form.history_present_illness,
         vital_signs: { bp: form.bp || null, hr: form.hr || null, rr: form.rr || null, temp: form.temp || null, o2_sat: form.o2_sat || null },
         nursing_assessment: form.nursing_assessment,
@@ -460,6 +461,7 @@ const ConsultationVisit = ({ visit, onBack, onDone = onBack, doneLabel = 'Back t
       date: saved?.created_at || new Date().toISOString(),
       recordType: 'consultation',
       complaint: form.chief_complaint,
+      allergy: form.allergy || health?.allergy_details || '',
       history: form.history_present_illness,
       diagnosis: form.nursing_assessment,
       assessment: form.nursing_assessment,
@@ -528,7 +530,7 @@ const ConsultationVisit = ({ visit, onBack, onDone = onBack, doneLabel = 'Back t
     const error = fieldError(name);
     return (
       <div>
-        <label htmlFor={`visit-${name}`} className={label}>{title}{required && <span className="text-red-600 dark:text-red-400" aria-hidden="true"> *</span>}</label>
+        <label htmlFor={`visit-${name}`} className={label}>{title}</label>
         <textarea
           id={`visit-${name}`} name={name} value={form[name]} onChange={change} rows={3} maxLength={TEXT_LIMIT}
           onBlur={() => setTouched(current => ({ ...current, [name]: true }))}
@@ -661,7 +663,7 @@ const ConsultationVisit = ({ visit, onBack, onDone = onBack, doneLabel = 'Back t
           <div className="p-4 lg:p-6">
             {tab === 'form' && (
               <div>
-                <p className="mb-4 text-xs text-gray-600 dark:text-gray-300"><span className="text-red-600 dark:text-red-400">*</span> Required. The other fields can be left blank when they do not apply.</p>
+                <p className="mb-4 text-xs text-gray-600">Complete the clinical consultation details below. Optional fields can be left blank when they do not apply.</p>
                 <div className="grid gap-5 lg:grid-cols-2">
                   <div className="space-y-4">
                     {nurses.length > 0 && (
@@ -674,6 +676,18 @@ const ConsultationVisit = ({ visit, onBack, onDone = onBack, doneLabel = 'Back t
                       </div>
                     )}
                     {textArea('chief_complaint', 'Chief Complaint', 'Main concern, e.g. headache and dizziness for 2 days', true)}
+                    <div>
+                      <label htmlFor="visit-allergy" className={label}>Allergies</label>
+                      <input
+                        id="visit-allergy"
+                        name="allergy"
+                        value={form.allergy || ''}
+                        onChange={change}
+                        maxLength={255}
+                        className={input}
+                        placeholder={health?.allergy_details ? `Recorded: ${health.allergy_details}` : 'e.g. Penicillin, Seafood, Dust, or None'}
+                      />
+                    </div>
                     {textArea('history_present_illness', 'History / Present Illness', 'Onset, duration, related symptoms…', true)}
                     <fieldset>
                       <legend className={`${label} flex items-center gap-1.5`}><Heart className="h-4 w-4 text-red-500" aria-hidden="true" /> Vital Signs (optional)</legend>

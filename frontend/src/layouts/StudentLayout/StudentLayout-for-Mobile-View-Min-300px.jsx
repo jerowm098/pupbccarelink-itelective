@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { HeartPulse, Moon, Sun } from 'lucide-react';
+import { HeartPulse } from 'lucide-react';
 
 import StudentAccountMenu from './student-shell/StudentAccountMenu';
 import StudentNotificationsMenu from './student-shell/StudentNotificationsMenu';
@@ -44,23 +44,7 @@ const StudentLayoutForMobileView = ({
             <div className="student-header-actions">
               <StudentNotificationsMenu unreadCount={unreadCount} />
 
-              <button
-                type="button"
-                onClick={toggleDarkMode}
-                aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-                title={darkMode ? 'Light mode' : 'Dark mode'}
-                className="student-header-icon student-theme-toggle"
-              >
-                {darkMode ? (
-                  <Sun className="h-5 w-5 text-yellow-400" />
-                ) : (
-                  <Moon className="h-5 w-5" />
-                )}
-              </button>
-
-              {/* User account (avatar only on mobile): the same dropdown as
-                  the desktop sidebar — Settings, Appearance, Help, About,
-                  Sign Out. */}
+              {/* User account (avatar only on mobile): Settings, Help, About, Sign Out. */}
               <StudentAccountMenu variant="header" />
             </div>
           </div>

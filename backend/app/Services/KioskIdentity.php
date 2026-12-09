@@ -114,11 +114,12 @@ class KioskIdentity
             )
             ->first();
 
-        abort_unless(
-            $appointment !== null,
-            422,
-            'No approved appointment for today. Please contact the clinic for emergency assistance.'
-        );
+        if (! $appointment instanceof Appointment) {
+            abort(
+                422,
+                'No approved appointment for today. Please contact the clinic for emergency assistance.'
+            );
+        }
 
         // Check if appointment is within check-in window
         $expiryService = app(AppointmentExpiry::class);
