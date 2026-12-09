@@ -20,14 +20,14 @@ const TITLE = {
   waiting: 'Ready to call',
   called: 'Now calling',
   serving: 'Patient arrived',
-  skipped: 'Did not arrive',
-  on_hold: 'Did not arrive',
-  no_show: 'Did not arrive',
+  skipped: 'Skipped (still in window)',
+  on_hold: 'On hold',
+  no_show: 'No Show (Expired)',
 };
 
 const QueuePatientModal = ({
   student, isNext, deskBusy, nextName, loading, timeLeft,
-  onClose, onCall, onArrived, onServe, onNoShow, onGoToConsultation,
+  onClose, onCall, onArrived, onServe, onReturnToQueue, onNoShow, onGoToConsultation,
 }) => {
   // With Remove time Guard on, the server does not skip called patients who run out of time.
   const timeGuardOff = useNurseTimeGuardBypass();
@@ -156,20 +156,28 @@ const QueuePatientModal = ({
                 </>
               )}
 
-              {/* Did not arrive in time: no Recall / On hold, the student books again. */}
+              {/* Skipped within appointment window vs No Show after deadline */}
               {missed && (
-                <>
-                  <p className="pb-2 text-center text-sm text-gray-600 dark:text-gray-300">
-                    {student.name.trim() || 'The student'} did not arrive in time. Tell them to <span className="font-semibold">book a new appointment</span> in the CareLink portal.
-                  </p>
-                  {student.status === 'no_show' ? (
+                student.status === 'no_show' ? (
+                  <>
+                    <p className="pb-2 text-center text-sm text-gray-600">
+                      {student.name.trim() || 'The student'}&apos;s appointment time frame has ended. Ask them to <span className="font-semibold">book a new appointment</span> (or use Reinstate Queue with a valid reason).
+                    </p>
                     <button type="button" onClick={onClose} className={`${primary} bg-maroon-800 hover:bg-maroon-900`}>OK</button>
-                  ) : (
-                    <button type="button" onClick={onNoShow} disabled={loading} className={`${primary} bg-maroon-800 hover:bg-maroon-900`}>
-                      {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Close visit'}
+                  </>
+                ) : (
+                  <>
+                    <p className="pb-2 text-center text-sm text-gray-600">
+                      {student.name.trim() || 'The student'} missed their call, so the next student in line goes first. Their queue number stays active until their appointment deadline — click <span className="font-semibold">Return to Queue</span> when they come back (placed fairly behind waiting students).
+                    </p>
+                    <button type="button" onClick={onReturnToQueue} disabled={loading} className={`${primary} bg-maroon-800 hover:bg-maroon-900`}>
+                      {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Return to Queue'}
                     </button>
-                  )}
-                </>
+                    <button type="button" onClick={onNoShow} disabled={loading} className={`${secondary}`}>
+                      {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Mark as No Show'}
+                    </button>
+                  </>
+                )
               )}
             </div>
             </div>

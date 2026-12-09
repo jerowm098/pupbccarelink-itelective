@@ -320,6 +320,56 @@ class KioskController extends Controller
         }, 3);
         return response()->json(['success' => true, 'data' => $checkin, 'message' => 'Patient recalled.']);
     }
+
+    /**
+     * Return a skipped student back to the active waiting queue (before their appointment
+     * deadline), placed behind students who were already waiting so nobody gets cut in line.
+     * Works even while the next student is currently being called or served.
+     */
+    public function returnToQueue(Request $request, $id)
+    {
+        $checkin = DB::transaction(function () use ($id) {
+            ClinicQueue::lock();
+            $checkin = AppointmentCheckin::lockForUpdate()->findOrFail($id);
+            abort_if($checkin->is_walk_in, 409, 'Walk-in visits cannot be returned to queue.');
+            abort_unless(in_array($checkin->status, ['skipped', 'on_hold'], true), 409, 'Only a skipped or on-hold patient can return to the waiting queue.');
+            abort_if($checkin->consultation()->exists(), 409, 'This visit already has a consultation.');
+
+            $appointment = Appointment::findOrFail($checkin->appointment_id);
+            abort_unless(
+                $checkin->status === 'on_hold'
+                    || TimeGuard::nursePortalBypassed()
+                    || now('Asia/Manila')->lt(app(AppointmentExpiry::class)->getCheckinDeadline($appointment)),
+                409,
+                'The appointment time frame has already ended. Please ask the student to book a new appointment.'
+            );
+
+            $checkin->update([
+                'status' => 'waiting',
+                'skipped_at' => null,
+                'called_at' => null,
+                'returned_at' => now(),
+                'returned_by' => auth()->id(),
+            ]);
+
+            if ($checkin->user_id && ! in_array($checkin->user_id, \App\Support\DemoQueue::userIds(), true)) {
+                \App\Models\Notification::create([
+                    'user_id' => $checkin->user_id,
+                    'type' => 'appointment_returned',
+                    'title' => 'Back in Clinic Queue',
+                    'message' => "Welcome back! Your queue number ({$checkin->queue_number}) is back in the waiting line behind the current patient.",
+                ]);
+            }
+
+            return $checkin->fresh();
+        }, 3);
+
+        return response()->json([
+            'success' => true,
+            'data' => $checkin,
+            'message' => "Queue {$checkin->queue_number} returned to the waiting line.",
+        ]);
+    }
     /*
      * The nurse sets a skipped patient aside: not arrived yet, but maybe still coming. A visit on
      * hold is not a No Show and is not closed at the check-in deadline (SkippedQueueExpiry only

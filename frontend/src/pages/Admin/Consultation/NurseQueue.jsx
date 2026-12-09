@@ -268,7 +268,7 @@ const NurseQueue = () => {
     if (s.status === 'waiting' && s.checkin_id === nextInLine?.checkin_id) return { label: 'Call next', className: 'bg-maroon-800 text-white hover:bg-maroon-900' };
     if (s.status === 'called') return { label: 'Arriving', className: 'bg-green-700 text-white hover:bg-green-800' };
     if (s.status === 'serving') return { label: 'Continue', className: outline };
-    if (['skipped', 'on_hold'].includes(s.status)) return { label: 'Close', className: outline };
+    if (['skipped', 'on_hold'].includes(s.status)) return { label: 'Return to Queue', className: 'border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100' };
     return { label: 'View', className: outline };
   };
 
@@ -513,6 +513,7 @@ const NurseQueue = () => {
         onCall={callNext}
         onArrived={() => handleArrived(viewed)}
         onServe={() => queueAction(viewed, 'serve')}
+        onReturnToQueue={() => queueAction(viewed, 'return')}
         onNoShow={() => queueAction(viewed, 'no-show')}
         onGoToConsultation={() => navigate(consultationPath(viewed.checkin_id))}
       />

@@ -864,6 +864,11 @@ Route::middleware([
                 );
 
                 Route::post(
+                    '/queue/{id}/return',
+                    [KioskController::class, 'returnToQueue']
+                );
+
+                Route::post(
                     '/queue/{id}/hold',
                     [KioskController::class, 'holdPatient']
                 );

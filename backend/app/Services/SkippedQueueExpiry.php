@@ -33,9 +33,10 @@ class SkippedQueueExpiry
 
     /*
      * A called student who has not been confirmed as arrived within the clinic's arrival time
-     * (Consultation → Queue list → Options; 1 minute by default) did not arrive: the visit is
-     * closed as No Show right away (no Recall / On hold) and the student is told to book a new
-     * appointment. The nurse's popup shows the same notice.
+     * is moved to `skipped` (not `no_show`) as long as their appointment check-in deadline
+     * (e.g. 8:30 AM for an 8:00 AM slot) has NOT passed yet. That frees the desk so the next
+     * waiting student is called first. Once the deadline passes, markNoShows() closes any
+     * remaining `skipped` visit as `no_show` so the student must book a new appointment.
      */
     public function skipOverdueCalls(): int
     {
@@ -53,13 +54,38 @@ class SkippedQueueExpiry
                             || $checkin->called_at->gt($cutoff) || $checkin->consultation()->exists()) {
                             return;
                         }
-                        $checkin->update(['status' => 'no_show', 'no_show_at' => now(), 'no_show_by' => null]);
-                        Appointment::whereKey($checkin->appointment_id)->first()?->forceFill(['no_show' => true])->save();
+                        $appointment = $checkin->appointment_id
+                            ? Appointment::whereKey($checkin->appointment_id)->lockForUpdate()->first()
+                            : null;
+                        $deadline = $appointment ? app(AppointmentExpiry::class)->getCheckinDeadline($appointment) : null;
+                        $pastDeadline = $deadline !== null && now('Asia/Manila')->gte($deadline);
+
                         DB::table('nurse_visit_claims')->where('checkin_id', $checkin->id)->delete();
-                        \App\Models\Notification::create([
-                            'user_id' => $checkin->user_id, 'type' => 'appointment_no_show', 'title' => 'Missed Clinic Call',
-                            'message' => 'You were called at the clinic but did not arrive in time. Please book a new appointment.',
-                        ]);
+
+                        if ($pastDeadline) {
+                            $checkin->update(['status' => 'no_show', 'no_show_at' => now(), 'no_show_by' => null]);
+                            $appointment?->forceFill(['no_show' => true])->save();
+                            \App\Models\Notification::create([
+                                'user_id' => $checkin->user_id,
+                                'type' => 'appointment_no_show',
+                                'title' => 'Missed Clinic Appointment',
+                                'message' => 'Your appointment window has ended and you did not arrive in time. Please book a new appointment.',
+                            ]);
+                        } else {
+                            $checkin->update([
+                                'status' => 'skipped',
+                                'skipped_at' => now(),
+                                'skipped_by' => null,
+                                'called_at' => null,
+                            ]);
+                            $until = $deadline ? $deadline->format('g:i A') : 'your appointment deadline';
+                            \App\Models\Notification::create([
+                                'user_id' => $checkin->user_id,
+                                'type' => 'appointment_skipped',
+                                'title' => 'Missed Call — Still in Queue',
+                                'message' => "You missed your call, so the next student in line will be called first. Your queue number stays active until {$until} — please return to the clinic desk before then.",
+                            ]);
+                        }
                         $count++;
                     }, 3);
                 }
@@ -93,6 +119,14 @@ class SkippedQueueExpiry
                         $checkin->update(['status' => 'no_show', 'no_show_at' => now(), 'no_show_by' => null]);
                         $appointment->forceFill(['no_show' => true])->save();
                         DB::table('nurse_visit_claims')->where('checkin_id', $checkin->id)->delete();
+                        if ($checkin->user_id) {
+                            \App\Models\Notification::create([
+                                'user_id' => $checkin->user_id,
+                                'type' => 'appointment_no_show',
+                                'title' => 'Missed Clinic Appointment',
+                                'message' => 'Your appointment time frame has ended and you did not return to the clinic in time. Please book a new appointment.',
+                            ]);
+                        }
                         $count++;
                     }, 3);
                 }

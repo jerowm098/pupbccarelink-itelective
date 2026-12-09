@@ -99,6 +99,53 @@ class CareLinkUpgradeFeaturesTest extends TestCase
         $this->assertFalse((bool) $appointment->fresh()->no_show);
     }
 
+    public function test_overdue_call_skips_within_window_returns_behind_waiting_and_no_shows_after_deadline(): void
+    {
+        $nurse = $this->makeUser('nurse');
+        $studentA = $this->makeUser('student');
+        $studentB = $this->makeUser('student');
+        $studentC = $this->makeUser('student');
+
+        $base = \Carbon\Carbon::today('Asia/Manila')->setTime(8, 0, 0);
+        \Carbon\Carbon::setTestNow($base);
+
+        try {
+            $today = $base->toDateString();
+            $apptA = Appointment::create(['user_id' => $studentA->id, 'service' => 'Consultation', 'appointment_date' => $today, 'time_slot' => '8:00 AM', 'status' => 'approved']);
+            $apptB = Appointment::create(['user_id' => $studentB->id, 'service' => 'Consultation', 'appointment_date' => $today, 'time_slot' => '8:00 AM', 'status' => 'approved']);
+            $apptC = Appointment::create(['user_id' => $studentC->id, 'service' => 'Consultation', 'appointment_date' => $today, 'time_slot' => '8:00 AM', 'status' => 'approved']);
+
+            $checkinA = AppointmentCheckin::create(['appointment_id' => $apptA->id, 'user_id' => $studentA->id, 'queue_number' => 'R-911', 'status' => 'called', 'check_in_time' => $base->copy()->subMinutes(10), 'called_at' => $base->copy()]);
+            $checkinB = AppointmentCheckin::create(['appointment_id' => $apptB->id, 'user_id' => $studentB->id, 'queue_number' => 'R-912', 'status' => 'waiting', 'check_in_time' => $base->copy()->subMinutes(8)]);
+            $checkinC = AppointmentCheckin::create(['appointment_id' => $apptC->id, 'user_id' => $studentC->id, 'queue_number' => 'R-913', 'status' => 'waiting', 'check_in_time' => $base->copy()->subMinutes(5)]);
+
+            // 8:02 AM (past 1-min call timeout, but still well before 8:30 AM deadline)
+            \Carbon\Carbon::setTestNow($base->copy()->addMinutes(2));
+            app(\App\Services\SkippedQueueExpiry::class)->run();
+
+            $this->assertSame('skipped', $checkinA->fresh()->status);
+            $this->assertFalse((bool) $apptA->fresh()->no_show);
+
+            // Nurse calls next -> Student B goes first, and Student A returns while B is called -> placed behind C!
+            $this->actingAs($nurse, 'api');
+            $this->postJson('/api/nurse/queue/call-next')->assertOk()->assertJsonPath('data.id', $checkinB->id);
+            $this->postJson("/api/nurse/queue/{$checkinA->id}/return")->assertOk()->assertJsonPath('data.status', 'waiting');
+
+            $waitingOrder = \App\Services\ClinicQueue::ordered()->where('status', 'waiting')->pluck('id')->all();
+            $this->assertLessThan(array_search($checkinA->id, $waitingOrder, true), array_search($checkinC->id, $waitingOrder, true));
+
+            // If a skipped visit passes the 8:30 AM deadline (8:31 AM), it becomes no_show automatically
+            $checkinA->update(['status' => 'skipped', 'skipped_at' => now()]);
+            \Carbon\Carbon::setTestNow($base->copy()->addMinutes(31));
+            app(\App\Services\SkippedQueueExpiry::class)->run();
+
+            $this->assertSame('no_show', $checkinA->fresh()->status);
+            $this->assertTrue((bool) $apptA->fresh()->no_show);
+        } finally {
+            \Carbon\Carbon::setTestNow();
+        }
+    }
+
     public function test_expired_medicine_cannot_be_updated_and_batch_preserves_expiry(): void
     {
         $nurse = $this->makeUser('nurse');
