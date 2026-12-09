@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ChevronsLeft, ChevronsRight, Menu } from 'lucide-react';
+import { Menu } from 'lucide-react';
 
 import { studentPageTitle } from '../../utils/studentPortalNavigation';
 import { useStudentBreadcrumbTabLabel } from '../../utils/studentBreadcrumb';
@@ -36,26 +36,6 @@ const StudentLayoutForTabletView = ({
   const tabLabel = useStudentBreadcrumbTabLabel();
 
   /*
-   * Toggle button vertical position: measured from the brand symbol's
-   * ACTUAL rendered center (getBoundingClientRect), so the pull tab is
-   * dead-center aligned with the logo icon regardless of font metrics —
-   * no estimated pixel values.
-   */
-  const [toggleTop, setToggleTop] = useState(40);
-
-  useEffect(() => {
-    const measure = () => {
-      const symbol = document.querySelector('.student-brand-symbol');
-      if (!symbol) return;
-      const rect = symbol.getBoundingClientRect();
-      if (rect.height > 0) setToggleTop(rect.top + rect.height / 2);
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, []);
-
-  /*
    * Collapsible sidebar state.
    *
    * DEFAULT depends on the active breakpoint (the "responsive trigger"):
@@ -86,25 +66,6 @@ const StudentLayoutForTabletView = ({
         isActive={isActive}
         collapsed={sidebarCollapsed}
       />
-
-      {/*
-        * Floating collapse toggle. Rendered outside the <aside> (which has
-        * overflow:hidden) but styled to merge with the sidebar — flush
-        * against its right edge, sharing its maroon background — so the
-        * sidebar and the button read as one shape with a pull tab.
-        */}
-      <button
-        type="button"
-        className="student-sidebar-toggle"
-        style={{ top: `${toggleTop}px` }}
-        aria-controls="student-sidebar"
-        aria-expanded={!sidebarCollapsed}
-        aria-label={sidebarCollapsed ? 'Expand navigation sidebar' : 'Collapse navigation sidebar'}
-        title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        onClick={() => setSidebarCollapsed((value) => !value)}
-      >
-        {sidebarCollapsed ? <ChevronsRight aria-hidden="true" /> : <ChevronsLeft aria-hidden="true" />}
-      </button>
 
       <div className="student-shell-body" data-route-scroll>
       {/* Header */}

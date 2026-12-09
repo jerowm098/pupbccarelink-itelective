@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { PanelLeftClose, PanelLeftOpen, Stethoscope } from 'lucide-react';
+import { Stethoscope } from 'lucide-react';
 import { NURSE_NAV_GROUPS } from './nurseNavigation';
 import clinicBackground from '../../../assets/clinic-waiting-area.jpg';
 
@@ -11,7 +11,6 @@ const NurseSidebar = ({
   navItems = [],
   isActive = () => false,
   collapsed = false,
-  onToggle,
 }) => (
   <aside
     id="nurse-sidebar"
@@ -40,22 +39,6 @@ const NurseSidebar = ({
           </p>
         </div>
       </Link>
-
-      {/* Collapse / expand toggle inside the brand row. On the folded rail it
-          sits over the logo and shows on hover or focus (a tap on touch). */}
-      {onToggle && (
-        <button
-          type="button"
-          className="nurse-sidebar-collapse"
-          aria-controls="nurse-sidebar"
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? 'Expand navigation sidebar' : 'Collapse navigation sidebar'}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          onClick={onToggle}
-        >
-          {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
-        </button>
-      )}
     </div>
 
     <nav aria-label="Primary nurse navigation" className="nurse-sidebar-nav">
