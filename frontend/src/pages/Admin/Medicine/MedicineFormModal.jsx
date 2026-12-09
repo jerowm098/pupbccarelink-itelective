@@ -14,9 +14,9 @@ import { filterTyped, textOnly } from '../../../utils/inputFilters';
 const NOTES_MAX = 200;
 const field = 'h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-maroon-500 focus:outline-none focus:ring-2 focus:ring-maroon-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:ring-maroon-300/30';
 const isWhole = value => /^([1-9]\d*)?$/.test(value);
-const TEXT_KEYS = ['name', 'generic_name', 'dosage', 'manufacturer', 'description'];
+const TEXT_KEYS = ['name', 'generic_name', 'dosage', 'manufacturer', 'description', 'lot_number', 'reference'];
 
-const blank = { name: '', generic_name: '', category: '', unit: '', quantity: '', minimum_stock: '', dosage: '', expiry_date: '', manufacturer: '', description: '' };
+const blank = { name: '', generic_name: '', category: '', unit: '', quantity: '', minimum_stock: '', dosage: '', expiry_date: '', manufacturer: '', description: '', lot_number: '', reference: '' };
 const fromMedicine = medicine => ({
   name: medicine.name || '', generic_name: medicine.generic_name || '', category: medicine.category || '', unit: medicine.unit || '',
   quantity: '', minimum_stock: String(medicine.minimum_stock ?? ''), dosage: medicine.dosage || '',
@@ -50,7 +50,11 @@ export default function MedicineFormModal({ medicine = null, categories, timeGua
       expiry_date: form.expiry_date || null, description: form.description.trim() || null,
     };
     if (form.minimum_stock !== '') body.minimum_stock = Number(form.minimum_stock);
-    if (!editing) body.quantity = Number(form.quantity);
+    if (!editing) {
+      body.quantity = Number(form.quantity);
+      if (form.lot_number?.trim()) body.lot_number = form.lot_number.trim();
+      if (form.reference?.trim()) body.reference = form.reference.trim();
+    }
     setSaving(true); setError('');
     try {
       if (editing) await api.put(`/nurse/medicines/${medicine.id}`, body, { headers: { 'If-Match': medicine.sync_version } });
@@ -116,6 +120,12 @@ export default function MedicineFormModal({ medicine = null, categories, timeGua
           </label>
           <label><Label>Brand/Manufacturer <span className="font-normal text-gray-400">(Optional)</span></Label><input className={field} value={form.manufacturer} onChange={set('manufacturer')} placeholder="e.g. Biogesic" maxLength={150} /></label>
         </div>
+        {!editing && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label><Label>Initial Lot / Batch # <span className="font-normal text-gray-400">(Optional)</span></Label><input className={field} value={form.lot_number || ''} onChange={set('lot_number')} placeholder="Auto-generated if left blank" maxLength={100} /></label>
+            <label><Label>Reference # <span className="font-normal text-gray-400">(Optional)</span></Label><input className={field} value={form.reference || ''} onChange={set('reference')} placeholder="e.g. DR-2026-1015" maxLength={150} /></label>
+          </div>
+        )}
         <label className="block"><Label>Notes <span className="font-normal text-gray-400">(Optional)</span></Label>
           <textarea className={`${field} h-auto resize-none py-2.5`} rows={3} maxLength={NOTES_MAX} value={form.description} onChange={set('description')} placeholder="Additional notes (e.g. special storage instructions)" />
           <span className="mt-1 block text-right text-xs text-gray-400" aria-live="polite">{form.description.length}/{NOTES_MAX}</span>

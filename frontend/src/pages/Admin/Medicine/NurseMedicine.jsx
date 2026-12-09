@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowUpDown, CalendarClock, ChevronDown, ChevronRight, ClipboardList, Download, EllipsisVertical, FileSpreadsheet, FileText, Filter, History, Package, PackagePlus, Pencil, Pill, Plus, Search, Trash2, X } from 'lucide-react';
+import { ArrowUpDown, CalendarClock, ChevronDown, ChevronRight, ClipboardList, Download, EllipsisVertical, FileSpreadsheet, FileText, Filter, History, Layers, Package, PackagePlus, Pencil, Pill, Plus, Search, Trash2, X } from 'lucide-react';
 import api from '../../../services/api';
 import NursePageSkeleton from '../../../components/NursePageSkeleton';
 import NursePageTitle from '../../../components/NursePageTitle';
@@ -31,7 +31,7 @@ const control = 'h-10 w-full rounded-[10px] border border-gray-200 bg-white text
 const rowButton = `inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] border px-3 text-xs font-semibold transition-colors disabled:opacity-50 ${focus}`;
 const menuItem = `flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700/50 ${focus}`;
 
-function RowMenu({ medicine, onHistory, onExport, onMovement, onDelete }) {
+function RowMenu({ medicine, onBatches, onHistory, onExport, onMovement, onDelete }) {
   const [open, setOpen] = useState(false);
   const [sub, setSub] = useState(false);
   const root = useRef(null);
@@ -54,8 +54,9 @@ function RowMenu({ medicine, onHistory, onExport, onMovement, onDelete }) {
         <EllipsisVertical className="h-5 w-5" aria-hidden="true" />
       </button>
       {open && (
-        <div role="menu" aria-label={`Actions for ${medicine.name}`} className="absolute right-0 top-full z-30 mt-1 w-56 rounded-[10px] border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-600 dark:bg-gray-800">
-          <button type="button" role="menuitem" onClick={run(onHistory)} className={menuItem}><History className="h-4 w-4 text-maroon-800 dark:text-maroon-300" aria-hidden="true" />View Stock History</button>
+        <div role="menu" aria-label={`Actions for ${medicine.name}`} className="absolute right-0 top-full z-30 mt-1 w-56 rounded-[10px] border border-gray-200 bg-white py-1 shadow-lg">
+          <button type="button" role="menuitem" onClick={run(onBatches)} className={menuItem}><Layers className="h-4 w-4 text-maroon-800" aria-hidden="true" />View Batches</button>
+          <button type="button" role="menuitem" onClick={run(onHistory)} className={menuItem}><History className="h-4 w-4 text-maroon-800" aria-hidden="true" />View Stock History</button>
           <div className="relative">
             <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={sub} onClick={() => setSub(value => !value)} className={`${menuItem} justify-between`}>
               <span className="flex items-center gap-2.5"><Download className="h-4 w-4 text-maroon-800 dark:text-maroon-300" aria-hidden="true" />Export History</span>
@@ -317,7 +318,7 @@ const NurseMedicine = () => {
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />Edit
                       </button>
-                      <RowMenu medicine={medicine} onHistory={item => { setHistoryInitialTab('movements'); setHistoryMedicine(item); }} onExport={exportFromMenu}
+                      <RowMenu medicine={medicine} onBatches={item => { setHistoryInitialTab('batches'); setHistoryMedicine(item); }} onHistory={item => { setHistoryInitialTab('movements'); setHistoryMedicine(item); }} onExport={exportFromMenu}
                         onMovement={item => setDialog({ kind: 'movement', medicine: item })} onDelete={item => setDialog({ kind: 'delete', medicine: item })} />
                     </div>
                   </li>
