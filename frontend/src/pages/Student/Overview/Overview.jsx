@@ -33,7 +33,7 @@ import HealthProfile from '../HealthProfile/HealthProfile';
 import { formatPersonName } from '../../../utils/studentUser';
 import { mediaUrl } from '../../../utils/mediaUrl';
 import { clinicDate } from '../../../utils/appointmentDate';
-import { StudentToast } from '../../../components/StudentFeedback';
+import { StudentConfirmModal, StudentToast } from '../../../components/StudentFeedback';
 import { contactNameError, contactPhoneError, formatContactPhone, ownMobileContactError } from '../../../utils/contactValidation';
 import { filterTyped, HEALTH_TEXT_FIELDS, nameOnly, textOnly, wordsOnly } from '../../../utils/inputFilters';
 import PhilippineMobileInput from '../../../components/PhilippineMobileInput';
@@ -357,6 +357,7 @@ const Overview = () => {
 
   /* Avatar menu: Upload photo / Remove photo. */
   const [photoMenuOpen, setPhotoMenuOpen] = useState(false);
+  const [confirmRemovePhoto, setConfirmRemovePhoto] = useState(false);
   const photoMenuRef = useRef(null);
   useEffect(() => {
     if (!photoMenuOpen) return undefined;
@@ -375,9 +376,13 @@ const Overview = () => {
     photoInputRef.current?.click();
   };
 
-  const removePhoto = async () => {
+  const removePhoto = () => {
     setPhotoMenuOpen(false);
-    if (!window.confirm('Remove your profile photo?')) return;
+    setConfirmRemovePhoto(true);
+  };
+
+  const confirmRemovePhotoNow = async () => {
+    setConfirmRemovePhoto(false);
     setNotice({ type: 'success', text: '' });
     setUploadingPhoto(true);
     try {
@@ -1092,14 +1097,41 @@ const Overview = () => {
               />
             </>
           ) : (
-            <>
-              <HealthProfileMissingCard icon={HeartPulse} title="Health Information" />
-              <HealthProfileMissingCard icon={ShieldAlert} title="Allergies & Family History" />
-              <HealthProfileMissingCard icon={Pill} title="Medications & Lifestyle" />
-            </>
+            <div className="md:col-span-2 lg:col-span-3">
+              <div className="flex flex-col items-start justify-between gap-4 rounded-[10px] border border-dashed border-maroon-300 bg-maroon-50/40 p-5 sm:flex-row sm:items-center">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-maroon-100 text-maroon-800">
+                    <HeartPulse className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-bold text-gray-900">Complete Your Health Profile</h3>
+                    <p className="mt-0.5 text-xs text-gray-600">
+                      Add your past medical history, allergies, family history, and current medications once so you can book clinic appointments and check in faster.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={openHealthProfile}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-[10px] bg-maroon-800 px-4 py-2 text-xs font-semibold text-white hover:bg-maroon-900"
+                >
+                  Complete Health Profile
+                </button>
+              </div>
+            </div>
           )}
         </div>
       </div>
+
+      <StudentConfirmModal
+        open={confirmRemovePhoto}
+        title="Remove profile photo?"
+        message="Your profile avatar will revert to your initials. You can upload a new photo anytime."
+        confirmLabel="Remove photo"
+        tone="danger"
+        onConfirm={confirmRemovePhotoNow}
+        onCancel={() => setConfirmRemovePhoto(false)}
+      />
 
       {/* Health Summary */}
       <div className={`${CARD} p-4 lg:p-6`}>

@@ -929,14 +929,34 @@ const QR = () => {
                 </div>
               </div>
             ) : (
-              <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[10px] border border-dashed border-gray-200 p-6 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                <CalendarDays className="h-8 w-8 text-gray-300 dark:text-gray-600" />
-                <p>No approved appointment scheduled for today.</p>
+              <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[10px] border border-dashed border-gray-200 p-6 text-center text-sm text-gray-500">
+                <CalendarDays className="h-8 w-8 text-gray-300" />
+                {(() => {
+                  const nextUpcoming = recentActivity.find((item) => item.qr_state === 'upcoming' || item.qr_state === 'pending');
+                  if (nextUpcoming) {
+                    return (
+                      <>
+                        <p className="font-semibold text-gray-800">
+                          {nextUpcoming.qr_state === 'upcoming' ? 'Upcoming Approved Appointment' : 'Pending Appointment Request'}
+                        </p>
+                        <p className="text-xs text-gray-600">
+                          {formatDateWithWeekday(nextUpcoming.appointment_date)} · {nextUpcoming.time_slot || 'Scheduled'} ({nextUpcoming.service})
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          {nextUpcoming.qr_state === 'upcoming'
+                            ? 'Your QR code will activate automatically on the day of your visit.'
+                            : 'Waiting for nurse approval before your QR code activates.'}
+                        </p>
+                      </>
+                    );
+                  }
+                  return <p>No approved appointment scheduled for today.</p>;
+                })()}
                 <Link
                   to="/student/appointments"
-                  className="text-xs font-semibold text-gray-900 hover:underline dark:text-white"
+                  className="mt-1 inline-flex items-center gap-1 rounded-[8px] border border-maroon-200 bg-maroon-50 px-3 py-1.5 text-xs font-semibold text-maroon-800 hover:bg-maroon-100"
                 >
-                  Book an appointment
+                  Manage Appointments
                 </Link>
               </div>
             )}
