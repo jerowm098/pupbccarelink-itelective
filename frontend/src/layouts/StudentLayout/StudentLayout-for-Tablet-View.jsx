@@ -71,7 +71,7 @@ const StudentLayoutForTabletView = ({
       {/* Header */}
       <header className="student-header">
         <div className="student-header-inner">
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarCollapsed((value) => !value)}
@@ -86,7 +86,7 @@ const StudentLayoutForTabletView = ({
             {/* Breadcrumb, sitting on the header's bottom edge. */}
             <nav className="student-header-page student-breadcrumb" aria-label="Breadcrumb">
               <ol>
-                <li><Link to="/student">Dashboard</Link></li>
+                <li><Link to="/student">Portal</Link></li>
                 {tabLabel ? (
                   <>
                     <li>{studentPageTitle(pathname)}</li>

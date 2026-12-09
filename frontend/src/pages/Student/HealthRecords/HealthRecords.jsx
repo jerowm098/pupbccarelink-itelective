@@ -20,13 +20,9 @@ import { useStudentBreadcrumbTab } from '../../../utils/studentBreadcrumb';
 import { buildRecordDocument, openRecordDocument } from './recordDocuments';
 import DocumentViewerModal from '../../../components/DocumentViewerModal';
 import { StudentToast } from '../../../components/StudentFeedback';
+import useVisiblePolling from '../../../hooks/useVisiblePolling';
 
-/*
- * ROUTE LOADING — same restored effect as the Settings / Profile pages,
- * scoped to this page. TEMP DEMO TIMER: holds the loading phase so the
- * animation is visible even when the API answers quickly on localhost.
- */
-const ROUTE_LOADING_DELAY = 1600;
+const ROUTE_LOADING_DELAY = 0;
 
 const CARD = 'rounded-[10px] border border-[var(--sp-border)] bg-[var(--sp-surface)]';
 const FIELD_LABEL = 'mb-1.5 block text-xs font-semibold text-gray-600 dark:text-gray-300';
@@ -293,8 +289,10 @@ const HealthRecords = () => {
 
 
   useEffect(() => {
-    fetchRecords();
+    fetchRecords(false);
   }, []);
+
+  useVisiblePolling(() => fetchRecords(true), 30000);
 
   /* Demo timer: keeps the loading phase on screen long enough to see it. */
   useEffect(() => {
@@ -302,9 +300,9 @@ const HealthRecords = () => {
     return () => clearTimeout(timer);
   }, []);
 
-  const fetchRecords = async () => {
+  const fetchRecords = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError('');
       const response = await api.get('/student/clinic-history');
       if (response.data.success) {
@@ -459,11 +457,11 @@ const HealthRecords = () => {
       </section>
 
       {/* My Records: search, filters and the list in one card */}
-      <section aria-labelledby="records-title" className={`${CARD} p-4 lg:p-6`}>
+      <section aria-labelledby="records-list-title" className={`${CARD} p-4 lg:p-6`}>
         <div className="mb-4 flex items-start gap-2.5">
-          <ClipboardList className="mt-0.5 h-6 w-6 shrink-0 text-maroon-800 dark:text-maroon-300" />
+          <ClipboardList className="mt-0.5 h-6 w-6 shrink-0 text-maroon-800" />
           <div className="min-w-0">
-            <h2 id="records-title" className="text-lg font-bold text-gray-900 dark:text-white">My Records</h2>
+            <h2 id="records-list-title" className="text-lg font-bold text-gray-900">My Records</h2>
             <p className="text-sm text-gray-500 dark:text-gray-400">
               Search by keyword or choose a record type and year, then view or print any record.
             </p>

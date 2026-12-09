@@ -44,7 +44,7 @@ import { useStudentBreadcrumbTab } from '../../../utils/studentBreadcrumb';
  * page. TEMP DEMO TIMER: holds the loading phase so the animation is visible
  * even though /student/profile usually answers in milliseconds on localhost.
  */
-const ROUTE_LOADING_DELAY = 1600;
+const ROUTE_LOADING_DELAY = 0;
 
 const CARD = 'rounded-[10px] border border-[var(--sp-border)] bg-[var(--sp-surface)]';
 
@@ -914,7 +914,7 @@ const Overview = () => {
                 type="button"
                 onClick={saveEdit}
                 disabled={saving}
-                className="inline-flex items-center gap-1.5 rounded-[10px] bg-maroon-800 px-3 py-1.5 text-xs font-semibold text-white transition hover:text-gray-300 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-[10px] bg-maroon-800 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-maroon-900 disabled:opacity-60"
               >
                 {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
                 {saving ? 'Saving...' : 'Save'}

@@ -555,7 +555,7 @@ class AppointmentController extends Controller
     {
         $rows = ClinicQueue::ordered()
             ->without(['user', 'triage', 'appointment'])
-            ->whereIn('status', ['waiting', 'called', 'serving'])
+            ->whereIn('status', ['waiting', 'called', 'serving', 'skipped', 'on_hold'])
             // The Developer tools demo patients stay on the nurse queue list only.
             ->when(\App\Support\DemoQueue::userIds(), fn ($query, $demoIds) => $query->whereNotIn('user_id', $demoIds))
             ->get(['id', 'user_id', 'queue_number', 'status']);

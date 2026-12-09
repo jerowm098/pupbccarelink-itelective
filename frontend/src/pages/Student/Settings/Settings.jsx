@@ -99,13 +99,7 @@ const Settings = () => {
    * hover/focus, so this state is purely cosmetic — shorten or remove the
    * delay once the final timing is decided.
    */
-  const ROUTE_LOADING_DELAY = 1600;
-  const [routeLoading, setRouteLoading] = useState(true);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setRouteLoading(false), ROUTE_LOADING_DELAY);
-    return () => clearTimeout(timer);
-  }, []);
+  const [routeLoading] = useState(false);
 
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState('success');
@@ -201,7 +195,7 @@ const Settings = () => {
   };
 
   const desktopTabs = [
-    { id: 'general', icon: SlidersHorizontal, label: 'General', desc: 'Widgets, theme & preferences' },
+    { id: 'general', icon: SlidersHorizontal, label: 'General', desc: 'Widgets & portal preferences' },
     { id: 'password', icon: Key, label: 'Password', desc: 'Change your password' },
     { id: 'email', icon: Mail, label: 'Email', desc: 'Update email address' },
     { id: 'privacy', icon: Shield, label: 'Privacy', desc: 'Data & privacy' },

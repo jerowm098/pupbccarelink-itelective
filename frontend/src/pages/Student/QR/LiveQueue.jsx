@@ -16,6 +16,8 @@ const myLine = (mine) => {
   if (!mine) return ['Not in the queue yet', 'Check in at the clinic kiosk to get your queue number.'];
   if (mine.status === 'serving') return ['You are in consultation', 'The nurse is seeing you now.'];
   if (mine.status === 'called') return ['It is your turn', 'Please go to the clinic now.'];
+  if (mine.status === 'skipped') return ['You missed your call', 'The next student is being called first. Your queue number stays active until your appointment deadline — please return to the clinic desk.'];
+  if (mine.status === 'on_hold') return ['Your visit is on hold', 'Please check in with the clinic nurse when you return.'];
   if (mine.ahead === 0) return ['You are next', 'Please stay near the clinic.'];
   const people = mine.ahead === 1 ? '1 student is' : `${mine.ahead} students are`;
   return [`You are number ${mine.ahead + 1} in line`, `${people} ahead of you.`];
@@ -39,11 +41,12 @@ const LiveQueue = ({ queue }) => {
   const mine = queue?.mine || null;
   const [headline, detail] = myLine(mine);
   const active = mine && ['called', 'serving'].includes(mine.status);
+  const paused = mine && ['skipped', 'on_hold'].includes(mine.status);
 
   return (
     <div className="grid gap-3">
       {/* The student's own place */}
-      <div aria-live="polite" className={`flex flex-wrap items-center gap-4 rounded-[10px] p-5 ${active ? 'bg-maroon-800 text-white' : 'bg-gray-50 dark:bg-gray-900/30'}`}>
+      <div aria-live="polite" className={`flex flex-wrap items-center gap-4 rounded-[10px] p-5 ${active ? 'bg-maroon-800 text-white' : paused ? 'border border-amber-200 bg-amber-50 text-amber-950' : 'bg-gray-50'}`}>
         <div className={`flex h-20 min-w-[7rem] flex-col items-center justify-center rounded-[10px] border px-4 ${active ? 'border-white/30' : 'border-gray-200 bg-white dark:border-gray-600 dark:bg-gray-800'}`}>
           <span className={`text-[11px] font-semibold uppercase tracking-wide ${active ? 'text-white/80' : 'text-gray-500 dark:text-gray-400'}`}>Your number</span>
           <span className={`text-2xl font-extrabold tabular-nums ${active ? 'text-white' : 'text-gray-900 dark:text-white'}`}>{mine?.queue_number || 'None'}</span>

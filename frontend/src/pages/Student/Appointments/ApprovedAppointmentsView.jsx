@@ -387,7 +387,7 @@ export default function ApprovedAppointmentsView({ appointments, filteredAppoint
               const isFull = Boolean(slot?.isFull) && !isPast;
               const unavailable = !form.date || (closedDate && !bypass) || !slot || isPast || isFull;
               const hint = closedDate && !bypass ? closedMessage : !slot ? 'Availability has not been returned by the clinic' : isPast ? 'This time has already passed.' : `${slot.available} slots available${slot.booked ? ` (${slot.booked} booked)` : ''}`;
-              const countLabel = closedDate && !bypass ? 'Closed' : !slot ? '10/10 slots' : isPast ? 'Not available' : `${slot.available}/${slot.available + (slot.booked || 0)} slots`;
+              const countLabel = closedDate && !bypass ? 'Closed' : !form.date ? 'Select date' : !slot ? 'Unavailable' : isPast ? 'Not available' : `${slot.available}/${slot.available + (slot.booked || 0)} slots`;
               return <button key={time} type="button" disabled={loading || unavailable} aria-pressed={form.time === time} title={hint} className={`${form.time === time ? 'is-selected' : ''} ${isPast ? 'is-past' : ''} ${isFull ? 'is-full' : ''}`} onClick={() => toggleOption(onStepChange, 'time', time, form.time === time)}>{time}<span className={isPast ? 'ap-slot-past-tag' : ''}>{countLabel}</span>{isFull && <span className="ap-slot-full-tag">Full</span>}</button>;
             })}</div>}
             {form.date && !slotsLoading && !closedDate && availableSlots.length === 0 && <p className="ap-availability-note">No availability returned. <button type="button" onClick={retrySlots}>Retry</button></p>}
@@ -411,7 +411,7 @@ export default function ApprovedAppointmentsView({ appointments, filteredAppoint
                 into the clickable "Review and confirm booking" once every detail
                 is valid; it stays disabled on closed Sundays. */}
             <button type="button" className="ap-button ap-review-booking" disabled={!canBook} onClick={() => setReviewOpen(true)}>
-              <CheckCircle />{detailsIncomplete ? 'Fill in the details above to continue' : closedDate ? closedMessage : 'Review and confirm booking'}
+              <CheckCircle />{detailsIncomplete ? 'Fill in the details above to continue' : (closedDate && !bypass) ? closedMessage : 'Review and confirm booking'}
             </button>
             </div></section>
           </li>

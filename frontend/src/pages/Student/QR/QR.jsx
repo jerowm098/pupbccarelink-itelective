@@ -77,7 +77,7 @@ const CHECKIN_STEPS = [
  * pages, scoped to this page. TEMP DEMO TIMER: holds the loading phase so
  * the animation is visible even when the API answers quickly on localhost.
  */
-const ROUTE_LOADING_DELAY = 1600;
+const ROUTE_LOADING_DELAY = 0;
 
 const LOAD_ERROR = 'Unable to load your QR information. Please try again.';
 
@@ -864,20 +864,22 @@ const QR = () => {
               </>
             )}
 
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              {CHECKIN_TIPS.map(({ icon: Icon, title, desc }) => (
-                <div
-                  key={title}
-                  className="flex items-start gap-3 rounded-[10px] bg-gray-50 p-3.5 dark:bg-gray-900/30"
-                >
-                  <Icon className="mt-0.5 h-6 w-6 shrink-0 text-maroon-700 dark:text-maroon-300" />
-                  <div>
-                    <p className="text-sm font-semibold text-gray-900 dark:text-white">{title}</p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-gray-600 dark:text-gray-400">{desc}</p>
+            {!inLiveQueue && (
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                {CHECKIN_TIPS.map(({ icon: Icon, title, desc }) => (
+                  <div
+                    key={title}
+                    className="flex items-start gap-3 rounded-[10px] bg-gray-50 p-3.5"
+                  >
+                    <Icon className="mt-0.5 h-6 w-6 shrink-0 text-maroon-700" />
+                    <div>
+                      <p className="text-sm font-semibold text-gray-900">{title}</p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-gray-600">{desc}</p>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Appointment Summary */}
@@ -960,7 +962,7 @@ const QR = () => {
             to="/student/health-records"
             className="inline-flex shrink-0 items-center justify-center gap-2 rounded-[10px] bg-maroon-800 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-maroon-900"
           >
-            GO
+            View Records
           </Link>
         </div>
       )}
