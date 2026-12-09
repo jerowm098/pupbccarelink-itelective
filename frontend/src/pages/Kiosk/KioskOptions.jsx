@@ -20,9 +20,9 @@ const KioskOptions = ({ onScanQR, onEnterID, onBack }) => {
       icon: QrCode,
       title: 'Scan QR Code',
       desc: 'Quick check-in using your unique QR code from the student portal.',
-      border: 'border-white/15',
-      iconBg: 'bg-white/10 border border-white/15',
-      iconColor: 'text-white/90',
+      border: 'border-maroon-100 hover:border-maroon-700 hover:bg-maroon-50/40',
+      iconBg: 'bg-maroon-50 border border-maroon-100',
+      iconColor: 'text-maroon-800',
       onClick: onScanQR,
     },
     {
@@ -30,9 +30,9 @@ const KioskOptions = ({ onScanQR, onEnterID, onBack }) => {
       icon: Keyboard,
       title: 'Enter Student ID',
       desc: 'Manually type your Student ID to look up your appointment.',
-      border: 'border-white/15',
-      iconBg: 'bg-white/10 border border-white/15',
-      iconColor: 'text-white/90',
+      border: 'border-maroon-100 hover:border-maroon-700 hover:bg-maroon-50/40',
+      iconBg: 'bg-maroon-50 border border-maroon-100',
+      iconColor: 'text-maroon-800',
       onClick: onEnterID,
     },
   ];
@@ -45,16 +45,16 @@ const KioskOptions = ({ onScanQR, onEnterID, onBack }) => {
             type="button"
             onClick={onBack}
             aria-label="Back"
-            className="p-3 bg-white/5 rounded-[15px] border border-white/10 justify-self-start"
+            className="p-3 bg-white rounded-[15px] border border-maroon-100 shadow-sm justify-self-start hover:border-maroon-300 hover:bg-maroon-50"
           >
-            <ArrowLeft className="w-5 h-5 text-white/70" />
+            <ArrowLeft className="w-5 h-5 text-maroon-800" />
           </button>
-          <h1 className="text-center text-2xl sm:text-3xl md:text-4xl font-bold text-white">How would you like to check in?</h1>
+          <h1 className="text-center text-2xl sm:text-3xl md:text-4xl font-bold text-slate-900">How would you like to check in?</h1>
           <span aria-hidden="true" />
         </div>
 
         <div className="flex flex-1 flex-col justify-center py-6">
-          <h2 className="text-white/90 text-xl md:text-2xl font-bold mb-6 text-center">Choose one option below to continue</h2>
+          <h2 className="text-slate-600 text-lg md:text-xl font-semibold mb-6 text-center">Choose one option below to continue</h2>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6 w-full max-w-3xl mx-auto">
             {options.map((option) => (
@@ -62,27 +62,27 @@ const KioskOptions = ({ onScanQR, onEnterID, onBack }) => {
                 key={option.id}
                 type="button"
                 onClick={option.onClick}
-                className={`bg-white/[0.06] backdrop-blur-xl rounded-[15px] p-7 md:p-8 aspect-square w-full max-w-sm mx-auto md:max-w-none border ${option.border} text-center flex flex-col items-center justify-center`}
+                className={`bg-white rounded-[15px] p-7 md:p-8 aspect-square w-full max-w-sm mx-auto md:max-w-none border-2 shadow-sm transition-all ${option.border} text-center flex flex-col items-center justify-center`}
               >
                 <div className={`w-20 h-20 md:w-24 md:h-24 ${option.iconBg} rounded-[15px] flex items-center justify-center mb-6`}>
                   <option.icon className={`w-10 h-10 md:w-12 md:h-12 ${option.iconColor}`} />
                 </div>
 
-                <h3 className="text-xl md:text-2xl font-bold text-white mb-3">{option.title}</h3>
+                <h3 className="text-xl md:text-2xl font-bold text-slate-900 mb-3">{option.title}</h3>
 
-                <p className="text-white/75 text-sm md:text-base leading-relaxed max-w-xs">{option.desc}</p>
+                <p className="text-slate-600 text-sm md:text-base leading-relaxed max-w-xs">{option.desc}</p>
               </button>
             ))}
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-white/70">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-slate-500">
             <p>Kiosk check-in is available only for eligible appointments scheduled for today.</p>
             <button
               type="button"
               onClick={() => setShowHelp(true)}
               aria-label="Check-in help and emergency notice"
               title="No appointment or urgent emergency?"
-              className="inline-flex items-center gap-1 font-medium text-white/90 underline underline-offset-2"
+              className="inline-flex items-center gap-1 font-semibold text-maroon-800 underline underline-offset-2 hover:text-maroon-900"
             >
               <HelpCircle className="h-4 w-4 shrink-0" />
               <span>No appointment or emergency?</span>

@@ -746,21 +746,21 @@ const KioskScan = ({
               }}
               className="
                 w-24 h-24
-                bg-green-500/10
+                bg-emerald-50
                 rounded-full
                 flex items-center justify-center
                 mx-auto mb-4
-                border-2 border-green-500/30
+                border-2 border-emerald-200
               "
             >
-              <CheckCircle className="w-12 h-12 text-green-400" />
+              <CheckCircle className="w-12 h-12 text-emerald-600" />
             </motion.div>
 
-            <h2 className="text-2xl font-bold text-white mb-2">
+            <h2 className="text-2xl font-bold text-slate-900 mb-2">
               Student Found!
             </h2>
 
-            <p className="text-white/70">
+            <p className="text-slate-600">
               Redirecting...
             </p>
           </motion.div>
@@ -777,7 +777,7 @@ const KioskScan = ({
             }}
             className="w-full max-w-lg mx-auto"
           >
-            <div className="flex items-center gap-4 -mt-4 mb-10">
+            <div className="flex items-center gap-4 -mt-4 mb-8">
               <button
                 type="button"
                 aria-label="Go back"
@@ -785,17 +785,17 @@ const KioskScan = ({
                   stopQrScanner();
                   onBack();
                 }}
-                className="p-3 bg-white/5 rounded-[15px] border border-white/10"
+                className="p-3 bg-white rounded-[15px] border border-maroon-100 shadow-sm hover:border-maroon-300 hover:bg-maroon-50"
               >
-                <ArrowLeft className="w-5 h-5 text-white/70" />
+                <ArrowLeft className="w-5 h-5 text-maroon-800" />
               </button>
 
               <div>
-                <h1 className="text-2xl md:text-3xl font-bold text-white">
+                <h1 className="text-2xl md:text-3xl font-bold text-slate-900">
                   Check In
                 </h1>
 
-                <p className="text-white/70 text-sm">
+                <p className="text-slate-600 text-sm">
                   Verify your identity
                 </p>
               </div>
@@ -806,7 +806,7 @@ const KioskScan = ({
                 <div className="relative mx-auto aspect-square w-full max-w-[95%]">
                   <div
                     id={qrRegionId}
-                    className={`h-full w-full overflow-hidden rounded-[15px] border-2 border-white/10 bg-black [&>div]:!h-full [&>div]:!w-full [&_video]:!h-full [&_video]:!w-full [&_video]:object-cover ${facingRef.current === 'user' ? '[&_video]:-scale-x-100' : ''}`}
+                    className={`h-full w-full overflow-hidden rounded-[15px] border-2 border-maroon-200 bg-slate-900 shadow-md [&>div]:!h-full [&>div]:!w-full [&_video]:!h-full [&_video]:!w-full [&_video]:object-cover ${facingRef.current === 'user' ? '[&_video]:-scale-x-100' : ''}`}
                   />
 
                   <input
@@ -820,7 +820,7 @@ const KioskScan = ({
 
                   {cameraReady && (
                     <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-[15px] overflow-hidden">
-                      <div className="relative h-56 w-56 sm:h-64 sm:w-64 rounded-[15px] border border-yellow-400/25 shadow-[0_0_0_9999px_rgba(0,0,0,0.48)]">
+                      <div className="relative h-56 w-56 sm:h-64 sm:w-64 rounded-[15px] border border-white/40 shadow-[0_0_0_9999px_rgba(15,23,42,0.45)]">
                         {!loading && (
                           <div className="absolute inset-0 overflow-hidden rounded-[15px]">
                             <motion.div
@@ -828,14 +828,14 @@ const KioskScan = ({
                               initial={{ top: '8%' }}
                               animate={{ top: ['8%', '88%', '8%'] }}
                               transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-                              className="absolute left-3 right-3 h-0.5 bg-gradient-to-r from-transparent via-yellow-400 to-transparent shadow-[0_0_12px_2px_rgba(250,204,21,0.75)]"
+                              className="absolute left-3 right-3 h-0.5 bg-gradient-to-r from-transparent via-maroon-400 to-transparent shadow-[0_0_12px_2px_rgba(195,78,84,0.85)]"
                             />
                           </div>
                         )}
-                        <div className="absolute -top-0.5 -left-0.5 h-10 w-10 rounded-tl-[15px] border-t-4 border-l-4 border-yellow-400" />
-                        <div className="absolute -top-0.5 -right-0.5 h-10 w-10 rounded-tr-[15px] border-t-4 border-r-4 border-yellow-400" />
-                        <div className="absolute -bottom-0.5 -left-0.5 h-10 w-10 rounded-bl-[15px] border-b-4 border-l-4 border-yellow-400" />
-                        <div className="absolute -bottom-0.5 -right-0.5 h-10 w-10 rounded-br-[15px] border-b-4 border-r-4 border-yellow-400" />
+                        <div className="absolute -top-0.5 -left-0.5 h-10 w-10 rounded-tl-[15px] border-t-4 border-l-4 border-white" />
+                        <div className="absolute -top-0.5 -right-0.5 h-10 w-10 rounded-tr-[15px] border-t-4 border-r-4 border-white" />
+                        <div className="absolute -bottom-0.5 -left-0.5 h-10 w-10 rounded-bl-[15px] border-b-4 border-l-4 border-white" />
+                        <div className="absolute -bottom-0.5 -right-0.5 h-10 w-10 rounded-br-[15px] border-b-4 border-r-4 border-white" />
                       </div>
                     </div>
                   )}
@@ -848,12 +848,14 @@ const KioskScan = ({
                     disabled={!cameraReady || fileScanning || loading}
                     className="
                       px-5 py-2.5
-                      bg-white/5
-                      border border-white/10
-                      text-white/80
+                      bg-white
+                      border border-maroon-200
+                      text-maroon-800
+                      hover:bg-maroon-50
                       rounded-[15px]
                       text-xs
                       font-semibold
+                      shadow-sm
                       flex
                       items-center
                       gap-2
@@ -873,8 +875,9 @@ const KioskScan = ({
                       items-center
                       justify-center
                       gap-3
-                      text-white/70
+                      text-maroon-800
                       text-sm
+                      font-medium
                     "
                   >
                     <Loader2 className="w-5 h-5 animate-spin" />
@@ -883,7 +886,7 @@ const KioskScan = ({
                   </div>
                 )}
 
-                <p className="text-white/70 text-xs text-center">
+                <p className="text-slate-600 text-xs text-center">
                   {cameraReady
                     ? 'Show your CareLink QR code to the camera'
                     : 'Take a clear photo of your QR code or enter your Student ID'}
@@ -905,9 +908,9 @@ const KioskScan = ({
                 <div>
                   <label
                     className="
-                      text-white/70
+                      text-slate-700
                       text-sm
-                      font-medium
+                      font-semibold
                       block
                       mb-2
                     "
@@ -923,25 +926,27 @@ const KioskScan = ({
                         top-1/2
                         -translate-y-1/2
                         w-6 h-6
-                        text-white/70
+                        text-maroon-700
                       "
                     />
 
                     <input
                       className="
                         w-full
-                        bg-white/5
-                        border-2 border-white/10
+                        bg-white
+                        border-2 border-maroon-200
                         rounded-[15px]
                         pl-14
                         pr-5
                         py-5
                         text-xl
-                        text-white
-                        placeholder-white/15
-                        focus:border-yellow-400/50
+                        font-semibold
+                        text-slate-900
+                        placeholder-slate-300
+                        shadow-sm
+                        focus:border-maroon-700
                         focus:ring-4
-                        focus:ring-yellow-400/10
+                        focus:ring-maroon-500/15
                         focus:outline-none
                         transition
                         uppercase
@@ -964,7 +969,7 @@ const KioskScan = ({
                       type="button"
                       disabled={loading}
                       onClick={() => setStudentId((prev) => formatStudentId(prev + digit))}
-                      className="h-16 sm:h-[72px] rounded-[15px] border border-white/15 bg-white/[0.06] text-2xl font-bold text-white tabular-nums disabled:opacity-50"
+                      className="h-16 sm:h-[72px] rounded-[15px] border border-slate-200 bg-white text-2xl font-bold text-slate-900 shadow-sm hover:border-maroon-300 hover:bg-maroon-50 tabular-nums disabled:opacity-50"
                     >
                       {digit}
                     </button>
@@ -973,7 +978,7 @@ const KioskScan = ({
                     type="button"
                     disabled={loading || !studentId}
                     onClick={() => setStudentId('')}
-                    className="h-16 sm:h-[72px] rounded-[15px] border border-white/15 bg-white/10 text-base font-semibold text-white/85 disabled:opacity-40"
+                    className="h-16 sm:h-[72px] rounded-[15px] border border-maroon-100 bg-maroon-50/70 text-base font-semibold text-maroon-900 hover:bg-maroon-100 disabled:opacity-40"
                   >
                     Clear
                   </button>
@@ -981,7 +986,7 @@ const KioskScan = ({
                     type="button"
                     disabled={loading}
                     onClick={() => setStudentId((prev) => formatStudentId(`${prev}0`))}
-                    className="h-16 sm:h-[72px] rounded-[15px] border border-white/15 bg-white/[0.06] text-2xl font-bold text-white tabular-nums disabled:opacity-50"
+                    className="h-16 sm:h-[72px] rounded-[15px] border border-slate-200 bg-white text-2xl font-bold text-slate-900 shadow-sm hover:border-maroon-300 hover:bg-maroon-50 tabular-nums disabled:opacity-50"
                   >
                     0
                   </button>
@@ -990,7 +995,7 @@ const KioskScan = ({
                     disabled={loading || !studentId}
                     onClick={() => setStudentId((prev) => formatStudentId(prev.replace(/\D/g, '').slice(0, -1)))}
                     aria-label="Backspace"
-                    className="flex h-16 sm:h-[72px] items-center justify-center rounded-[15px] border border-white/15 bg-white/10 text-white/85 disabled:opacity-40"
+                    className="flex h-16 sm:h-[72px] items-center justify-center rounded-[15px] border border-maroon-100 bg-maroon-50/70 text-maroon-900 hover:bg-maroon-100 disabled:opacity-40"
                   >
                     <Delete className="h-6 w-6" />
                   </button>
@@ -999,7 +1004,7 @@ const KioskScan = ({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-5 bg-gradient-to-r from-yellow-400 to-yellow-500 text-maroon-900 font-bold rounded-[15px] text-lg flex items-center justify-center gap-3 disabled:opacity-50 shadow-xl shadow-yellow-400/10"
+                  className="w-full py-5 bg-maroon-800 hover:bg-maroon-900 text-white font-bold rounded-[15px] text-lg flex items-center justify-center gap-3 disabled:opacity-50 shadow-lg shadow-maroon-900/15"
                 >
                   <Search className="w-6 h-6" />
                   {loading ? 'Verifying...' : 'Continue'}

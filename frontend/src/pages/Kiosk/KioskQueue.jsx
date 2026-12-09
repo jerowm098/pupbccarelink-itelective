@@ -59,66 +59,65 @@ const KioskQueue = ({ checkin, onDone, demoMode = false }) => {
     <KioskLayout>
       <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}
         className="w-full max-w-lg mx-auto text-center">
-        
+
         <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', delay: 0.2 }}
-          className="w-20 h-20 bg-green-500/10 rounded-full flex items-center justify-center mx-auto mb-4 border-2 border-green-500/30">
-          <CheckCircle className="w-10 h-10 text-green-400" />
+          className="w-20 h-20 bg-emerald-50 rounded-full flex items-center justify-center mx-auto mb-4 border-2 border-emerald-200">
+          <CheckCircle className="w-10 h-10 text-emerald-600" />
         </motion.div>
 
-        <h1 className="text-2xl md:text-3xl font-bold text-white mb-2">Checked In!</h1>
-        <p className="text-white/70 mb-8">Please wait for your number to be called</p>
+        <h1 className="text-2xl md:text-3xl font-bold text-slate-900 mb-2">Checked In!</h1>
+        <p className="text-slate-600 mb-6">Please wait for your number to be called</p>
 
         <motion.div
           initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
           transition={{ type: 'spring', stiffness: 200, delay: 0.4 }}
-          className={`rounded-[15px] p-8 md:p-10 mb-6 border-2 relative overflow-hidden ${
-            isPriority ? 'bg-red-500/5 border-red-500/30' : 'bg-yellow-400/5 border-yellow-400/30'
+          className={`rounded-[15px] p-8 md:p-10 mb-6 border-2 relative overflow-hidden shadow-sm ${
+            isPriority ? 'bg-maroon-50 border-maroon-300' : 'bg-white border-maroon-200'
           }`}>
-          <div className={`absolute inset-0 opacity-10 ${isPriority ? 'bg-red-500' : 'bg-yellow-400'}`} />
-          <p className="text-white/70 text-sm mb-2 relative z-10">Your Number</p>
-          <p className={`text-7xl md:text-9xl font-black tracking-wider relative z-10 ${isPriority ? 'text-red-400' : 'text-yellow-300'}`}>
+          <p className="text-slate-500 text-sm font-medium mb-2 relative z-10">Your Queue Number</p>
+          <p className="text-7xl md:text-9xl font-black tracking-wider tabular-nums relative z-10 text-maroon-800">
             {checkin.queue_number}
           </p>
           <span className={`inline-block px-4 py-1.5 rounded-full text-sm font-semibold mt-3 relative z-10 ${
-            isPriority ? 'bg-red-500/20 text-red-300' : 'bg-yellow-400/20 text-yellow-300'
+            isPriority ? 'bg-maroon-800 text-white' : 'bg-maroon-50 text-maroon-800 border border-maroon-200'
           }`}>
             {checkin.priority} Priority
           </span>
         </motion.div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
-          <div className="bg-white/5 backdrop-blur-xl rounded-[15px] p-4 border border-white/10">
-            <User className="w-5 h-5 text-yellow-300 mx-auto mb-1" />
-            <p className="text-white/70 text-xs">Patient</p>
-            <p className="text-white text-sm font-semibold truncate">{checkin.student_id}</p>
+          <div className="bg-white rounded-[15px] p-4 border border-maroon-100 shadow-sm">
+            <User className="w-5 h-5 text-maroon-700 mx-auto mb-1" />
+            <p className="text-slate-500 text-xs">Patient</p>
+            <p className="text-slate-900 text-sm font-semibold truncate">{checkin.student_id}</p>
           </div>
-          <div className="bg-white/5 backdrop-blur-xl rounded-[15px] p-4 border border-white/10">
-            <Users className="w-5 h-5 text-yellow-300 mx-auto mb-1" />
-            <p className="text-white/70 text-xs">Ahead</p>
-            <p className="text-white text-sm font-semibold">{aheadCount} patient{aheadCount !== 1 ? 's' : ''}</p>
+          <div className="bg-white rounded-[15px] p-4 border border-maroon-100 shadow-sm">
+            <Users className="w-5 h-5 text-maroon-700 mx-auto mb-1" />
+            <p className="text-slate-500 text-xs">Ahead</p>
+            <p className="text-slate-900 text-sm font-semibold tabular-nums">{aheadCount} patient{aheadCount !== 1 ? 's' : ''}</p>
           </div>
-          <div className="bg-white/5 backdrop-blur-xl rounded-[15px] p-4 border border-white/10">
-            <Clock className="w-5 h-5 text-yellow-300 mx-auto mb-1" />
-            <p className="text-white/70 text-xs">Est. Wait</p>
-            <p className="text-white text-sm font-semibold">~{waitTime} min</p>
+          <div className="bg-white rounded-[15px] p-4 border border-maroon-100 shadow-sm">
+            <Clock className="w-5 h-5 text-maroon-700 mx-auto mb-1" />
+            <p className="text-slate-500 text-xs">Est. Wait</p>
+            <p className="text-slate-900 text-sm font-semibold tabular-nums">~{waitTime} min</p>
           </div>
         </div>
 
         {queueData?.now_serving && (
-          <div className="bg-green-500/5 backdrop-blur-xl rounded-[15px] p-4 mb-6 border border-green-500/20 flex items-center justify-between">
-            <span className="text-green-400 text-sm font-semibold">NOW SERVING</span>
-            <span className="text-green-300 text-xl font-bold">{queueData.now_serving.queue_number}</span>
+          <div className="bg-emerald-50 rounded-[15px] p-4 mb-6 border border-emerald-200 flex items-center justify-between">
+            <span className="text-emerald-800 text-sm font-bold">NOW SERVING</span>
+            <span className="text-emerald-900 text-xl font-extrabold tabular-nums">{queueData.now_serving.queue_number}</span>
           </div>
         )}
 
-        <p className="text-white/70 text-xs mb-4">
+        <p className="text-slate-500 text-xs mb-4 tabular-nums">
           Screen resets in {countdown}s
         </p>
 
         <button
           type="button"
           onClick={onDone}
-          className="inline-flex min-h-16 w-full cursor-pointer items-center justify-center rounded-[15px] bg-yellow-400 px-12 py-4 text-lg font-extrabold text-maroon-950 shadow-lg shadow-yellow-400/20"
+          className="inline-flex min-h-16 w-full cursor-pointer items-center justify-center rounded-[15px] bg-maroon-800 px-12 py-4 text-lg font-extrabold text-white shadow-lg shadow-maroon-900/15 hover:bg-maroon-900"
         >
           Done
         </button>
