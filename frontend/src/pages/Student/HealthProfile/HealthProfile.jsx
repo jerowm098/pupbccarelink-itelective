@@ -483,7 +483,8 @@ const HealthProfile = ({ onBack }) => {
 
         {/* Step list (tablet/desktop). Saved profiles can jump to any step. */}
         <nav aria-label="Health Profile steps" className="hidden lg:block">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-400">Step {step} of {totalSteps}</p>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">Step {step} of {totalSteps}</p>
+          <p className="mb-3 text-[11px] font-medium text-emerald-700">Progress saved automatically</p>
           <ol className="space-y-1">
             {steps.map((label, index) => {
               const number = index + 1;
@@ -533,7 +534,10 @@ const HealthProfile = ({ onBack }) => {
         )}
 
         <div className="mb-6 lg:hidden">
-          <div className="flex items-center justify-between text-xs text-gray-400 mb-2"><span>Step {step} of {totalSteps}</span><span>{progress}%</span></div>
+          <div className="flex items-center justify-between text-xs text-gray-400 mb-2">
+            <span>Step {step} of {totalSteps}</span>
+            <span className="font-medium text-emerald-700">Saved automatically · {progress}%</span>
+          </div>
           <div className="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-full">
             <motion.div className="h-2 bg-maroon-800 rounded-full" animate={{ width: `${progress}%` }} transition={{ duration: 0.3 }} />
           </div>

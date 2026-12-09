@@ -181,6 +181,7 @@ const QR = () => {
   // Check-in window state
   const [checkinOpensAt, setCheckinOpensAt] = useState(null);
   const [checkinDeadlineAt, setCheckinDeadlineAt] = useState(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const today = getManilaDateString();
   // Today's visit stays on this page all day — including after it is completed.
@@ -235,6 +236,14 @@ const QR = () => {
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [selectedActivity]);
+
+  /* Keep the check-in countdown pill fresh every 30 seconds while waiting to check in. */
+  useEffect(() => {
+    if (!checkinOpensAt || !checkinDeadlineAt || visitCompleted) return undefined;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 30000);
+    return () => window.clearInterval(id);
+  }, [checkinOpensAt, checkinDeadlineAt, visitCompleted]);
 
   /* Demo timer: keeps the loading phase on screen long enough to see it. */
   useEffect(() => {
@@ -572,6 +581,45 @@ const QR = () => {
   const isNoShow = queue?.status === 'no_show';
   const opensLabel = formatTime(checkinOpensAt);
   const deadlineLabel = formatTime(checkinDeadlineAt);
+  const checkinWindowBadge = (() => {
+    if (!trackedAppointment || !checkinOpensAt || !checkinDeadlineAt) return null;
+    if (allDayWindow) {
+      return {
+        label: 'Check-in OPEN',
+        className: 'bg-green-100 text-green-800 border-green-200',
+        dotClass: 'bg-green-600',
+      };
+    }
+    const opensMs = Date.parse(checkinOpensAt);
+    const deadlineMs = Date.parse(checkinDeadlineAt);
+    if (Number.isNaN(opensMs) || Number.isNaN(deadlineMs)) return null;
+    const formatSpan = (ms) => {
+      const totalMins = Math.max(1, Math.ceil(ms / 60000));
+      if (totalMins < 60) return `${totalMins} min${totalMins === 1 ? '' : 's'}`;
+      const hrs = Math.floor(totalMins / 60);
+      const mins = totalMins % 60;
+      return mins ? `${hrs}h ${mins}m` : `${hrs}h`;
+    };
+    if (nowMs < opensMs) {
+      return {
+        label: `Opens in ${formatSpan(opensMs - nowMs)}`,
+        className: 'bg-amber-50 text-amber-800 border-amber-200',
+        dotClass: 'bg-amber-500',
+      };
+    }
+    if (nowMs <= deadlineMs) {
+      return {
+        label: `Check-in OPEN · ${formatSpan(deadlineMs - nowMs)} left`,
+        className: 'bg-green-100 text-green-800 border-green-200',
+        dotClass: 'bg-green-600',
+      };
+    }
+    return {
+      label: 'Check-in window ended',
+      className: 'bg-red-50 text-red-700 border-red-200',
+      dotClass: 'bg-red-500',
+    };
+  })();
   // Live Queue takes the Check-in Information spot once the student is in today's queue.
   const inLiveQueue = Boolean(liveQueue?.mine);
 
@@ -818,7 +866,17 @@ const QR = () => {
               </>
             ) : (
               <>
-                <CardTitle icon={Clock}>Check-in Information</CardTitle>
+                <CardTitle
+                  icon={Clock}
+                  action={checkinWindowBadge ? (
+                    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${checkinWindowBadge.className}`}>
+                      <span className={`h-2 w-2 rounded-full ${checkinWindowBadge.dotClass}`} aria-hidden="true" />
+                      {checkinWindowBadge.label}
+                    </span>
+                  ) : null}
+                >
+                  Check-in Information
+                </CardTitle>
 
                 {/* Only while a visit is in progress: once it is completed (or there is none) it goes back to the default note. */}
                 {trackedAppointment && opensLabel && deadlineLabel ? (

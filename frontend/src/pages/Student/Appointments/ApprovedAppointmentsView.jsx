@@ -163,7 +163,17 @@ function CalendarPicker({ value, onChange, disabled }) {
           onClick={() => toggleOption(onChange, 'date', date, value === date)}>{i + 1}</button>;
       })}
     </div>
-    <p className="ap-calendar-note">{bypass ? 'Time guard off (Developer Tools) · Asia/Manila' : 'Closed on Sundays & Philippine holidays · Asia/Manila'}</p>
+    <p className="ap-calendar-note">
+      {bypass ? (
+        'Time guard off (Developer Tools) · Asia/Manila'
+      ) : (
+        <>
+          <span>Closed on Sundays &amp;</span>
+          <span className="inline-flex items-center gap-1"><span className="ap-calendar-holiday-dot" aria-hidden="true" />PH holidays</span>
+          <span>· Asia/Manila</span>
+        </>
+      )}
+    </p>
   </div>;
 }
 

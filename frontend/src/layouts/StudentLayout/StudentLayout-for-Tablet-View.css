@@ -98,8 +98,6 @@
  */
 .student-sidebar-toggle svg { width:15px;height:15px;transition:color .15s ease; }
 .student-sidebar-toggle:hover svg { color:#fff; }
-.dark .student-sidebar-toggle { background:#1f2937;color:#d1d5db;box-shadow:2px 2px 10px #0000004d; }
-.dark .student-sidebar-toggle:hover svg { color:#fff; }
 .student-sidebar.is-collapsed { width:76px; }
 .student-sidebar.is-collapsed ~ .student-sidebar-toggle { left:76px; }
 .student-sidebar.is-collapsed ~ .student-shell-body { margin-left:76px; }
@@ -119,9 +117,8 @@
   .student-header-actions { margin-left:auto; }
 }
 
-/* Breadcrumb ("Dashboard / Appointments") on the header's bottom edge. */
+/* Breadcrumb ("Portal / Appointments") on the header's bottom edge. */
 .student-breadcrumb { align-self:flex-end;padding:0 0 9px 14px;font-size:13px;font-weight:500;color:#111827; }
-.dark .student-breadcrumb { color:#fff; }
 .student-breadcrumb ol { display:flex;align-items:center;min-width:0;margin:0;padding:0;list-style:none; }
 .student-breadcrumb li { min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .student-breadcrumb li + li::before { content:'/';margin:0 8px;color:var(--sp-border-strong,#c9b4b8); }
@@ -196,7 +193,4 @@ body:has(.student-approved-shell)::-webkit-scrollbar { display:none; }
   .student-shell-body::-webkit-scrollbar-track { background:transparent; }
   .student-shell-body::-webkit-scrollbar-thumb { background-color:#c9bfc2;border-radius: 10px;border:3px solid transparent;background-clip:content-box; }
   .student-shell-body::-webkit-scrollbar-thumb:hover { background-color:#ab9ea2; }
-  .dark .student-shell-body { scrollbar-color:#374151 transparent; }
-  .dark .student-shell-body::-webkit-scrollbar-thumb { background-color:#374151; }
-  .dark .student-shell-body::-webkit-scrollbar-thumb:hover { background-color:#4b5563; }
 }

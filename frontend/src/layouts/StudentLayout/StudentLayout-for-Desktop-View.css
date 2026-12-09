@@ -14,15 +14,6 @@
   --sp-nav-height: 0px; --sp-header-height: 62px;
   background: var(--sp-bg); color: var(--sp-text); min-height:100dvh;overflow-x:hidden;
 }
-.dark .student-approved-shell {
-  --sp-bg: var(--dashboard-bg, #111827);
-  --sp-surface: var(--dashboard-surface, #1f2937);
-  --sp-soft: var(--dashboard-soft, #1f2937);
-  --sp-border: var(--dashboard-outline, #374151);
-  --sp-text: var(--dashboard-text, #f3f4f6);
-  --sp-muted: var(--dashboard-muted, #9ca3af);
-  --sp-accent: var(--dashboard-accent, #f3f4f6);
-}
 .student-approved-shell :is(button,a,input,select,textarea):focus-visible { outline: 2px solid #c85c73; outline-offset: 3px; }
 .student-skip-link { position:fixed;left:12px;top:-70px;z-index:200;padding:12px 18px;background:var(--sp-surface);border-radius: 10px;color:var(--sp-accent); }
 .student-skip-link:focus { top:12px; }
@@ -53,11 +44,9 @@
  */
 .student-account-button { display:flex;width:100%;align-items:center;gap:10px;min-width:0;padding:8px 10px;border:1px solid;border-radius:10px;text-align:left;cursor:pointer;transition:background-color .15s ease,border-color .15s ease; }
 .student-account-avatar { display:flex;flex-shrink:0;align-items:center;justify-content:center;overflow:hidden;border-radius:999px;background:#fbeee9;color:var(--color-maroon-800);font-weight:700; }
-.dark .student-account-avatar { background:#374151;color:#f3f4f6; }
 .student-account-avatar img { width:100%;height:100%;object-fit:cover; }
 .student-account-avatar.is-small { width:32px;height:32px;font-size:12px; }
 .student-account-avatar.is-large { width:48px;height:48px;font-size:14px;box-shadow:0 0 0 2px #fff; }
-.dark .student-account-avatar.is-large { box-shadow:0 0 0 2px #1f2937; }
 .student-account-caption { display:flex;flex:1;min-width:0;flex-direction:column;line-height:1.35; }
 .student-account-caption strong,.student-account-caption small { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .student-account-caption strong { font-size:13px;font-weight:700; }
@@ -74,7 +63,6 @@
    outlined bell / theme buttons; the ring turns maroon on hover / open. */
 .student-account-button.is-header { order:3;justify-content:center;gap:0;width:44px;height:44px;padding:0;border-color:var(--sp-border);border-radius:10px;background:var(--sp-surface); }
 .student-account-button.is-header:hover,.student-account-button.is-header.is-open { background:var(--color-gray-100);border-color:var(--color-gray-200); }
-.dark .student-account-button.is-header:hover,.dark .student-account-button.is-header.is-open { background:var(--color-gray-700);border-color:var(--color-gray-600); }
 .student-account-button.is-header:focus-visible { outline:2px solid var(--sp-accent);outline-offset:2px; }
 .student-account-button.is-header :is(.student-account-caption,.student-account-chevron) { display:none; }
 .student-sidebar-campus { position:absolute;bottom:0;left:0;width:100%;height:245px;object-fit:cover;filter:grayscale(1);mix-blend-mode:luminosity;opacity:.16;mask-image:linear-gradient(transparent,#000 35%);pointer-events:none; }
@@ -87,21 +75,18 @@
 .student-header-actions { display:flex;align-items:center;gap:8px;flex-shrink:0; }
 .student-header-icon { position:relative;align-items:center;justify-content:center;display:flex;width:38px;height:40px;border-radius:9px;color:var(--sp-text);cursor:pointer; }
 .student-header-icon:hover, .student-header-icon.is-open { background:var(--color-gray-100);color:var(--sp-text); }
-.dark .student-header-icon:hover, .dark .student-header-icon.is-open { background:var(--color-gray-700); }
 .student-header-icon svg { width:19px;height:19px; }
-/* Theme toggle + alerts bell: outlined squares at rest (icon + border, no
+/* Alerts bell: outlined square at rest (icon + border, no
    fill); the shared .student-header-icon:hover adds the soft shade fill.
    Applies to every shell. */
 .student-theme-toggle,.student-notification-bell { width:40px;border:1px solid var(--sp-border);transition:background-color .15s ease,border-color .15s ease,color .15s ease; }
 .student-theme-toggle:hover,.student-notification-bell:hover { border-color:var(--color-gray-200); }
-.dark .student-theme-toggle:hover,.dark .student-notification-bell:hover { border-color:var(--color-gray-600); }
 .student-theme-toggle:focus-visible,.student-notification-bell:focus-visible { outline:2px solid var(--sp-accent);outline-offset:2px; }
 .student-theme-toggle { order:1; }
 .student-notification-bell { order:2; }
 /* Unread count: a compact pill tucked over the bell's top-right, kept INSIDE
    the button's border. The surface-colored ring separates it from the icon. */
 .student-bell-count { position:absolute;top:-7px;right:-7px;z-index:1;display:flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#dc2626;color:#fff;font-size:10px;font-weight:700;line-height:1;box-shadow:0 0 0 2px var(--sp-surface);pointer-events:none; }
-.dark .student-bell-count { background:#b91c1c; }
 .student-main { flex:1 0 auto;min-height:100dvh;min-width:0;overflow:visible;overscroll-behavior:contain;padding:calc(var(--sp-header-height) + 16px) 22px 16px;scroll-behavior:smooth;scroll-padding-top:calc(var(--sp-header-height) + 16px); }
 .student-page-content { width:100%;max-width:1440px;margin:0 auto;min-width:0; }
 .student-bottom-nav { display:none; }
@@ -122,8 +107,6 @@
 .carelink-assistant-hide:hover { background:var(--color-maroon-800);border-color:var(--color-maroon-800);color:#fff; }
 .carelink-assistant-dock:hover .carelink-assistant-hide,.carelink-assistant-dock:focus-within .carelink-assistant-hide { opacity:1;scale:1;pointer-events:auto; }
 .carelink-assistant-dock.is-dragging .carelink-assistant-hide { opacity:0;pointer-events:none; }
-.dark .carelink-assistant-hide { border-color:#374151;background:#1f2937;color:#9ca3af; }
-.dark .carelink-assistant-hide:hover { background:var(--color-maroon-800);border-color:var(--color-maroon-800);color:#fff; }
 @media (hover:none) { .carelink-assistant-hide { top:-8px;right:-8px;width:26px;height:26px;opacity:1;scale:1;pointer-events:auto; } }
 
 /*

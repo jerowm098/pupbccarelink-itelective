@@ -371,6 +371,7 @@ const HealthRecords = () => {
 
   const consultationCount = records.filter((r) => r.recordType === 'consultation').length;
   const followUpCount = records.filter((r) => r.followUpRequired).length;
+  const issuedDocumentsCount = certificates.length + sickCertificates.length + ojtCertificates.length + liabilityForms.length;
   const lastVisit = records[0] || null;
 
   /*
@@ -444,9 +445,9 @@ const HealthRecords = () => {
         />
         <StatCard
           icon={FileText}
-          label="Issued Medical Certificates"
-          value={certificates.length}
-          hint="Official documents"
+          label="Issued Clinic Documents"
+          value={issuedDocumentsCount}
+          hint="Med Cert, Sick, OJT & Liability"
         />
         <StatCard
           icon={CalendarDays}
