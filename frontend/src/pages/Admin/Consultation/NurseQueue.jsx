@@ -404,7 +404,7 @@ const NurseQueue = () => {
       {expiredQueue.length > 0 && (
         <NurseListCard
           title={`Expired / Missed Queue Numbers (${expiredQueue.length})`}
-          subtitle="Students whose queue number expired today can be reinstated back to Waiting with a valid reason."
+          description="Students whose queue number expired today can be reinstated back to Waiting with a valid reason."
         >
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -446,8 +446,15 @@ const NurseQueue = () => {
       )}
 
       {reinstateTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="reinstate-modal-title">
-          <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-5 shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reinstate-modal-title"
+          onClick={() => { if (!reinstating) { setReinstateTarget(null); setReinstateReason(''); } }}
+          onKeyDown={e => { if (e.key === 'Escape' && !reinstating) { setReinstateTarget(null); setReinstateReason(''); } }}
+        >
+          <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
             <h3 id="reinstate-modal-title" className="text-base font-bold text-gray-900">
               Reinstate Queue {reinstateTarget.queue_number}
             </h3>

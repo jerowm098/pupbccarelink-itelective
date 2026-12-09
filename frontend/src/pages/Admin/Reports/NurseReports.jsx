@@ -8,6 +8,7 @@ import { ModalShell } from '../Academic/AcademicFormModal';
 import { focus } from '../Students/directoryOptions';
 import { clinicDate } from '../../../utils/appointmentDate';
 import { downloadFile, toCsv, toXlsx } from '../../../utils/tableExport';
+import useNurseSync from '../../../hooks/useNurseSync';
 import ClinicAnalyticsPanel from './ClinicAnalyticsPanel';
 
 const TABS = [
@@ -83,6 +84,38 @@ export default function NurseReports() {
     loadReport(controller.signal);
     return () => controller.abort();
   }, [loadReport]);
+
+  useNurseSync(['consultations', 'appointments', 'queue', 'medicines'], (signal) => loadReport(signal), JSON.stringify([tab, startDate, endDate, statusFilter, summaryDate]));
+
+  const todayDate = clinicDate();
+  const monthStart = `${todayDate.slice(0, 7)}-01`;
+  const rangePresets = [
+    { label: 'Today', start: todayDate, end: todayDate },
+    { label: 'Last 7 days', start: daysAgo(6), end: todayDate },
+    { label: 'Last 30 days', start: daysAgo(29), end: todayDate },
+    { label: 'This month', start: monthStart, end: todayDate },
+  ];
+  const renderRangePresets = () => (
+    <div className="flex flex-wrap items-center gap-1.5 print:hidden">
+      {rangePresets.map(p => {
+        const active = startDate === p.start && endDate === p.end;
+        return (
+          <button
+            key={p.label}
+            type="button"
+            onClick={() => { setStartDate(p.start); setEndDate(p.end); }}
+            className={`h-9 rounded-[10px] border px-3 text-xs font-semibold transition-colors ${
+              active
+                ? 'border-maroon-800 bg-maroon-800 text-white'
+                : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+            }`}
+          >
+            {p.label}
+          </button>
+        );
+      })}
+    </div>
+  );
 
   const buildExportRows = () => {
     if (!data) return { rows: [], filename: 'clinic-report', sheet: 'Report' };
@@ -207,6 +240,7 @@ export default function NurseReports() {
               <label htmlFor="analytics-end-date" className="mb-1 block text-xs font-semibold text-gray-500">End Date</label>
               <input id="analytics-end-date" type="date" value={endDate} min={startDate} onChange={e => setEndDate(e.target.value)} className={inputClass} />
             </div>
+            {renderRangePresets()}
           </div>
           <ClinicAnalyticsPanel startDate={startDate} endDate={endDate} />
         </div>
@@ -248,9 +282,10 @@ export default function NurseReports() {
                   <input id="report-start-date" type="date" value={startDate} max={endDate} onChange={e => setStartDate(e.target.value)} className={inputClass} />
                 </div>
                 <div>
-                  <label htmlFor="report-end-date" className="mb-1 block text-xs font-semibold text-gray-500 dark:text-gray-400">End Date</label>
+                  <label htmlFor="report-end-date" className="mb-1 block text-xs font-semibold text-gray-500">End Date</label>
                   <input id="report-end-date" type="date" value={endDate} min={startDate} onChange={e => setEndDate(e.target.value)} className={inputClass} />
                 </div>
+                {renderRangePresets()}
                 {tab === 'appointments' && (
                   <div>
                     <label htmlFor="report-status" className="mb-1 block text-xs font-semibold text-gray-500 dark:text-gray-400">Status</label>

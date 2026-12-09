@@ -122,3 +122,75 @@ export const NurseNoticeModal = ({ open, type = 'error', title, message, actionL
     document.body
   );
 };
+
+export const NurseConfirmModal = ({
+  open,
+  title,
+  message,
+  confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
+  tone = 'danger',
+  busy = false,
+  onConfirm,
+  onClose,
+}) => {
+  useEffect(() => {
+    if (!open || busy) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, busy, onClose]);
+
+  const confirmStyle = tone === 'danger'
+    ? 'bg-red-600 text-white hover:bg-red-700'
+    : 'bg-maroon-800 text-white hover:bg-maroon-900';
+
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={() => { if (!busy) onClose?.(); }}
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-gray-900/50 px-5 backdrop-blur-sm"
+        >
+          <motion.div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="nurse-confirm-title"
+            initial={{ opacity: 0, scale: 0.96, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-[10px] border border-gray-200 bg-white p-6 shadow-2xl"
+          >
+            <h4 id="nurse-confirm-title" className="text-lg font-bold text-gray-900">{title}</h4>
+            {message && <p className="mt-2 text-sm leading-relaxed text-gray-600">{message}</p>}
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={onClose}
+                className="flex-1 rounded-[10px] border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                {cancelLabel}
+              </button>
+              <button
+                type="button"
+                autoFocus
+                disabled={busy}
+                onClick={onConfirm}
+                className={`flex-1 rounded-[10px] px-4 py-2.5 text-sm font-semibold disabled:opacity-50 ${confirmStyle}`}
+              >
+                {busy ? 'Please wait...' : confirmLabel}
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body
+  );
+};

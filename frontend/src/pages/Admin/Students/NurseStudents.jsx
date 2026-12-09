@@ -6,6 +6,7 @@ import { NurseToast } from '../../../components/NurseFeedback';
 import NurseListCard, { CountChip } from '../../../components/NurseListCard';
 import api from '../../../services/api';
 import useNurseSync from '../../../hooks/useNurseSync';
+import useDebouncedValue from '../../../hooks/useDebouncedValue';
 import { StudentDirectory, StudentFilters, Pagination } from './StudentDirectory';
 import { StudentDetailsModal, ArchiveStudentModal, RestoreStudentModal, DeleteStudentModal, EmergencyModal } from './StudentDetailsModal';
 import { appliedDirectoryFilters, directoryDefaultFilters, nextDirectoryFilters, secondary, focus } from './directoryOptions';
@@ -31,6 +32,7 @@ export default function NurseStudents() {
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [emergency, setEmergency] = useState(emptyEmergency);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [restoreOpen, setRestoreOpen] = useState(false);
   const [archiveReason, setArchiveReason] = useState('');
   const [archiveError, setArchiveError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -145,22 +147,23 @@ export default function NurseStudents() {
     }
   }, JSON.stringify([filters, page, selectedId]));
 
+  const debouncedSearch = useDebouncedValue(filters.search, 250);
+
   useEffect(() => {
     const request = ++listRequest.current;
     const controller = new AbortController();
     setLoading(true); setListError('');
-    const timer = setTimeout(() => {
-      api.get('/nurse/students', { params: { ...filters, page }, signal: controller.signal })
-        .then(({ data }) => {
-          if (controller.signal.aborted || request !== listRequest.current) return;
-          setStudents(data.data.data);
-          setMeta({ total: data.data.total, last_page: data.data.last_page, from: data.data.from, to: data.data.to });
-        })
-        .catch(err => { if (!controller.signal.aborted && err.code !== 'ERR_CANCELED') setListError('Unable to load students. Please try again.'); })
-        .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    }, 250);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [filters, page, listRefresh]);
+    api.get('/nurse/students', { params: { ...filters, search: debouncedSearch, page }, signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted || request !== listRequest.current) return;
+        setStudents(data.data.data);
+        setMeta({ total: data.data.total, last_page: data.data.last_page, from: data.data.from, to: data.data.to });
+      })
+      .catch(err => { if (!controller.signal.aborted && err.code !== 'ERR_CANCELED') setListError('Unable to load students. Please try again.'); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch, filters.course, filters.year, filters.section, filters.status, filters.date, page, listRefresh]);
 
   useEffect(() => {
     const request = ++detailRequest.current;
@@ -207,13 +210,19 @@ export default function NurseStudents() {
       else { resetArchive(); setDetailError(err.response?.data?.message || 'Unable to archive student.'); }
     } finally { archiveSubmitting.current = false; setStatusSaving(false); }
   };
-  const restoreStudent = async () => {
-    if (statusSaving || !window.confirm('Restore this student account?')) return;
+  const restoreStudent = () => {
+    if (statusSaving) return;
+    setRestoreOpen(true);
+  };
+  const confirmRestoreStudent = async () => {
+    if (statusSaving || !selectedId) return;
     setStatusSaving(true); setDetailError('');
     try {
       await api.patch(`/nurse/students/${selectedId}/restore`);
+      setRestoreOpen(false);
       setRefresh(value => value + 1); setListRefresh(value => value + 1);
     } catch (err) {
+      setRestoreOpen(false);
       setDetailError(err.response?.data?.message || 'Unable to restore student.');
     } finally { setStatusSaving(false); }
   };
@@ -372,6 +381,7 @@ export default function NurseStudents() {
     {selectedId && <StudentDetailsModal student={selected} loading={detailLoading} error={detailError} appointments={appointments} history={history} tab={tab} onTab={setTab} onClose={close} emergencyOpen={emergencyOpen} archiveOpen={archiveOpen} onEmergency={() => { setEmergencyError(''); setEmergencyOpen(true); }} onArchive={openArchive} onRestore={restoreStudent} onMedicalRecordSaved={() => setRefresh(value => value + 1)} statusSaving={statusSaving} />}
     {archiveOpen && selectedId && <ArchiveStudentModal reason={archiveReason} reasonError={archiveError} onReasonChange={value => { setArchiveReason(value); setArchiveError(''); }} onSubmit={archiveStudent} onClose={closeArchive} saving={statusSaving} />}
     {bulkArchiveOpen && <ArchiveStudentModal count={selectedCount} reason={archiveReason} reasonError={archiveError} onReasonChange={value => { setArchiveReason(value); setArchiveError(''); }} onSubmit={submitBulkArchive} onClose={closeBulkArchive} saving={bulkSaving} />}
+    {restoreOpen && selectedId && <RestoreStudentModal count={1} onConfirm={confirmRestoreStudent} onClose={() => { if (!statusSaving) setRestoreOpen(false); }} saving={statusSaving} />}
     {bulkRestoreOpen && <RestoreStudentModal count={selectedCount} onConfirm={submitBulkRestore} onClose={() => { if (!bulkSaving) setBulkRestoreOpen(false); }} saving={bulkSaving} />}
     {deleteTarget && <DeleteStudentModal student={deleteTarget} password={deletePassword} error={deleteError} onPasswordChange={value => { setDeletePassword(value); setDeleteError(''); }} onSubmit={deleteStudent} onClose={closeDelete} saving={deleting} />}
     {bulkDeleteOpen && <DeleteStudentModal count={selectedCount} password={deletePassword} error={deleteError} onPasswordChange={value => { setDeletePassword(value); setDeleteError(''); }} onSubmit={submitBulkDelete} onClose={closeBulkDelete} saving={bulkSaving} />}

@@ -26,6 +26,7 @@ const NurseDashboard = () => {
     completedConsultations: 0,
   });
   const [todaySchedule, setTodaySchedule] = useState([]);
+  const [todayScheduleTotal, setTodayScheduleTotal] = useState(0);
   const [recentActivity, setRecentActivity] = useState([]);
   const [upcoming, setUpcoming] = useState([]);
   const [scheduleError, setScheduleError] = useState('');
@@ -80,6 +81,7 @@ const NurseDashboard = () => {
         setScheduleError('');
         const data = response.data.data;
         const appointments = Array.isArray(data) ? data : (data?.data || []);
+        setTodayScheduleTotal(appointments.length);
         const formatted = appointments.slice(0, 5).map(a => ({
           time: a.time_slot || formatTime(a.appointment_time),
           name: (a.user?.first_name || a.student?.first_name || '') + ' ' + (a.user?.last_name || a.student?.last_name || ''),
@@ -146,10 +148,10 @@ const NurseDashboard = () => {
   };
 
   const summaryCards = [
-    { icon: Calendar, title: "Today's Appointments", value: stats.todayAppointments, color: 'bg-maroon-50 dark:bg-maroon-900/30', iconColor: 'text-maroon-700 dark:text-maroon-300' },
-    { icon: Users, title: 'Total Students', value: stats.totalStudents, color: 'bg-maroon-50 dark:bg-maroon-900/30', iconColor: 'text-maroon-700 dark:text-maroon-300' },
-    { icon: Clock, title: 'Pending Approvals', value: stats.pendingApprovals, color: 'bg-maroon-50 dark:bg-maroon-900/30', iconColor: 'text-maroon-700 dark:text-maroon-300' },
-    { icon: ClipboardList, title: "Today's Consultations", value: stats.todayConsultations, color: 'bg-maroon-50 dark:bg-maroon-900/30', iconColor: 'text-maroon-700 dark:text-maroon-300' },
+    { icon: Calendar, title: "Today's Appointments", value: stats.todayAppointments, to: '/nurse/appointments?date=today', color: 'bg-maroon-50', iconColor: 'text-maroon-700' },
+    { icon: Users, title: 'Total Students', value: stats.totalStudents, to: '/nurse/students', color: 'bg-maroon-50', iconColor: 'text-maroon-700' },
+    { icon: Clock, title: 'Pending Approvals', value: stats.pendingApprovals, to: '/nurse/appointments?status=pending', color: 'bg-amber-50', iconColor: 'text-amber-700' },
+    { icon: ClipboardList, title: "Today's Consultations", value: stats.todayConsultations, to: '/nurse/consultation', color: 'bg-emerald-50', iconColor: 'text-emerald-700' },
   ];
 
 
@@ -161,19 +163,24 @@ const NurseDashboard = () => {
     <div className="mx-auto max-w-[1440px] space-y-5">
       {/* The greeting is the dashboard's hero title; the header bar shows the breadcrumb. */}
       <NursePageTitle path="/nurse/dashboard" title={nurseGreeting(user)} />
-      {error && <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Clinic totals">
         {summaryCards.map((card) => (
-          <div key={card.title} className="flex min-w-0 items-center gap-3 rounded-[10px] border border-gray-100 bg-white p-4 dark:border-gray-700 dark:bg-gray-800 sm:gap-4 sm:p-5">
+          <Link
+            key={card.title}
+            to={card.to}
+            className="group flex min-w-0 items-center gap-3 rounded-[10px] border border-gray-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-maroon-300 hover:shadow-md sm:gap-4 sm:p-5"
+          >
             <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] ${card.color}`}>
               <card.icon className={`h-5 w-5 ${card.iconColor}`} aria-hidden="true" />
             </span>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-gray-500 dark:text-gray-400">{card.title}</p>
-              <p className="mt-0.5 text-2xl font-semibold tabular-nums text-gray-900 dark:text-white">{card.value}</p>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-medium text-gray-500">{card.title}</p>
+              <p className="mt-0.5 text-2xl font-semibold tabular-nums text-gray-900">{card.value}</p>
             </div>
-          </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-maroon-700" aria-hidden="true" />
+          </Link>
         ))}
       </div>
 
@@ -185,9 +192,9 @@ const NurseDashboard = () => {
             fill
             aria-label="Today's schedule"
             icon={CalendarClock}
-            title={<>Today&apos;s Schedule<CountChip>{todaySchedule.length}</CountChip></>}
+            title={<>Today&apos;s Schedule<CountChip>{todayScheduleTotal}</CountChip></>}
             description="Appointments booked for today, earliest time first."
-            actions={<Link to="/nurse/appointments" className="inline-flex items-center gap-1 text-sm font-semibold text-maroon-700 hover:text-maroon-900 dark:text-maroon-400">View all <ChevronRight className="h-4 w-4" /></Link>}
+            actions={<Link to="/nurse/appointments?date=today" className="inline-flex items-center gap-1 text-sm font-semibold text-maroon-700 hover:text-maroon-900">View all <ChevronRight className="h-4 w-4" /></Link>}
           >
             {scheduleError ? (
               <div className="px-4 py-10 text-center">
@@ -204,19 +211,21 @@ const NurseDashboard = () => {
             ) : (
               <ul className="divide-y divide-gray-100 dark:divide-gray-700">
                 {todaySchedule.map((item, i) => (
-                  <li key={i} className="flex items-center gap-4 px-4 py-3">
-                    <span className="w-20 shrink-0 text-xs font-bold text-gray-500 dark:text-gray-400">{item.time}</span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-gray-800 dark:text-white">{item.name}</p>
-                      <p className="truncate text-xs text-gray-400">{item.concern}</p>
-                    </div>
-                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
-                      ['approved', 'confirmed'].includes(item.status)
-                        ? 'bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-400'
-                        : ['rejected', 'cancelled'].includes(item.status)
-                          ? 'bg-red-100 text-red-700 dark:bg-red-900/20 dark:text-red-400'
-                          : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-400'
-                    }`}>{item.status === 'confirmed' ? 'Approved' : item.status === 'rejected' ? 'Declined' : item.status}</span>
+                  <li key={i}>
+                    <Link to="/nurse/appointments?date=today" className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-gray-50">
+                      <span className="w-20 shrink-0 text-xs font-bold tabular-nums text-gray-500">{item.time}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-gray-800">{item.name}</p>
+                        <p className="truncate text-xs text-gray-500">{item.concern}</p>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
+                        ['approved', 'confirmed'].includes(item.status)
+                          ? 'bg-green-100 text-green-700'
+                          : ['rejected', 'cancelled'].includes(item.status)
+                            ? 'bg-red-100 text-red-700'
+                            : 'bg-yellow-100 text-yellow-700'
+                      }`}>{item.status === 'confirmed' ? 'Approved' : item.status === 'rejected' ? 'Declined' : item.status}</span>
+                    </Link>
                   </li>
                 ))}
               </ul>

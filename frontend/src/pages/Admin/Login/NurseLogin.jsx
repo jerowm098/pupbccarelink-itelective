@@ -82,8 +82,8 @@ const NurseLogin = () => {
     try {
       const res = await authService.nurseLogin(form.email, form.password);
       if (res.success) {
-        setMessage({ type: 'success', text: 'Login successful. Taking you to the nurse dashboard.' });
-        setTimeout(() => navigate('/nurse/dashboard'), 1200);
+        navigate('/nurse/dashboard', { replace: true });
+        return;
       } else {
         setMessage({ type: 'error', text: res.message || 'Invalid credentials.' });
       }

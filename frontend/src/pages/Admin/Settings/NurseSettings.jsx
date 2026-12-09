@@ -1,18 +1,18 @@
 import { clearSession, getUser, setUser } from '../../../services/session';
 import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Key, Lock, Save, Loader2, Eye, EyeOff, User, Mail, Bell, Building,
-  CheckCircle, LogOut, Moon, SlidersHorizontal, ChevronDown,
+  CheckCircle, LogOut, SlidersHorizontal, ChevronDown,
   CalendarCheck, GraduationCap, Plus, ShieldCheck, MapPin, Pencil, Trash2, X, Bot,
 } from 'lucide-react';
 import ChatbotRemediesTab from './ChatbotRemediesTab';
 import api from '../../../services/api';
 import authService from '../../../services/authService';
-import { readDarkMode, saveDarkMode } from '../../../hooks/useAccountTheme';
 import NursePageTitle from '../../../components/NursePageTitle';
 import NurseEsignaturePad from '../../../components/NurseEsignaturePad';
-import { NurseToast } from '../../../components/NurseFeedback';
+import { NurseConfirmModal, NurseToast } from '../../../components/NurseFeedback';
 import { ModalShell, cancelButton } from '../Academic/AcademicFormModal';
 import { focus } from '../Students/directoryOptions';
 
@@ -69,14 +69,16 @@ const EMPTY_STAFF_FORM = {
 
 const NurseSettings = () => {
   const user = getUser('nurse');
+  const [searchParams] = useSearchParams();
   const tabs = SETTINGS_TABS;
-  const [activeTab, setActiveTab] = useState('general');
-  const [darkMode, setDarkMode] = useState(() => readDarkMode('nurse'));
+  const initialTab = tabs.some(t => t.id === searchParams.get('tab')) ? searchParams.get('tab') : 'general';
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState('success');
   const [loading, setLoading] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
+  const [staffToDelete, setStaffToDelete] = useState(null);
   const [showCurrentPass, setShowCurrentPass] = useState(false);
   const [showNewPass, setShowNewPass] = useState(false);
 
@@ -86,16 +88,11 @@ const NurseSettings = () => {
   }, []);
 
   useEffect(() => {
-    const syncTheme = () => setDarkMode(readDarkMode('nurse'));
-    window.addEventListener('darkModeChange', syncTheme);
-    return () => window.removeEventListener('darkModeChange', syncTheme);
-  }, []);
-
-  const applyDarkMode = (value) => {
-    setDarkMode(value);
-    saveDarkMode(value, 'nurse');
-    window.dispatchEvent(new Event('darkModeChange'));
-  };
+    const requested = searchParams.get('tab');
+    if (requested && tabs.some(t => t.id === requested)) {
+      setActiveTab(requested);
+    }
+  }, [searchParams, tabs]);
 
   // DB-backed general clinic settings (Enrollment Period + Notification preferences)
   const [generalSettings, setGeneralSettings] = useState({
@@ -242,15 +239,21 @@ const NurseSettings = () => {
     }
   };
 
-  const deleteStaffProfile = async (profile) => {
+  const deleteStaffProfile = (profile) => {
     if (staffBusyId || staffProfiles.length <= 1) return;
-    if (!window.confirm(`Remove ${profile.full_name} from clinic staff profiles?`)) return;
+    setStaffToDelete(profile);
+  };
+
+  const confirmDeleteStaffProfile = async () => {
+    const profile = staffToDelete;
+    if (!profile || staffBusyId || staffProfiles.length <= 1) return;
     setStaffBusyId(profile.id);
     try {
       const { data } = await api.delete(`/nurse/staff-profiles/${profile.id}`);
       if (Array.isArray(data?.profiles)) setStaffProfiles(data.profiles);
       else await loadStaffProfiles();
       if (data?.user) setUser(data.user, 'nurse');
+      setStaffToDelete(null);
       showToast(data?.message || 'Nurse profile removed.');
     } catch (err) {
       showToast(err.response?.data?.message || 'Unable to remove nurse profile.', 'error');
@@ -495,7 +498,7 @@ const NurseSettings = () => {
             )}
           </div>
 
-          <NurseEsignaturePad onNotify={(text, type = 'success') => showMessage(text, type)} />
+          <NurseEsignaturePad onNotify={(text, type = 'success') => showToast(text, type)} />
 
           <div className="rounded-[10px] border border-gray-100 bg-gray-50 px-4 py-3 text-xs text-gray-500">
             Account email: <strong className="font-semibold text-gray-700">{user.email || 'nurse@pupbc.edu.ph'}</strong>
@@ -842,6 +845,16 @@ const NurseSettings = () => {
           </form>
         </ModalShell>
       )}
+
+      <NurseConfirmModal
+        open={Boolean(staffToDelete)}
+        title="Remove staff profile?"
+        message={staffToDelete ? `Remove ${staffToDelete.full_name} from clinic staff profiles?` : ''}
+        confirmLabel="Remove"
+        busy={Boolean(staffBusyId)}
+        onConfirm={confirmDeleteStaffProfile}
+        onClose={() => setStaffToDelete(null)}
+      />
 
       {showLogoutConfirm && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" role="presentation">
