@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Lock out Tailwind's dark: variant (prevent OS prefers-color-scheme: dark fallback). */
+@variant dark (&:where(.never-dark-mode-disabled));
+
 /* Big screens that are also tall enough (used by the login pages to avoid scrolling) */
 @custom-variant tall (@media (min-width: 96rem) and (min-height: 62.5rem));
 @custom-variant roomy (@media (min-height: 50rem));
