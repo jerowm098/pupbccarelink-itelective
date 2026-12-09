@@ -14,8 +14,8 @@ class ClinicSettings
 {
     public const DEFAULT_CALL_TIMEOUT_SECONDS = 60;
     public const MIN_CALL_TIMEOUT_SECONDS = 10;
-    public const MAX_CALL_TIMEOUT_SECONDS = 60;
-    public const ALLOWED_CALL_TIMEOUT_SECONDS = [10, 30, 60];
+    public const MAX_CALL_TIMEOUT_SECONDS = 900;
+    public const ALLOWED_CALL_TIMEOUT_SECONDS = [10, 30, 60, 180, 300];
 
     public const ALLOW_ACADEMIC_UPDATES = 'allow_academic_updates';
     public const EMAIL_NOTIFICATIONS = 'nurse_email_notifications';
