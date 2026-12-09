@@ -35,8 +35,7 @@ export function RestockModal({ medicine, timeGuardOff, onClose, onDone }) {
   const [batch, setBatch] = useState(() => emptyBatch(today));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const expired = Boolean(medicine?.is_expired);
-  const valid = !expired && Number.isInteger(Number(quantity)) && Number(quantity) >= 1 && Boolean(batch.lot_number.trim());
+  const valid = Number.isInteger(Number(quantity)) && Number(quantity) >= 1 && Boolean(batch.lot_number.trim());
   const close = () => { if (!saving) onClose(); };
 
   const submit = async event => {
@@ -64,25 +63,20 @@ export function RestockModal({ medicine, timeGuardOff, onClose, onDone }) {
     <form onSubmit={submit} aria-busy={saving}>
       <Header icon={PackagePlus} title="Add Medicine Batch" subtitle={`${medicine.name} · current stock ${medicine.quantity} ${medicine.unit}`} onClose={close} />
       <div className="space-y-4 px-5 pb-5 pt-3 sm:px-6">
-        {expired && (
-          <p role="alert" className="rounded-[10px] border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-700">
-            This medicine is expired and cannot be updated or receive new stock.
-          </p>
-        )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <label><Label>Lot / Batch Number</Label><input className={field} value={batch.lot_number} onChange={event => setBatch({ ...batch, lot_number: textOnly(event.target.value) })} placeholder="e.g. LOT-2026-01" maxLength={100} required disabled={expired} /></label>
-          <label><Label>Quantity to Add</Label><input className={field} inputMode="numeric" value={quantity} onChange={event => { if (isWhole(event.target.value)) setQuantity(event.target.value); }} required disabled={expired} /></label>
+          <label><Label>Lot / Batch Number</Label><input className={field} value={batch.lot_number} onChange={event => setBatch({ ...batch, lot_number: textOnly(event.target.value) })} placeholder="e.g. LOT-2026-01" maxLength={100} required /></label>
+          <label><Label>Quantity to Add</Label><input className={field} inputMode="numeric" value={quantity} onChange={event => { if (isWhole(event.target.value)) setQuantity(event.target.value); }} required /></label>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label><Label>Batch Date</Label><input className={field} type="date" value={batch.batch_date} onChange={event => setBatch({ ...batch, batch_date: event.target.value, received_at: event.target.value })} disabled={expired} /></label>
-          <label><Label>Reference Number <span className="font-normal text-gray-400">(Optional)</span></Label><input className={field} value={batch.reference} onChange={event => setBatch({ ...batch, reference: textOnly(event.target.value) })} placeholder="e.g. DR-2026-1015" maxLength={150} disabled={expired} /></label>
+          <label><Label>Batch Date</Label><input className={field} type="date" value={batch.batch_date} onChange={event => setBatch({ ...batch, batch_date: event.target.value, received_at: event.target.value })} /></label>
+          <label><Label>Reference Number <span className="font-normal text-gray-400">(Optional)</span></Label><input className={field} value={batch.reference} onChange={event => setBatch({ ...batch, reference: textOnly(event.target.value) })} placeholder="e.g. DR-2026-1015" maxLength={150} /></label>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label><Label>New Batch Expiry Date</Label><input className={field} type="date" min={timeGuardOff ? undefined : today} value={batch.expiry_date} onChange={event => setBatch({ ...batch, expiry_date: event.target.value })} disabled={expired} /></label>
-          <label><Label>Supplier <span className="font-normal text-gray-400">(Optional)</span></Label><input className={field} value={batch.supplier} onChange={event => setBatch({ ...batch, supplier: textOnly(event.target.value) })} maxLength={150} disabled={expired} /></label>
+          <label><Label>New Batch Expiry Date</Label><input className={field} type="date" min={timeGuardOff ? undefined : today} value={batch.expiry_date} onChange={event => setBatch({ ...batch, expiry_date: event.target.value })} /></label>
+          <label><Label>Supplier <span className="font-normal text-gray-400">(Optional)</span></Label><input className={field} value={batch.supplier} onChange={event => setBatch({ ...batch, supplier: textOnly(event.target.value) })} maxLength={150} /></label>
         </div>
         <p className="rounded-[10px] border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-          Existing batch expiration dates are always preserved and never overwritten. First-expiry stock is dispensed first.
+          Existing batch expiration dates are always preserved and never overwritten. Expired batches cannot be updated or restocked; use a new lot number for fresh deliveries.
         </p>
         {error && <p role="alert" className="rounded-[10px] bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       </div>

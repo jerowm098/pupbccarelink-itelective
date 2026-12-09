@@ -95,6 +95,7 @@ const NurseMedicine = () => {
   const [messageType, setMessageType] = useState('success');
   const [dialog, setDialog] = useState(null);
   const [historyMedicine, setHistoryMedicine] = useState(null);
+  const [historyInitialTab, setHistoryInitialTab] = useState('movements');
   const [dispensingHistoryOpen, setDispensingHistoryOpen] = useState(false);
   const requestId = useRef(0);
   const timeGuardOff = useNurseTimeGuardBypass();
@@ -269,7 +270,22 @@ const NurseMedicine = () => {
                       </div>
                     </div>
                     <div className="min-w-0 text-sm text-gray-700 dark:text-gray-200"><span className={cellLabel}>Generic Name</span><span className="break-words">{medicine.generic_name || '—'}</span></div>
-                    <div className="text-sm"><span className={cellLabel}>Available Stock</span><span className={`font-semibold tabular-nums ${medicine.is_out_of_stock || medicine.is_low_stock ? 'text-red-600 dark:text-red-400' : ''}`}>{medicine.quantity}</span></div>
+                    <div className="text-sm">
+                      <span className={cellLabel}>Available Stock</span>
+                      <span className={`font-semibold tabular-nums ${medicine.is_out_of_stock || medicine.is_low_stock ? 'text-red-600' : ''}`}>
+                        {medicine.usable_quantity ?? medicine.quantity}
+                      </span>
+                      {Number(medicine.expired_quantity) > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => { setHistoryInitialTab('batches'); setHistoryMedicine(medicine); }}
+                          className="mt-0.5 block text-[11px] font-semibold text-red-600 hover:underline"
+                          title="Inspect and write off expired batches"
+                        >
+                          +{medicine.expired_quantity} expired (write off)
+                        </button>
+                      )}
+                    </div>
                     <div className="text-sm"><span className={cellLabel}>Expiry Date</span><span className={`tabular-nums ${medicine.is_expired ? 'font-semibold text-red-600 dark:text-red-400' : 'text-gray-700 dark:text-gray-200'}`}>{expiryDay || '—'}</span></div>
                     <div className="text-sm">
                       <span className={`${cellLabel} mb-1`}>Expiry Status</span>
@@ -285,10 +301,9 @@ const NurseMedicine = () => {
                       <button
                         type="button"
                         onClick={() => setDialog({ kind: 'batch', medicine })}
-                        disabled={Boolean(medicine.is_expired)}
-                        title={medicine.is_expired ? 'Expired medicines cannot be updated or receive new batches' : `Add batch for ${medicine.name}`}
+                        title={`Add a new unexpired batch for ${medicine.name}`}
                         aria-label={`Add batch for ${medicine.name}`}
-                        className={`${rowButton} border-maroon-300 bg-white text-maroon-800 hover:bg-maroon-50 disabled:opacity-45`}
+                        className={`${rowButton} border-maroon-300 bg-white text-maroon-800 hover:bg-maroon-50`}
                       >
                         <PackagePlus className="h-3.5 w-3.5" aria-hidden="true" />Add Batch
                       </button>
@@ -302,7 +317,7 @@ const NurseMedicine = () => {
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />Edit
                       </button>
-                      <RowMenu medicine={medicine} onHistory={item => setHistoryMedicine(item)} onExport={exportFromMenu}
+                      <RowMenu medicine={medicine} onHistory={item => { setHistoryInitialTab('movements'); setHistoryMedicine(item); }} onExport={exportFromMenu}
                         onMovement={item => setDialog({ kind: 'movement', medicine: item })} onDelete={item => setDialog({ kind: 'delete', medicine: item })} />
                     </div>
                   </li>
@@ -325,7 +340,7 @@ const NurseMedicine = () => {
             </button>
           </header>
           <div className="overflow-y-auto p-4 sm:p-5">
-            <StockHistoryPanel key={historyMedicine.id} medicine={historyMedicine} onClose={() => setHistoryMedicine(null)} onNotify={notify} />
+            <StockHistoryPanel key={`${historyMedicine.id}-${historyInitialTab}`} medicine={historyMedicine} initialTab={historyInitialTab} onClose={() => setHistoryMedicine(null)} onNotify={notify} />
           </div>
         </ModalShell>
       )}

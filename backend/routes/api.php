@@ -1233,6 +1233,7 @@ Route::middleware([
                 );
 
                 Route::get('/medicines/{id}/batches', [MedicineController::class, 'batches']);
+                Route::post('/medicines/{id}/batches/{batchId}/write-off', [MedicineController::class, 'writeOffExpiredBatch']);
                 Route::get('/medicines/{id}/movements', [MedicineController::class, 'movements']);
                 Route::post('/medicines/{id}/batches', [MedicineController::class, 'receiveBatch']);
                 Route::post('/medicines/{id}/movements', [MedicineController::class, 'moveStock']);
