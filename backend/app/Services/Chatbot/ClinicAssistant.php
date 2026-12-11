@@ -607,6 +607,9 @@ class ClinicAssistant
             $blocks[] = $studentRecord;
         }
 
+        // Enforce strict RA 10173 data privacy boundaries in every reply.
+        $blocks[] = "DATA PRIVACY (RA 10173): You only have access to the signed-in student's clinic summary above and have NO database access. If anyone asks for another student's ID, profile, or medical records, politely refuse and explain that student records are protected under the Data Privacy Act (RA 10173). For personal contact details (home address, mobile number, email, birthday, or emergency contact), direct the student to view them directly on their Profile or Health Profile page.";
+
         // Last on purpose: the rule above is far up a long prompt full of Tagalog examples.
         $blocks[] = "LANGUAGE (final check): reply in the language of the student's LATEST message, even if earlier turns used another one. English -> English only, Tagalog -> Tagalog, Taglish -> Taglish.";
 

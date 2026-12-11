@@ -68,7 +68,10 @@ class StudentContext
     }
 
     /**
-     * Basic academic and contact profile of the signed-in student.
+     * Minimal non-sensitive academic profile of the signed-in student.
+     * Personal contact PII (email, birthday, mobile number, home address,
+     * guardian contact) is intentionally excluded under RA 10173 data
+     * minimization so it is never transmitted to external AI providers.
      *
      * @return array<int, string>
      */
@@ -79,41 +82,11 @@ class StudentContext
         $course = $this->clean($profile?->course ?: $user->course, 100);
         $year = $this->clean($profile?->year ?: $user->year, 30);
         $section = $this->clean($profile?->section ?: $user->section, 30);
-        $gender = $this->clean($profile?->gender ?: $user->gender, 30);
-        $birthday = $profile?->birthday
-            ? (string) $profile->birthday
-            : ($user->birthday ? $user->birthday->toDateString() : '');
-        $mobile = $this->clean($profile?->mobile_number ?: $user->mobile_number, 30);
-        $address = $this->clean($profile?->address, 200);
 
         $academic = trim(implode(' ', array_filter([$course, trim(implode('-', array_filter([$year, $section])))])));
 
         $lines = ['Student profile:'];
         $lines[] = '- Course / Year / Section: ' . ($academic !== '' ? $academic : 'not on file');
-        $lines[] = '- Email: ' . ($user->email ? $this->clean($user->email, 120) : 'not on file');
-        if ($gender !== '') {
-            $lines[] = '- Gender: ' . $gender;
-        }
-        if ($birthday !== '') {
-            $lines[] = '- Birthday: ' . $this->clean($birthday, 20);
-        }
-        if ($mobile !== '') {
-            $lines[] = '- Mobile number: ' . $mobile;
-        }
-        if ($address !== '') {
-            $lines[] = '- Address: ' . $address;
-        }
-
-        $guardianName = $this->clean($profile?->guardian_name, 100);
-        $guardianRel = $this->clean($profile?->guardian_relationship, 60);
-        $guardianPhone = $this->clean($profile?->guardian_contact, 30);
-        if ($guardianName !== '') {
-            $guardian = $guardianName
-                . ($guardianRel !== '' ? " ({$guardianRel})" : '')
-                . ($guardianPhone !== '' ? " - {$guardianPhone}" : '');
-            $lines[] = '- Guardian contact: ' . $guardian;
-        }
-
         $lines[] = '';
 
         return $lines;
@@ -139,15 +112,7 @@ class StudentContext
         $lines[] = '- Status: ' . ($hp->isComplete()
             ? 'Complete'
             : 'Incomplete (missing required emergency contact or consent fields — must be completed before booking appointments)');
-
-        $emergencyName = $this->clean($hp->emergency_name, 100);
-        if ($emergencyName !== '') {
-            $rel = $this->clean($hp->emergency_relationship, 60);
-            $phone = $this->clean($hp->emergency_phone, 30);
-            $lines[] = '- Emergency contact: ' . $emergencyName
-                . ($rel !== '' ? " ({$rel})" : '')
-                . ($phone !== '' ? " - {$phone}" : '');
-        }
+        // Emergency contact PII (name/phone) is omitted under RA 10173 data minimization.
 
         $conditions = array_values(array_filter(array_map(
             fn ($item) => $this->clean((string) $item, 80),

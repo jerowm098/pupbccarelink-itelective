@@ -134,6 +134,7 @@ export default function ChatWidget() {
 
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
+  const chatSessionRef = useRef(0);
 
   // Draggable launcher: pointer drag moves the dock; a drag past the
   // threshold swallows the click so it doesn't also toggle the panel.
@@ -294,6 +295,7 @@ export default function ChatWidget() {
       setInput('');
       setError('');
       setSending(true);
+      const activeSession = chatSessionRef.current;
 
       try {
         const {
@@ -304,6 +306,11 @@ export default function ChatWidget() {
           triage,
           recommendation,
         } = await chatbotService.sendMessage(text, history);
+
+        // Ignore stale replies if the student cleared the chat while waiting.
+        if (activeSession !== chatSessionRef.current) {
+          return;
+        }
 
         // Keep guiding the student: use the assistant's own follow-ups plus the
         // extra clinic-hours and symptom questions, or fall back to the starter
@@ -329,6 +336,9 @@ export default function ChatWidget() {
         setSuggestions(shown);
         setIsTyping(!degraded);
       } catch (requestError) {
+        if (activeSession !== chatSessionRef.current) {
+          return;
+        }
         // Remove the unsent user message and restore it into the composer so
         // the student can retry cleanly without leaving duplicate user turns.
         setMessages((current) => current.slice(0, -1));
@@ -349,7 +359,9 @@ export default function ChatWidget() {
                 : 'Could not reach the clinic assistant. Please check your connection and try again.'
         );
       } finally {
-        setSending(false);
+        if (activeSession === chatSessionRef.current) {
+          setSending(false);
+        }
       }
     },
     [messages, sending]
@@ -365,7 +377,9 @@ export default function ChatWidget() {
   }, []);
 
   const clearConversation = () => {
+    chatSessionRef.current += 1;
     setMessages([]);
+    setSending(false);
     setError('');
     setIsTyping(false);
     setSuggestions(STARTER_SUGGESTIONS);
