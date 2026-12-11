@@ -12,7 +12,7 @@ import { bloodPressureOnly, decimalOnly, digitsOnly, textOnly } from '../../../u
  */
 const field = 'h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-maroon-500 focus:outline-none focus:ring-2 focus:ring-maroon-500/20 disabled:bg-gray-50 disabled:text-gray-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:ring-maroon-300/30 dark:disabled:bg-gray-800';
 const area = `${field} h-auto resize-none py-2.5`;
-const Label = ({ children }) => <span className="mb-1.5 block text-xs font-semibold text-gray-600">{children}</span>;
+const Label = ({ children, required = false }) => <span className="mb-1.5 block text-xs font-semibold text-gray-600">{children}{required && <span className="ml-0.5 text-red-600" aria-hidden="true">*</span>}</span>;
 const blank = { chief_complaint: '', blood_pressure: '', temperature: '', pulse_rate: '', assessment: '', intervention: '', notes: '' };
 
 export default function ConsultationForm({ faculty = null, facultyOptions = [], onDone, onCancel }) {

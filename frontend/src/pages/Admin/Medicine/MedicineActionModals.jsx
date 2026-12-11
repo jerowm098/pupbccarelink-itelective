@@ -24,7 +24,7 @@ function Header({ icon: Icon, title, subtitle, onClose, tone = 'bg-maroon-800' }
     <button type="button" onClick={onClose} aria-label="Close" className={`rounded-[10px] p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 ${focus}`}><X size={18} /></button>
   </header>;
 }
-const Label = ({ children }) => <span className="mb-1.5 block text-xs font-semibold text-gray-600">{children}</span>;
+const Label = ({ children, required = false }) => <span className="mb-1.5 block text-xs font-semibold text-gray-600">{children}{required && <span className="ml-0.5 text-red-600" aria-hidden="true">*</span>}</span>;
 const Footer = ({ children }) => <footer className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 px-5 py-4 sm:px-6 dark:border-gray-700 dark:bg-gray-900/30">{children}</footer>;
 
 const emptyBatch = (today) => ({ lot_number: '', batch_date: today, expiry_date: '', received_at: today, supplier: '', reference: '' });
@@ -64,8 +64,8 @@ export function RestockModal({ medicine, timeGuardOff, onClose, onDone }) {
       <Header icon={PackagePlus} title="Add Medicine Batch" subtitle={`${medicine.name} · current stock ${medicine.quantity} ${medicine.unit}`} onClose={close} />
       <div className="space-y-4 px-5 pb-5 pt-3 sm:px-6">
         <div className="grid gap-4 sm:grid-cols-2">
-          <label><Label>Lot / Batch Number</Label><input className={field} value={batch.lot_number} onChange={event => setBatch({ ...batch, lot_number: textOnly(event.target.value) })} placeholder="e.g. LOT-2026-01" maxLength={100} required /></label>
-          <label><Label>Quantity to Add</Label><input className={field} inputMode="numeric" value={quantity} onChange={event => { if (isWhole(event.target.value)) setQuantity(event.target.value); }} required /></label>
+          <label><Label required>Lot / Batch Number</Label><input className={field} value={batch.lot_number} onChange={event => setBatch({ ...batch, lot_number: textOnly(event.target.value) })} placeholder="e.g. LOT-2026-01" maxLength={100} required /></label>
+          <label><Label required>Quantity to Add</Label><input className={field} inputMode="numeric" value={quantity} onChange={event => { if (isWhole(event.target.value)) setQuantity(event.target.value); }} required /></label>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label><Label>Batch Date</Label><input className={field} type="date" value={batch.batch_date} onChange={event => setBatch({ ...batch, batch_date: event.target.value, received_at: event.target.value })} /></label>

@@ -15,8 +15,8 @@ const field = 'h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 t
 const blank = { full_name: '', email: '', phone: '', status: 'active' };
 const fromMember = member => ({ full_name: member.full_name || '', email: member.email || '', phone: member.phone || '', status: member.status || 'active' });
 
-function Label({ children }) {
-  return <span className="mb-1.5 block text-xs font-semibold text-gray-600">{children}</span>;
+function Label({ children, required = false }) {
+  return <span className="mb-1.5 block text-xs font-semibold text-gray-600">{children}{required && <span className="ml-0.5 text-red-600" aria-hidden="true">*</span>}</span>;
 }
 
 export default function FacultyFormModal({ member = null, onClose, onSaved }) {

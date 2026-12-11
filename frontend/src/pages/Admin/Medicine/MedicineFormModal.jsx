@@ -23,8 +23,8 @@ const fromMedicine = medicine => ({
   expiry_date: medicine.expiry_date ? String(medicine.expiry_date).slice(0, 10) : '', manufacturer: medicine.manufacturer || '', description: medicine.description || '',
 });
 
-function Label({ children }) {
-  return <span className="mb-1.5 block text-xs font-semibold text-gray-600">{children}</span>;
+function Label({ children, required = false }) {
+  return <span className="mb-1.5 block text-xs font-semibold text-gray-600">{children}{required && <span className="ml-0.5 text-red-600" aria-hidden="true">*</span>}</span>;
 }
 
 export default function MedicineFormModal({ medicine = null, categories, timeGuardOff, onClose, onSaved }) {

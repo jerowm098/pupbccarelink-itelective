@@ -556,12 +556,12 @@ const HealthProfile = ({ onBack }) => {
             {step === 1 && (
               <div className="space-y-4">
                 <div>
-                  <label className={labelClass}>Full Name</label>
+                  <label className={labelClass}>Full Name <span className="text-red-600" aria-hidden="true">*</span></label>
                   <input className={inputClass('emergency_name')} name="emergency_name" value={form.emergency_name} onChange={handleChange} placeholder="Juan Dela Cruz" maxLength={100} />
                   {errors.emergency_name && <p className={errorClass}>{errors.emergency_name}</p>}
                 </div>
                 <div>
-                  <label className={labelClass}>Relationship</label>
+                  <label className={labelClass}>Relationship <span className="text-red-600" aria-hidden="true">*</span></label>
                   <span className="relative block"><select className={`${inputClass('emergency_relationship')} cursor-pointer appearance-none pr-10`} name="emergency_relationship" value={form.emergency_relationship} onChange={handleChange}>
                     {form.emergency_relationship && !['Parent', 'Guardian', 'Sibling', 'Spouse', 'Relative', 'Friend', 'Other'].includes(form.emergency_relationship) && <option>{form.emergency_relationship}</option>}
                     <option value="">Select</option><option>Parent</option><option>Guardian</option><option>Sibling</option><option>Spouse</option><option>Relative</option><option>Friend</option><option>Other</option>
@@ -569,7 +569,7 @@ const HealthProfile = ({ onBack }) => {
                   {errors.emergency_relationship && <p className={errorClass}>{errors.emergency_relationship}</p>}
                 </div>
                 <div>
-                  <label className={labelClass}>Phone Number</label>
+                  <label className={labelClass}>Phone Number <span className="text-red-600" aria-hidden="true">*</span></label>
                   <PhilippineMobileInput className={inputClass('emergency_phone')} name="emergency_phone" value={form.emergency_phone} onChange={handleChange} autoComplete="off" aria-label="Emergency contact mobile number, the 10 digits after +63" />
                   {errors.emergency_phone && <p className={errorClass}>{errors.emergency_phone}</p>}
                 </div>
@@ -584,7 +584,7 @@ const HealthProfile = ({ onBack }) => {
                   {form.medical_history.length > 0 && <p className="text-xs text-maroon-600 mt-2">Selected: {form.medical_history.join(', ')}</p>}
                   {(form.medical_history.includes('Others') || Boolean(form.other_medical_history)) && (
                     <div className="mt-3">
-                      <label className={labelClass}>Please specify other past medical history</label>
+                      <label className={labelClass}>Please specify other past medical history <span className="text-red-600" aria-hidden="true">*</span></label>
                       <input className={inputClass('other_medical_history')} name="other_medical_history" value={form.other_medical_history} onChange={handleChange} placeholder="Specify other past medical condition..." maxLength={191} />
                     </div>
                   )}
@@ -652,7 +652,7 @@ const HealthProfile = ({ onBack }) => {
             {step === 6 && (
               <div className="space-y-4">
                 <div className="bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-200 dark:border-yellow-800/30 rounded-[10px] p-4 text-xs text-yellow-700 dark:text-yellow-400 leading-relaxed"><strong>Important:</strong> I certify that all information is true. I consent to data processing per RA 10173.</div>
-                <div><label className={labelClass}>Full Name (Electronic Signature)</label><input className={inputClass('consent_signature')} name="consent_signature" value={form.consent_signature} onChange={handleChange} placeholder="Type your full name" maxLength={191} aria-invalid={Boolean(errors.consent_signature)} />{errors.consent_signature && <p role="alert" className={errorClass}>{errors.consent_signature}</p>}</div>
+                <div><label className={labelClass}>Full Name (Electronic Signature) <span className="text-red-600" aria-hidden="true">*</span></label><input className={inputClass('consent_signature')} name="consent_signature" value={form.consent_signature} onChange={handleChange} placeholder="Type your full name" maxLength={191} aria-invalid={Boolean(errors.consent_signature)} />{errors.consent_signature && <p role="alert" className={errorClass}>{errors.consent_signature}</p>}</div>
                 <div><label className={labelClass}>Date</label><input className={`${inputClass('consent_date')} bg-gray-50 text-gray-500 cursor-not-allowed`} value={form.consent_date} disabled /></div>
                 <div className="flex items-start space-x-2"><input type="checkbox" name="agree_privacy" checked={form.agree_privacy} onChange={handleChange} className="mt-1 w-4 h-4 rounded accent-maroon-800 flex-shrink-0" /><span className="text-xs text-gray-500">I agree to the <button type="button" onClick={() => setLegalModal('privacy')} className="cursor-pointer font-semibold text-maroon-600 underline hover:text-maroon-800">Privacy Policy</button></span></div>{errors.agree_privacy && <p className={errorClass}>{errors.agree_privacy}</p>}
                 <div className="flex items-start space-x-2"><input type="checkbox" name="agree_terms" checked={form.agree_terms} onChange={handleChange} className="mt-1 w-4 h-4 rounded accent-maroon-800 flex-shrink-0" /><span className="text-xs text-gray-500">I agree to the <button type="button" onClick={() => setLegalModal('terms')} className="cursor-pointer font-semibold text-maroon-600 underline hover:text-maroon-800">Terms of Service</button></span></div>{errors.agree_terms && <p className={errorClass}>{errors.agree_terms}</p>}

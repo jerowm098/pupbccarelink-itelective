@@ -551,7 +551,7 @@ const ConsultationVisit = ({ visit, onBack, onDone = onBack, doneLabel = 'Back t
     const error = fieldError(name);
     return (
       <div>
-        <label htmlFor={`visit-${name}`} className={label}>{title}</label>
+        <label htmlFor={`visit-${name}`} className={label}>{title}{required && <span className="ml-0.5 text-red-600" aria-hidden="true">*</span>}</label>
         <textarea
           id={`visit-${name}`} name={name} value={form[name]} onChange={change} rows={3} maxLength={TEXT_LIMIT}
           onBlur={() => setTouched(current => ({ ...current, [name]: true }))}
@@ -695,7 +695,7 @@ const ConsultationVisit = ({ visit, onBack, onDone = onBack, doneLabel = 'Back t
           <div className="p-4 lg:p-6">
             {tab === 'form' && (
               <div>
-                <p className="mb-4 text-xs text-gray-600">Complete the clinical consultation details below. Optional fields can be left blank when they do not apply.</p>
+                <p className="mb-4 text-xs text-gray-600"><span className="font-semibold text-red-600">*</span> Required fields. Optional fields can be left blank when they do not apply.</p>
                 <div className="grid gap-5 lg:grid-cols-2">
                   <div className="space-y-4">
                     {nurses.length > 0 && (
@@ -850,7 +850,7 @@ const ConsultationVisit = ({ visit, onBack, onDone = onBack, doneLabel = 'Back t
                   const missing = (showErrors || touched.liability_activity) && !form.liability_activity.trim();
                   return (
                     <div>
-                      <label htmlFor="visit-liability_activity" className={label}>Activity</label>
+                      <label htmlFor="visit-liability_activity" className={label}>Activity<span className="ml-0.5 text-red-600" aria-hidden="true">*</span></label>
                       <input id="visit-liability_activity" name="liability_activity" value={form.liability_activity} onChange={change}
                         onBlur={() => setTouched(current => ({ ...current, liability_activity: true }))}
                         aria-required="true" aria-invalid={missing || undefined}
@@ -968,7 +968,7 @@ const ConsultationVisit = ({ visit, onBack, onDone = onBack, doneLabel = 'Back t
                   <section aria-labelledby="rx-title">
                     <h3 id="rx-title" className="mb-3 font-bold text-gray-900 dark:text-white">Prescription</h3>
                     <div className="mb-3 grid gap-3 rounded-[10px] border border-maroon-100 bg-maroon-50/40 p-3 dark:border-maroon-900/40 dark:bg-maroon-900/10 sm:grid-cols-[2fr_1.2fr_1fr_90px_auto] sm:items-end">
-                      <label className="block"><span className={label}>Medicine</span><input value={rxItem.name} onChange={e => setRxItem(current => ({ ...current, name: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addRx(); } }} className={input} placeholder="e.g. Paracetamol 500 mg" maxLength={120} /></label>
+                      <label className="block"><span className={label}>Medicine<span className="ml-0.5 text-red-600" aria-hidden="true">*</span></span><input value={rxItem.name} onChange={e => setRxItem(current => ({ ...current, name: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addRx(); } }} className={input} placeholder="e.g. Paracetamol 500 mg" maxLength={120} /></label>
                       <label className="block"><span className={label}>Dose / Frequency</span><input value={rxItem.dose} onChange={e => setRxItem(current => ({ ...current, dose: e.target.value }))} className={input} placeholder="1 tab 3× a day" maxLength={60} /></label>
                       <label className="block"><span className={label}>Duration</span><input value={rxItem.duration} onChange={e => setRxItem(current => ({ ...current, duration: e.target.value }))} className={input} placeholder="3 days" maxLength={40} /></label>
                       <label className="block"><span className={label}>Qty</span><input inputMode="numeric" value={rxItem.quantity} onChange={e => setRxItem(current => ({ ...current, quantity: digitsOnly(e.target.value, 4) }))} className={input} placeholder="optional" maxLength={4} /></label>
