@@ -80,12 +80,15 @@ To ensure PUPBC CareLink runs continuously after student developer graduation, r
 - **Gemini AI Key:** Update `GEMINI_API_KEY` in Render Dashboard → Environment. To temporarily pause the chatbot without touching code, set `CHATBOT_ENABLED=false`.
 - **Kiosk Tablet Token:** Update `KIOSK_DEVICE_TOKEN` in Render Dashboard, then re-enter the new token once on the clinic kiosk tablet at `/kiosk`.
 
-### C. Emergency Nurse Password Reset
-If the Nurse account password is lost and email reset is unavailable, the IT Custodian can reset it via the Render Shell or server terminal:
-```bash
-php artisan tinker --execute="App\Models\User::where('role', 'nurse')->first()->update(['password' => bcrypt('NewTemporaryPassword123!')]);"
-```
-Immediately change the temporary password inside **Nurse Portal → Settings → Change Password**.
+### C. Emergency Nurse Password Reset & Resigned Staff Offboarding
+If a clinic nurse resigns or loses access, the IT Custodian can immediately revoke all access in under 1 minute:
+1. **Reset the Nurse Account Password** (via Render Shell / server terminal):
+   ```bash
+   php artisan tinker --execute="App\Models\User::where('role', 'nurse')->first()->update(['password' => bcrypt('NewTemporaryPassword123!')]);"
+   ```
+   The incoming nurse should immediately change this temporary password under **Nurse Portal → Settings → Change Password**.
+2. **Force-Logout All Active Sessions:** Rotate `JWT_SECRET` in the Render Dashboard / `.env` and redeploy — every previously issued token on the resigned nurse's devices is invalidated immediately.
+3. **Destructive Action Safeguard (`DEV_TOOLS_PASSWORD`):** Permanent student deletion (`DELETE /api/nurse/students/{id}`) requires a separate `DEV_TOOLS_PASSWORD` held only by the IT Custodian in `.env`. Without it, regular nurse accounts can only **Archive (soft-delete)** records, which are 1-click reversible and logged in `audit_logs` with timestamp and IP address.
 
 ---
 
