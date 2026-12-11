@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { BriefcaseMedical, LogOut, Moon, Palette, PenLine, Settings, Sun } from 'lucide-react';
+import { BriefcaseMedical, LogOut, PenLine, Settings } from 'lucide-react';
 
 import { getAvatar } from '../../../utils/studentUser';
-import { currentSignatory } from '../../../services/documentSignatory';
 import { nurseDisplayName, nurseInitials } from './nurseNavigation';
-import NurseSignatoryDialog from './NurseSignatoryDialog';
 
 /*
  * Nurse account button + dropdown.
@@ -27,8 +25,6 @@ const NurseAccountMenu = ({
   variant = 'sidebar',
   collapsed = false,
   user,
-  darkMode,
-  toggleDarkMode,
   onToggleDuty,
   dutySaving = false,
   onSignOut,
@@ -39,7 +35,6 @@ const NurseAccountMenu = ({
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState(null);
   const [avatarFailed, setAvatarFailed] = useState(false);
-  const [showSignatory, setShowSignatory] = useState(false);
 
   const displayName = nurseDisplayName(user);
   const avatar = getAvatar(user);
@@ -102,9 +97,6 @@ const NurseAccountMenu = ({
   }, [open]);
 
   const closeMenu = () => setOpen(false);
-  const closeSignatory = useCallback(() => setShowSignatory(false), []);
-  // Read when the menu draws, so it shows the latest pick after the dialog closes.
-  const signatory = open ? currentSignatory(user) : null;
 
   const signOut = () => {
     setOpen(false);
@@ -161,15 +153,15 @@ const NurseAccountMenu = ({
               </span>
             </Link>
 
-            <button type="button" role="menuitem" onClick={() => { setOpen(false); setShowSignatory(true); }} className={`mt-1 ${itemClass}`}>
+            <Link to="/nurse/settings?tab=profile" role="menuitem" onClick={closeMenu} className={`mt-1 ${itemClass}`}>
               <span className={iconBox}><PenLine className="h-4 w-4" /></span>
               <span className="min-w-0">
-                <span className="block font-semibold">Document signatory</span>
-                <span className="block truncate text-xs text-gray-500 dark:text-gray-400">
-                  {signatory ? `Signing as ${signatory.name}` : 'Usual signatory on each document'}
+                <span className="block font-semibold">Staff &amp; E-Signatures</span>
+                <span className="block truncate text-xs text-gray-500">
+                  Manage on-duty staff &amp; signatures
                 </span>
               </span>
-            </button>
+            </Link>
 
             <div className="mt-1 flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm text-gray-700 dark:text-gray-200">
               <span className={iconBox}><BriefcaseMedical className="h-4 w-4" /></span>
@@ -234,7 +226,6 @@ const NurseAccountMenu = ({
       </button>
 
       {createPortal(menu, document.body)}
-      {showSignatory && <NurseSignatoryDialog user={user} onClose={closeSignatory} />}
     </>
   );
 };
