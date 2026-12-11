@@ -12,6 +12,8 @@ import api from '../../../services/api';
 import authService from '../../../services/authService';
 import NursePageTitle from '../../../components/NursePageTitle';
 import NurseEsignaturePad from '../../../components/NurseEsignaturePad';
+import StaffEsignatureInput from '../../../components/StaffEsignatureInput';
+import { saveNurseEsignatureCache } from '../../../services/documentSignatory';
 import { NurseConfirmModal, NurseToast } from '../../../components/NurseFeedback';
 import { ModalShell, cancelButton } from '../Academic/AcademicFormModal';
 import { focus } from '../Students/directoryOptions';
@@ -65,6 +67,9 @@ const EMPTY_STAFF_FORM = {
   room: 'Room 101',
   license_number: '',
   is_on_duty: false,
+  esignature_type: null,
+  esignature_data: '',
+  clear_esignature: false,
 };
 
 const NurseSettings = () => {
@@ -177,9 +182,19 @@ const NurseSettings = () => {
       room: profile.room || 'Room 101',
       license_number: profile.license_number || '',
       is_on_duty: Boolean(profile.is_on_duty),
+      esignature_type: profile.esignature_type || null,
+      esignature_data: profile.esignature_data || '',
+      clear_esignature: false,
     });
     setStaffFormError('');
     setStaffModal({ mode: 'edit', id: profile.id });
+  };
+
+  const syncOnDutySignatureCache = (profiles) => {
+    const active = Array.isArray(profiles) ? profiles.find(p => p.is_on_duty) : null;
+    if (active) {
+      saveNurseEsignatureCache(active.esignature_data ? { type: active.esignature_type, data: active.esignature_data } : null);
+    }
   };
 
   const closeStaffModal = () => {
@@ -190,7 +205,7 @@ const NurseSettings = () => {
     e.preventDefault();
     if (staffSaving) return;
     if (!staffForm.full_name.trim()) {
-      setStaffFormError('Nurse name is required.');
+      setStaffFormError('Staff name is required.');
       return;
     }
     setStaffSaving(true);
@@ -203,21 +218,27 @@ const NurseSettings = () => {
         room: staffForm.room.trim() || 'Room 101',
         license_number: staffForm.license_number.trim() || null,
         is_on_duty: Boolean(staffForm.is_on_duty),
+        ...(staffForm.clear_esignature
+          ? { clear_esignature: true }
+          : staffForm.esignature_type && staffForm.esignature_data?.trim()
+            ? { esignature_type: staffForm.esignature_type, esignature_data: staffForm.esignature_data.trim() }
+            : {}),
       };
       const response = staffModal?.mode === 'edit'
         ? await api.put(`/nurse/staff-profiles/${staffModal.id}`, payload)
         : await api.post('/nurse/staff-profiles', payload);
       if (Array.isArray(response.data?.profiles)) {
         setStaffProfiles(response.data.profiles);
+        syncOnDutySignatureCache(response.data.profiles);
       } else {
         await loadStaffProfiles();
       }
       if (response.data?.user) setUser(response.data.user, 'nurse');
       setStaffModal(null);
-      showToast(response.data?.message || (staffModal?.mode === 'edit' ? 'Nurse profile updated.' : 'Nurse profile added.'));
+      showToast(response.data?.message || (staffModal?.mode === 'edit' ? 'Staff profile updated.' : 'Staff profile added.'));
     } catch (err) {
       const firstErr = err.response?.data?.errors ? Object.values(err.response.data.errors).flat()[0] : null;
-      setStaffFormError(firstErr || err.response?.data?.message || 'Unable to save nurse profile.');
+      setStaffFormError(firstErr || err.response?.data?.message || 'Unable to save staff profile.');
     } finally {
       setStaffSaving(false);
     }
@@ -228,12 +249,16 @@ const NurseSettings = () => {
     setStaffBusyId(profile.id);
     try {
       const { data } = await api.patch(`/nurse/staff-profiles/${profile.id}/on-duty`);
-      if (Array.isArray(data?.profiles)) setStaffProfiles(data.profiles);
-      else await loadStaffProfiles();
+      if (Array.isArray(data?.profiles)) {
+        setStaffProfiles(data.profiles);
+        syncOnDutySignatureCache(data.profiles);
+      } else {
+        await loadStaffProfiles();
+      }
       if (data?.user) setUser(data.user, 'nurse');
       showToast(data?.message || `${profile.full_name} is now on duty.`);
     } catch (err) {
-      showToast(err.response?.data?.message || 'Unable to switch on-duty nurse.', 'error');
+      showToast(err.response?.data?.message || 'Unable to switch on-duty staff.', 'error');
     } finally {
       setStaffBusyId('');
     }
@@ -454,6 +479,15 @@ const NurseSettings = () => {
                               <span className="inline-flex items-center gap-1 rounded-full bg-maroon-800 px-2.5 py-0.5 text-xs font-semibold text-white">
                                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                                 On Duty
+                              </span>
+                            )}
+                            {staff.esignature_data ? (
+                              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
+                                E-Signature registered
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">
+                                No signature
                               </span>
                             )}
                           </div>
@@ -742,11 +776,11 @@ const NurseSettings = () => {
               <User size={20} aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 id="staff-profile-modal-title" className="font-bold text-gray-900 dark:text-white">
-                {staffModal.mode === 'edit' ? 'Edit Nurse Profile' : 'Add Nurse Profile'}
+              <h2 id="staff-profile-modal-title" className="font-bold text-gray-900">
+                {staffModal.mode === 'edit' ? 'Edit Nurse / Doctor Profile' : 'Add Nurse / Doctor Profile'}
               </h2>
-              <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
-                Details shown to students when this nurse is selected as On Duty.
+              <p className="mt-0.5 text-sm text-gray-500">
+                Register clinic staff details and electronic signature for official clinic records and certificates.
               </p>
             </div>
             <button type="button" onClick={closeStaffModal} disabled={staffSaving} aria-label="Close" className={`rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50 dark:hover:bg-gray-700 ${focus}`}>
@@ -785,7 +819,7 @@ const NurseSettings = () => {
                     className={inputClass}
                     value={staffForm.role_title}
                     onChange={(e) => setStaffForm(curr => ({ ...curr, role_title: e.target.value }))}
-                    placeholder="Campus Nurse"
+                    placeholder="e.g. Campus Nurse, University Physician"
                     maxLength={100}
                   />
                 </div>
@@ -825,7 +859,14 @@ const NurseSettings = () => {
                   />
                 </div>
               </div>
-              <label className="flex cursor-pointer items-center gap-2.5 rounded-[10px] border border-gray-100 p-3 text-sm dark:border-gray-700">
+              <StaffEsignatureInput
+                type={staffForm.esignature_type}
+                data={staffForm.esignature_data}
+                cleared={staffForm.clear_esignature}
+                staffName={staffForm.full_name}
+                onChange={(sig) => setStaffForm(curr => ({ ...curr, ...sig }))}
+              />
+              <label className="flex cursor-pointer items-center gap-2.5 rounded-[10px] border border-gray-100 p-3 text-sm">
                 <input
                   type="checkbox"
                   checked={Boolean(staffForm.is_on_duty)}

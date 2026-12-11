@@ -485,7 +485,14 @@ const ConsultationVisit = ({ visit, onBack, onDone = onBack, doneLabel = 'Back t
       sickRestDays: form.sick_rest_days,
       appointment: { service: visit.appointment },
       staff: nurseName(nurse),
-      staffRole: 'Clinic Nurse',
+      staffRole: nurse?.role_title || 'Clinic Nurse',
+      staffSignature: nurse?.esignature_data ? {
+        name: nurseName(nurse),
+        role: nurse?.role_title || 'Campus Nurse',
+        license: nurse?.license_number || '',
+        esignType: nurse.esignature_type || 'draw',
+        esignData: nurse.esignature_data,
+      } : null,
     };
     return { record, details: { ...patientInfo, emergencyName: [emergencyName, emergencyRelationship].filter(Boolean).join(' — '), emergencyPerson: emergencyName, name: visit.name.trim(), studentId: visit.id, program } };
   };
@@ -513,9 +520,9 @@ const ConsultationVisit = ({ visit, onBack, onDone = onBack, doneLabel = 'Back t
     const cachedSig = readNurseEsignatureCache();
     return {
       name: chosen?.id === 'default' ? '' : (chosen?.name || ''),
-      hasEsignature: Boolean(cachedSig?.data || chosen?.esign),
+      hasEsignature: Boolean(attendingNurse?.esignature_data || cachedSig?.data || chosen?.esign),
     };
-  }, [signatoryVersion]);
+  }, [signatoryVersion, attendingNurse]);
   const allergyText = (form.allergy || health?.allergy_details || '').trim();
   const hasAllergyAlert = Boolean(allergyText) && !/^(none|n\/a|na|no|no known allergies?|-)$/i.test(allergyText);
   const docIndex = Math.max(0, reviewDocs.findIndex(d => d.kind === previewDoc));

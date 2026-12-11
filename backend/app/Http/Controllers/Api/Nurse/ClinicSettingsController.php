@@ -46,9 +46,55 @@ class ClinicSettingsController extends Controller
         if ($fresh) {
             $fresh->setAttribute('license_number', $onDuty->license_number ?: null);
             $fresh->setAttribute('role_title', $onDuty->role_title ?: 'Campus Nurse');
+            $fresh->setAttribute('esignature_type', $onDuty->esignature_type ?: null);
+            $fresh->setAttribute('esignature_data', $onDuty->esignature_data ?: null);
         }
 
         return $fresh;
+    }
+
+    /**
+     * Validate and normalize optional drawn or typed e-signature payload for a staff profile.
+     *
+     * @return array<string, mixed>
+     */
+    private function extractStaffEsignatureFields(array $data): array
+    {
+        if (!empty($data['clear_esignature'])) {
+            return [
+                'esignature_type' => null,
+                'esignature_data' => null,
+                'esignature_updated_at' => null,
+            ];
+        }
+
+        $type = $data['esignature_type'] ?? null;
+        $raw = isset($data['esignature_data']) ? trim((string) $data['esignature_data']) : '';
+        if (!$type || $raw === '') {
+            return [];
+        }
+
+        if ($type === 'draw') {
+            if (preg_match('/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=\r\n]+$/', $raw) !== 1) {
+                throw ValidationException::withMessages([
+                    'esignature_data' => 'Invalid signature image format. Please draw the signature on the pad.',
+                ]);
+            }
+            $payload = preg_replace('/\s+/', '', $raw);
+        } else {
+            $payload = trim(strip_tags($raw));
+            if ($payload === '' || mb_strlen($payload) > 120) {
+                throw ValidationException::withMessages([
+                    'esignature_data' => 'Typed signature must be between 1 and 120 characters.',
+                ]);
+            }
+        }
+
+        return [
+            'esignature_type' => $type,
+            'esignature_data' => $payload,
+            'esignature_updated_at' => now(),
+        ];
     }
 
     public function general(): JsonResponse
@@ -139,13 +185,16 @@ class ClinicSettingsController extends Controller
             'room' => ['nullable', 'string', 'max:60'],
             'license_number' => ['nullable', 'string', 'max:64'],
             'is_on_duty' => ['sometimes', 'boolean'],
+            'esignature_type' => ['nullable', 'string', 'in:draw,text'],
+            'esignature_data' => ['nullable', 'string', 'max:450000'],
         ], [
-            'full_name.required' => 'Nurse name is required.',
+            'full_name.required' => 'Staff name is required.',
             'full_name.regex' => 'Name may contain letters, spaces, apostrophes, periods, and hyphens only.',
         ]);
         $this->rejectDuplicateStaff($data);
+        $esignFields = $this->extractStaffEsignatureFields($data);
 
-        $profile = DB::transaction(function () use ($data) {
+        $profile = DB::transaction(function () use ($data, $esignFields) {
             $hasAny = ClinicStaffProfile::query()->exists();
             $makeOnDuty = !$hasAny || (bool) ($data['is_on_duty'] ?? false);
 
@@ -153,14 +202,14 @@ class ClinicSettingsController extends Controller
                 ClinicStaffProfile::query()->update(['is_on_duty' => false]);
             }
 
-            return ClinicStaffProfile::create([
+            return ClinicStaffProfile::create(array_merge([
                 'full_name' => trim($data['full_name']),
                 'role_title' => trim((string) ($data['role_title'] ?? '')) ?: 'Campus Nurse',
                 'clinic_name' => trim((string) ($data['clinic_name'] ?? '')) ?: 'Campus Clinic · Medical Clinic',
                 'room' => trim((string) ($data['room'] ?? '')) ?: 'Room 101',
                 'license_number' => trim((string) ($data['license_number'] ?? '')) ?: null,
                 'is_on_duty' => $makeOnDuty,
-            ]);
+            ], $esignFields));
         });
 
         $syncedUser = $this->syncNurseUserWithOnDuty($request->user());
@@ -185,25 +234,29 @@ class ClinicSettingsController extends Controller
             'room' => ['nullable', 'string', 'max:60'],
             'license_number' => ['nullable', 'string', 'max:64'],
             'is_on_duty' => ['sometimes', 'boolean'],
+            'esignature_type' => ['nullable', 'string', 'in:draw,text'],
+            'esignature_data' => ['nullable', 'string', 'max:450000'],
+            'clear_esignature' => ['sometimes', 'boolean'],
         ], [
-            'full_name.required' => 'Nurse name is required.',
+            'full_name.required' => 'Staff name is required.',
             'full_name.regex' => 'Name may contain letters, spaces, apostrophes, periods, and hyphens only.',
         ]);
         $this->rejectDuplicateStaff($data, $profile);
+        $esignFields = $this->extractStaffEsignatureFields($data);
 
-        DB::transaction(function () use ($profile, $data) {
+        DB::transaction(function () use ($profile, $data, $esignFields) {
             if (!empty($data['is_on_duty'])) {
                 ClinicStaffProfile::where('id', '!=', $profile->id)->update(['is_on_duty' => false]);
             }
 
-            $profile->update([
+            $profile->update(array_merge([
                 'full_name' => trim($data['full_name']),
                 'role_title' => trim((string) ($data['role_title'] ?? '')) ?: 'Campus Nurse',
                 'clinic_name' => trim((string) ($data['clinic_name'] ?? '')) ?: 'Campus Clinic · Medical Clinic',
                 'room' => trim((string) ($data['room'] ?? '')) ?: 'Room 101',
                 'license_number' => array_key_exists('license_number', $data) ? (trim((string) $data['license_number']) ?: null) : $profile->license_number,
                 'is_on_duty' => array_key_exists('is_on_duty', $data) ? (bool) $data['is_on_duty'] : $profile->is_on_duty,
-            ]);
+            ], $esignFields));
         });
 
         $syncedUser = $this->syncNurseUserWithOnDuty($request->user());

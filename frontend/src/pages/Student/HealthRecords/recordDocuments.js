@@ -402,8 +402,9 @@ export const buildRecordDocument = async (kind, record, student = null) => {
   // Full URL: the print window is about:blank and the preview frame is srcdoc, so relative image paths would not resolve.
   const templateDir = new URL(TEMPLATE_DIR, window.location.origin).href;
   // Nurse portal only (it passes `student`): the signatory picked in the account menu replaces the
-  // template's own signature part. The student portal always prints the template's usual signatory.
-  const signatory = student ? currentSignatory(getUser('nurse')) : null;
+  // template's own signature part; if set to "Usual signatory", use the attending staff's registered
+  // e-signature when available. The student portal always prints the template's usual signatory.
+  const signatory = student ? (currentSignatory(getUser('nurse')) || record.staffSignature || null) : null;
   const data = {
     clinic_name: CLINIC_NAME,
     template_dir: templateDir,
